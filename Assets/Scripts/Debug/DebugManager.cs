@@ -1,14 +1,7 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
-using UnityEngine;
+﻿using System.Collections.Generic;
 using System.IO;
-using System;
-using System.Reflection;
-using System.Net;
-using System.Net.Security;
+using UnityEngine;
 using Random = UnityEngine.Random;
-using Rewired;
 using UnityEngine.Networking;
 
 [DisallowMultipleComponent]
@@ -17,10 +10,25 @@ public class DebugManager : MonoBehaviour
     public bool _active;
 
 #if DEBUG || ALPHA
+    private Player _itemsOwner;
+    private PlayerItems _items;
+
+    private static void CaptureScreenshot()
+    {
+        var path = Application.isEditor ? Application.dataPath + "/../Screenshots/" : Application.dataPath + "/Screenshots/";
+        if (!Directory.Exists(path)) { Directory.CreateDirectory(path); }
+
+        var name = "Screenshot" + Directory.GetFiles(path).Length + ".png";
+        ScreenCapture.CaptureScreenshot(path + name);
+        Debug.Log("Screenshot Taken! " + path + name);
+    }
+
     // Update is called once per frame
     void Update ()
     {
-        var keyboard = ReInput.controllers.Keyboard;
+        var keyboard = GameInput.keyboard;
+
+        if (GameInput.GetKeyDown(KeyCode.F12)) { CaptureScreenshot(); }
 
         if (keyboard != null && keyboard.GetKey(KeyCode.LeftShift))
         {
@@ -33,6 +41,8 @@ public class DebugManager : MonoBehaviour
             if (_active)
             {
                 var player = PlayerManager.instance.player1;
+                if (player != _itemsOwner) { _itemsOwner = player; _items = player ? player.GetComponent<PlayerItems>() : null; }
+                var items = _items;
                 RoomAbstract room = null;
                 RoomLayout layout = null;
                 if (LayoutManager.instance)
@@ -52,7 +62,7 @@ public class DebugManager : MonoBehaviour
 
                 if (keyboard.GetKey(KeyCode.Q))
                 {
-                    int item = 0;
+                    var item = 0;
                     if (keyboard.GetKeyDown(KeyCode.Alpha1)) { item = 1; }
                     else if (keyboard.GetKeyDown(KeyCode.Alpha2)) { item = 2; }
                     else if (keyboard.GetKeyDown(KeyCode.Alpha3)) { item = 3; }
@@ -66,23 +76,23 @@ public class DebugManager : MonoBehaviour
                         if (layout != null)
                         {
                             var minorItems = Mathf.Lerp(0, layout.minorItemsAdded.Count, item / 7f);
-                            for (int i = 0; i < minorItems; i++)
+                            for (var i = 0; i < minorItems; i++)
                             {
                                 var minorItem = layout.minorItemsAdded[i];
                                 SaveGameManager.activeGame.minorItemIdsCollected.Add(i);
-                                player.CollectMinorItem(minorItem);
+                                items.CollectMinorItem(minorItem);
                             }
 
-                            for (int i = 0; i < item; i++)
+                            for (var i = 0; i < item; i++)
                             {
                                 if (i < layout.itemOrder.Count)
-                                    player.CollectMajorItem(layout.itemOrder[i]);
+                                    items.CollectMajorItem(layout.itemOrder[i]);
                             }
 
                             var bonusItems = Mathf.Lerp(0, layout.bonusItemsAdded.Count, item / 7f);
-                            for (int i = 0; i < bonusItems; i++)
+                            for (var i = 0; i < bonusItems; i++)
                             {
-                                player.CollectMajorItem(layout.bonusItemsAdded[i]);
+                                items.CollectMajorItem(layout.bonusItemsAdded[i]);
                             }
                         }
                         else
@@ -92,28 +102,30 @@ public class DebugManager : MonoBehaviour
 
                             var evenSplit = Constants.EvenSplit(minorItems, 9);
                             //standardMinorItemCount = 35
-                            player.redScrap = evenSplit[0];
-                            player.blueScrap = evenSplit[1];
-                            player.greenScrap = evenSplit[2];
-                            player.healthUps = evenSplit[3];
-                            player.speedUps = evenSplit[4];
-                            player.energyUps = evenSplit[5];
-                            player.damageUps = evenSplit[6];
-                            player.attackUps = evenSplit[7];
-                            player.shotSpeedUps = evenSplit[8];
+                            var wallet = player.GetComponent<PlayerWallet>();
+                            var stats = player.GetComponent<PlayerStats>();
+                            wallet.redScrap = evenSplit[0];
+                            wallet.blueScrap = evenSplit[1];
+                            wallet.greenScrap = evenSplit[2];
+                            stats.healthUps = evenSplit[3];
+                            stats.speedUps = evenSplit[4];
+                            stats.energyUps = evenSplit[5];
+                            stats.damageUps = evenSplit[6];
+                            stats.attackUps = evenSplit[7];
+                            stats.shotSpeedUps = evenSplit[8];
 
-                            if (item > 0) player.CollectMajorItem(Random.value > 0.5f ? MajorItem.Slide : MajorItem.Arachnomorph);
-                            if (item > 1) player.CollectMajorItem(Random.value > 0.5f ? MajorItem.DoubleJump : MajorItem.PowerJump);
-                            if (item > 2) player.CollectMajorItem(Random.value > 0.5f ? MajorItem.ElectroCharge : MajorItem.LightningGun);
-                            if (item > 3) player.CollectMajorItem(Random.value > 0.5f ? MajorItem.Flamethrower : MajorItem.FireBolt);
-                            if (item > 4) player.CollectMajorItem(Random.value > 0.5f ? MajorItem.JetPack : MajorItem.ViridianShell);
-                            if (item > 5) player.CollectMajorItem(Random.value > 0.5f ? MajorItem.RocketLauncher : MajorItem.ExplosiveBolt);
-                            if (item > 6) player.CollectMajorItem(Random.value > 0.5f ? MajorItem.Dash : MajorItem.PhaseShot);
+                            if (item > 0) items.CollectMajorItem(Random.value > 0.5f ? MajorItem.Slide : MajorItem.Arachnomorph);
+                            if (item > 1) items.CollectMajorItem(Random.value > 0.5f ? MajorItem.DoubleJump : MajorItem.PowerJump);
+                            if (item > 2) items.CollectMajorItem(Random.value > 0.5f ? MajorItem.ElectroCharge : MajorItem.LightningGun);
+                            if (item > 3) items.CollectMajorItem(Random.value > 0.5f ? MajorItem.Flamethrower : MajorItem.FireBolt);
+                            if (item > 4) items.CollectMajorItem(Random.value > 0.5f ? MajorItem.JetPack : MajorItem.ViridianShell);
+                            if (item > 5) items.CollectMajorItem(Random.value > 0.5f ? MajorItem.RocketLauncher : MajorItem.ExplosiveBolt);
+                            if (item > 6) items.CollectMajorItem(Random.value > 0.5f ? MajorItem.Dash : MajorItem.PhaseShot);
 
-                            if (bonusItems > 0) player.CollectMajorItem(Random.value > 0.5f ? MajorItem.CelestialCharge : MajorItem.ETHChip);
-                            if (bonusItems > 1) player.CollectMajorItem(Random.value > 0.5f ? MajorItem.RegenerationHelm : MajorItem.HunterKiller);
-                            if (bonusItems > 2) player.CollectMajorItem(Random.value > 0.5f ? MajorItem.TripleShot : MajorItem.MegaDamage);
-                            if (bonusItems > 3) player.CollectMajorItem(Random.value > 0.5f ? MajorItem.AuraBolt : MajorItem.BigBolt);
+                            if (bonusItems > 0) items.CollectMajorItem(Random.value > 0.5f ? MajorItem.CelestialCharge : MajorItem.ETHChip);
+                            if (bonusItems > 1) items.CollectMajorItem(Random.value > 0.5f ? MajorItem.RegenerationHelm : MajorItem.HunterKiller);
+                            if (bonusItems > 2) items.CollectMajorItem(Random.value > 0.5f ? MajorItem.TripleShot : MajorItem.MegaDamage);
+                            if (bonusItems > 3) items.CollectMajorItem(Random.value > 0.5f ? MajorItem.AuraBolt : MajorItem.BigBolt);
                         }
                         return;
                     }
@@ -123,58 +135,58 @@ public class DebugManager : MonoBehaviour
                 {
                     if (keyboard.GetKeyDown(KeyCode.Backspace))
                     {
-                        player.CollectMajorItem(MajorItem.TheRedKey);
-                        player.CollectMajorItem(MajorItem.TheGreenKey);
-                        player.CollectMajorItem(MajorItem.TheBlueKey);
-                        player.CollectMajorItem(MajorItem.TheBlackKey);
+                        items.CollectMajorItem(MajorItem.TheRedKey);
+                        items.CollectMajorItem(MajorItem.TheGreenKey);
+                        items.CollectMajorItem(MajorItem.TheBlueKey);
+                        items.CollectMajorItem(MajorItem.TheBlackKey);
                     }
                     else if (keyboard.GetKeyDown(KeyCode.Alpha1))
                     {
-                        player.CollectMajorItem(MajorItem.BuzzsawShell);
+                        items.CollectMajorItem(MajorItem.BuzzsawShell);
                     }
                     else if (keyboard.GetKeyDown(KeyCode.Alpha2))
                     {
-                        player.CollectMajorItem(MajorItem.Phaserang);
+                        items.CollectMajorItem(MajorItem.Phaserang);
                     }
                     else if (keyboard.GetKeyDown(KeyCode.Alpha3))
                     {
-                        player.CollectMajorItem(MajorItem.PowerShield);
+                        items.CollectMajorItem(MajorItem.PowerShield);
                     }
                     else if (keyboard.GetKeyDown(KeyCode.Alpha4))
                     {
-                        player.CollectMajorItem(MajorItem.HiveHelm);
+                        items.CollectMajorItem(MajorItem.HiveHelm);
                     }
                     else if (keyboard.GetKeyDown(KeyCode.Alpha5))
                     {
-                        player.CollectMajorItem(MajorItem.RepairKit);
+                        items.CollectMajorItem(MajorItem.RepairKit);
                     }
                     else if (keyboard.GetKeyDown(KeyCode.Alpha6))
                     {
-                        player.CollectMajorItem(MajorItem.NecroluminantSpray);
+                        items.CollectMajorItem(MajorItem.NecroluminantSpray);
                     }
                     else if (keyboard.GetKeyDown(KeyCode.Alpha7))
                     {
-                        player.CollectMajorItem(MajorItem.PrismaticOrb);
+                        items.CollectMajorItem(MajorItem.PrismaticOrb);
                     }
                     else if (keyboard.GetKeyDown(KeyCode.Alpha8))
                     {
-                        player.CollectMajorItem(MajorItem.LilTyr);
+                        items.CollectMajorItem(MajorItem.LilTyr);
                     }
                     else if (keyboard.GetKeyDown(KeyCode.Alpha9))
                     {
-                        player.CollectMajorItem(MajorItem.LilOrphy);
+                        items.CollectMajorItem(MajorItem.LilOrphy);
                     }
                     else if (keyboard.GetKeyDown(KeyCode.Alpha0))
                     {
-                        player.CollectMajorItem(MajorItem.HoverBoots);
+                        items.CollectMajorItem(MajorItem.HoverBoots);
                     }
                     else if (keyboard.GetKeyDown(KeyCode.Minus))
                     {
-                        player.CollectMajorItem(MajorItem.ArtificeHelm);
+                        items.CollectMajorItem(MajorItem.ArtificeHelm);
                     }
                     else if (keyboard.GetKeyDown(KeyCode.Plus))
                     {
-                        player.CollectMajorItem(MajorItem.Arachnomorph);
+                        items.CollectMajorItem(MajorItem.Arachnomorph);
                     }
                     return;
                 }
@@ -185,21 +197,21 @@ public class DebugManager : MonoBehaviour
                     {
                         if (SaveGameManager.activeGame.collectRate != 1)
                         {
-                            for (int i = 0; i < layout.minorItemsAdded.Count; i++)
+                            for (var i = 0; i < layout.minorItemsAdded.Count; i++)
                             {
                                 var item = layout.minorItemsAdded[i];
                                 SaveGameManager.activeGame.minorItemIdsCollected.Add(i);
-                                player.CollectMinorItem(item);
+                                items.CollectMinorItem(item);
                             }
 
                             foreach (var item in layout.itemOrder)
                             {
-                                player.CollectMajorItem(item);
+                                items.CollectMajorItem(item);
                             }
 
                             foreach (var item in layout.bonusItemsAdded)
                             {
-                                player.CollectMajorItem(item);
+                                items.CollectMajorItem(item);
                             }
                         }
                         else
@@ -210,52 +222,55 @@ public class DebugManager : MonoBehaviour
                     else
                     {
                         //standardMinorItemCount = 35
-                        player.redScrap = 4;
-                        player.blueScrap = 4;
-                        player.greenScrap = 4;
-                        player.healthUps = 3;
-                        player.speedUps = 3;
-                        player.energyUps = 3;
-                        player.damageUps = 4;
-                        player.attackUps = 3;
-                        player.shotSpeedUps = 3;
+                        var wallet = player.GetComponent<PlayerWallet>();
+                        var stats = player.GetComponent<PlayerStats>();
+                        wallet.redScrap = 4;
+                        wallet.blueScrap = 4;
+                        wallet.greenScrap = 4;
+                        stats.healthUps = 3;
+                        stats.speedUps = 3;
+                        stats.energyUps = 3;
+                        stats.damageUps = 4;
+                        stats.attackUps = 3;
+                        stats.shotSpeedUps = 3;
 
-                        player.CollectMajorItem(Random.value > 0.5f ? MajorItem.Slide : MajorItem.Arachnomorph);
-                        player.CollectMajorItem(Random.value > 0.5f ? MajorItem.DoubleJump : MajorItem.PowerJump);
-                        player.CollectMajorItem(Random.value > 0.5f ? MajorItem.ElectroCharge : MajorItem.LightningGun);
-                        player.CollectMajorItem(Random.value > 0.5f ? MajorItem.Flamethrower : MajorItem.FireBolt);
-                        player.CollectMajorItem(Random.value > 0.5f ? MajorItem.JetPack : MajorItem.ViridianShell);
-                        player.CollectMajorItem(Random.value > 0.5f ? MajorItem.RocketLauncher : MajorItem.ExplosiveBolt);
+                        items.CollectMajorItem(Random.value > 0.5f ? MajorItem.Slide : MajorItem.Arachnomorph);
+                        items.CollectMajorItem(Random.value > 0.5f ? MajorItem.DoubleJump : MajorItem.PowerJump);
+                        items.CollectMajorItem(Random.value > 0.5f ? MajorItem.ElectroCharge : MajorItem.LightningGun);
+                        items.CollectMajorItem(Random.value > 0.5f ? MajorItem.Flamethrower : MajorItem.FireBolt);
+                        items.CollectMajorItem(Random.value > 0.5f ? MajorItem.JetPack : MajorItem.ViridianShell);
+                        items.CollectMajorItem(Random.value > 0.5f ? MajorItem.RocketLauncher : MajorItem.ExplosiveBolt);
 
                         var roll = Random.Range(0, 3);
                         switch(roll)
                         {
                             case 0:
-                                player.CollectMajorItem(MajorItem.Dash);
+                                items.CollectMajorItem(MajorItem.Dash);
                                 break;
                             case 1:
-                                player.CollectMajorItem(MajorItem.PhaseShot);
+                                items.CollectMajorItem(MajorItem.PhaseShot);
                                 break;
                             case 2:
-                                player.CollectMajorItem(MajorItem.PhaseShell);
+                                items.CollectMajorItem(MajorItem.PhaseShell);
                                 break;
                         }
                         
 
-                        player.CollectMajorItem(Random.value > 0.5f ? MajorItem.CelestialCharge : MajorItem.ETHChip);
-                        player.CollectMajorItem(Random.value > 0.5f ? MajorItem.RegenerationHelm : MajorItem.HunterKiller);
-                        player.CollectMajorItem(Random.value > 0.5f ? MajorItem.TripleShot : MajorItem.MegaDamage);
-                        player.CollectMajorItem(Random.value > 0.5f ? MajorItem.AuraBolt : MajorItem.BigBolt);
-                        player.CollectMajorItem(Random.value > 0.5f ? MajorItem.BuzzOrb : MajorItem.ShieldOrb);
+                        items.CollectMajorItem(Random.value > 0.5f ? MajorItem.CelestialCharge : MajorItem.ETHChip);
+                        items.CollectMajorItem(Random.value > 0.5f ? MajorItem.RegenerationHelm : MajorItem.HunterKiller);
+                        items.CollectMajorItem(Random.value > 0.5f ? MajorItem.TripleShot : MajorItem.MegaDamage);
+                        items.CollectMajorItem(Random.value > 0.5f ? MajorItem.AuraBolt : MajorItem.BigBolt);
+                        items.CollectMajorItem(Random.value > 0.5f ? MajorItem.BuzzOrb : MajorItem.ShieldOrb);
                     }
                 }
 
                 if(keyboard.GetKeyDown(KeyCode.S))
                 {
-                    player.redScrap = 99;
-                    player.blueScrap = 99;
-                    player.greenScrap = 99;
-                    player.grayScrap = 99;
+                    var wallet = player.GetComponent<PlayerWallet>();
+                    wallet.redScrap = 99;
+                    wallet.blueScrap = 99;
+                    wallet.greenScrap = 99;
+                    wallet.grayScrap = 99;
                 }
 
                 if (keyboard.GetKeyDown(KeyCode.H))
@@ -277,7 +292,7 @@ public class DebugManager : MonoBehaviour
 
                 if(keyboard.GetKeyDown(KeyCode.M))
                 {
-                    player.RevealEnvironments(new List<EnvironmentType>
+                    player.GetComponent<PlayerMapTracker>().RevealEnvironments(new List<EnvironmentType>
                     {
                         EnvironmentType.BeastGuts,
                         EnvironmentType.BuriedCity,

@@ -1,16 +1,31 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class TheFleshening : RoomBasedRandom
 {
     public bool test;
+
+    public override void Awake()
+    {
+        if (enabled)
+        {
+            foreach (Transform t in transform)
+            {
+                t.gameObject.SetActive(false);
+            }
+        }
+
+        base.Awake();
+    }
+
     public override void Randomize()
     {
         base.Randomize();
-
+    #if UNITY_EDITOR
         var spawnChance = test ? 1 : 0f;
-
+    #else
+        var spawnChance = 0f;
+    #endif
+        
         var activeSlot = SaveGameManager.activeSlot;
         if (activeSlot != null)
         {
@@ -28,17 +43,18 @@ public class TheFleshening : RoomBasedRandom
         if (spawnChance == 0 || (SaveGameManager.activeGame != null && SaveGameManager.activeGame.gameMode == GameMode.Exterminator))
         {
             Destroy(gameObject);
+            return;
         }
-        else
+
+        for (var i = 0; i < transform.childCount; i++)
         {
-            for (int i = 0; i < transform.childCount; i++)
+            var child = transform.GetChild(i);
+            if (_random.Value() < spawnChance)
             {
-                if (_random.Value() >= spawnChance)
-                {
-                    Destroy(transform.GetChild(i).gameObject);
-                    return;
-                }
+                child.gameObject.SetActive(true);    
+                continue;
             }
+            Destroy(child.gameObject);
         }
     }
 }

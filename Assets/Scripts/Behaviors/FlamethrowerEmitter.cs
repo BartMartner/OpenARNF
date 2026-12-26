@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -18,10 +16,10 @@ public class FlamethrowerEmitter : MonoBehaviour, IFlameOrigin
     public Team team;
     public DamageType damageType;
 
-    public Transform origin { get { return transform; } }
+    public Transform origin => transform;
 
     private Vector3 _target;
-    public Vector3 target { get { return _target; } }
+    public Vector3 target => _target;
 
     private List<FlamethrowerFlame> _flames;
     private float _flameTimer;
@@ -60,7 +58,7 @@ public class FlamethrowerEmitter : MonoBehaviour, IFlameOrigin
         }
     }
 
-    public void SpawnFlame()
+    private void SpawnFlame()
     {
         _lastSortingOrder++;
         var flame = GetFlame();
@@ -69,19 +67,16 @@ public class FlamethrowerEmitter : MonoBehaviour, IFlameOrigin
 
     public FlamethrowerFlame GetFlame()
     {
-        var flame = _flames.FirstOrDefault(f => f.gameObject.activeInHierarchy == false);
-        if (!flame)
-        {
-            flame = Instantiate(flamePrefab);
-            flame.owner = this;
-            flame.player = null;
-            flame.hitWalls = hitWalls;
-            flame.transform.parent = transform;
-            var damageTrigger = flame.GetComponent<DamageCreatureTrigger>();
-            damageTrigger.damage = damage;
-            damageTrigger.damageType = damageType;
-            _flames.Add(flame);
-        }
+        var flame = _flames.FirstOrDefault(f => !f.gameObject.activeInHierarchy);
+        if (flame) return flame;
+        flame = Instantiate(flamePrefab, transform, true);
+        flame.owner = this;
+        flame.player = null;
+        flame.hitWalls = hitWalls;
+        var damageTrigger = flame.GetComponent<DamageCreatureTrigger>();
+        damageTrigger.damage = damage;
+        damageTrigger.damageType = damageType;
+        _flames.Add(flame);
 
         return flame;
     }
@@ -89,12 +84,10 @@ public class FlamethrowerEmitter : MonoBehaviour, IFlameOrigin
     public void Emit()
     {
         emitting = true;
-        if (_audioSource && flameStart && flameLoop)
-        {
-            _audioSource.PlayOneShot(flameStart);
-            _audioSource.clip = flameLoop;
-            _audioSource.PlayScheduled(flameStart.length - 0.5f);
-        }
+        if (!_audioSource || !flameStart || !flameLoop) return;
+        _audioSource.PlayOneShot(flameStart);
+        _audioSource.clip = flameLoop;
+        _audioSource.PlayScheduled(flameStart.length - 0.5f);
     }
 
     public void Stop()

@@ -1,8 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-
-public class EventGroup : TriggerableEvent
+﻿public class EventGroup : TriggerableEvent
 {
     public TriggerableEvent[] events;
 

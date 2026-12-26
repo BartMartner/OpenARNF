@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class StickyCreepSpawner : MonoBehaviour
@@ -32,7 +31,7 @@ public class StickyCreepSpawner : MonoBehaviour
             _timer += Time.deltaTime;
             if (_timer > frequency)
             {
-                Vector3 direction = Vector3.zero;
+                var direction = Vector3.zero;
                 if (_boundsCheck.bottomEdge.touching) { direction = Vector3.down; }
                 else if (_boundsCheck.topEdge.touching) { direction = Vector3.up; }
 

@@ -1,10 +1,9 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
 //Known bugs... will walk off slopes
-public class AdvancedPacer : MonoBehaviour, IHasMovementDirection, IReactsToStatusEffect
+public class AdvancedPacer : MonoBehaviour, IHasMovementDirection, IReactsToStatusEffect, IPlacementGizmos, IEntryThreat
 {
     public UnityEvent onChangeDirection;
     public int stuckCount;
@@ -64,7 +63,6 @@ public class AdvancedPacer : MonoBehaviour, IHasMovementDirection, IReactsToStat
             SetLimitsBasedOnPosition();
         }
 
-        bool changeDirection = false;
         var groundAhead = _controller2D.CheckForGroundAhead(0.25f, 0.5f);
         var groundBehind = _controller2D.CheckForGroundBehind(0.25f, 0.5f);
 
@@ -82,7 +80,7 @@ public class AdvancedPacer : MonoBehaviour, IHasMovementDirection, IReactsToStat
             return;
         }
 
-        _velocity += movementDirection * speed * _slowMod;
+        _velocity += movementDirection * (speed * _slowMod);
         
         _controller2D.Move(_velocity * Time.deltaTime);
 
@@ -97,7 +95,7 @@ public class AdvancedPacer : MonoBehaviour, IHasMovementDirection, IReactsToStat
 
         var edge = flipFacing ? _controller2D.rightEdge : (_direction == Direction.Right ? _controller2D.rightEdge : _controller2D.leftEdge);
         var tooFar =  _setDistance > 0 && Vector3.Distance(transform.position, (_direction.ToVector2().x > 0 ? _negativeLimit : _positiveLimit)) > _setDistance;
-        changeDirection = tooFar || (hasGravity && !groundAhead) || (edge.touching && edge.angle % 90 == 0) || stuckCount > 4;
+        var changeDirection = tooFar || (hasGravity && !groundAhead) || (edge.touching && edge.angle % 90 == 0) || stuckCount > 4;
 
         if (changeDirection && Time.timeScale > 0)
         {
@@ -116,8 +114,8 @@ public class AdvancedPacer : MonoBehaviour, IHasMovementDirection, IReactsToStat
     private void SetLimitsBasedOnPosition()
     {
         _setDistance = limitDistance;
-        _positiveLimit = transform.position + Vector3.right * _setDistance * (1 - limitOffset);
-        _negativeLimit = transform.position - Vector3.right * _setDistance * limitOffset;
+        _positiveLimit = transform.position + Vector3.right * (_setDistance * (1 - limitOffset));
+        _negativeLimit = transform.position - Vector3.right * (_setDistance * limitOffset);
     }
 
     public void ToggleGravity(bool toggle)
@@ -125,10 +123,9 @@ public class AdvancedPacer : MonoBehaviour, IHasMovementDirection, IReactsToStat
         hasGravity = toggle;
     }
 
-    public void ChangeDirection()
+    private void ChangeDirection()
     {
         onChangeDirection.Invoke();
-        var eulerRotation = transform.rotation.eulerAngles;
         _direction = _direction == Direction.Right ? Direction.Left : Direction.Right;
         if (flipFacing)
         {
@@ -142,7 +139,7 @@ public class AdvancedPacer : MonoBehaviour, IHasMovementDirection, IReactsToStat
         if (player)
         {
             var delta = player.position - transform.position;
-            if (Mathf.Sign(delta.x) != Mathf.Sign(_direction.ToInt2D().x))
+            if (!Mathf.Approximately(Mathf.Sign(delta.x), Mathf.Sign(_direction.ToInt2D().x)))
             {
                 ChangeDirection();
             }
@@ -151,28 +148,44 @@ public class AdvancedPacer : MonoBehaviour, IHasMovementDirection, IReactsToStat
 
     private void OnDrawGizmosSelected()
     {
-        if (limitDistance > 0)
+        DrawPlacementGizmos(transform.position, transform.rotation);
+
+        if (limitDistance <= 0) { return; }
+
+        if (!Application.isPlaying)
         {
-            var newPositiveLimit = transform.position + transform.right * limitDistance * (1 - limitOffset);
-            var newNegativeLimit = transform.position - transform.right * limitDistance * limitOffset;
-            Debug.DrawLine(transform.position, newPositiveLimit);
-            Debug.DrawLine(newPositiveLimit - transform.up * 0.5f, newPositiveLimit + transform.up * 0.5f);
-            Debug.DrawLine(transform.position, newNegativeLimit);
-            Debug.DrawLine(newNegativeLimit - transform.up * 0.5f, newNegativeLimit + transform.up * 0.5f);
-
-            if (!Application.isPlaying)
-            {
-                SetLimitsBasedOnPosition();
-            }
-
-            if (_setDistance > 0)
-            {
-                Debug.DrawLine(transform.position, _positiveLimit, Color.red);
-                Debug.DrawLine(_positiveLimit - transform.up * 0.5f, _positiveLimit + transform.up * 0.5f, Color.red);
-                Debug.DrawLine(transform.position, _negativeLimit, Color.red);
-                Debug.DrawLine(_negativeLimit - transform.up * 0.5f, _negativeLimit + transform.up * 0.5f, Color.red);
-            }
+            SetLimitsBasedOnPosition();
         }
+
+        if (_setDistance > 0)
+        {
+            Debug.DrawLine(transform.position, _positiveLimit, Color.red);
+            Debug.DrawLine(_positiveLimit - transform.up * 0.5f, _positiveLimit + transform.up * 0.5f, Color.red);
+            Debug.DrawLine(transform.position, _negativeLimit, Color.red);
+            Debug.DrawLine(_negativeLimit - transform.up * 0.5f, _negativeLimit + transform.up * 0.5f, Color.red);
+        }
+    }
+
+    public void DrawPlacementGizmos(Vector3 origin, Quaternion rotation)
+    {
+        if (limitDistance <= 0) { return; }
+
+        var right = rotation * Vector3.right;
+        var up = rotation * Vector3.up;
+        var positiveLimit = origin + right * limitDistance * (1 - limitOffset);
+        var negativeLimit = origin - right * limitDistance * limitOffset;
+
+        Debug.DrawLine(origin, positiveLimit);
+        Debug.DrawLine(positiveLimit - up * 0.5f, positiveLimit + up * 0.5f);
+        Debug.DrawLine(origin, negativeLimit);
+        Debug.DrawLine(negativeLimit - up * 0.5f, negativeLimit + up * 0.5f);
+    }
+
+    public void DescribeEntryThreats(in EntryThreatContext context, List<EntryThreat> threats)
+    {
+        var right = context.rotation * Vector3.right;
+        var start = flipFacing || right == Vector3.right ? right : -right;
+        threats.Add(EntryThreat.Heading(this, context.origin, start));
     }
 
     public void OnAddEffect(StatusEffect effect)

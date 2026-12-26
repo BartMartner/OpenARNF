@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class LockDownFight : MonoBehaviour
@@ -14,7 +13,7 @@ public class LockDownFight : MonoBehaviour
 
         if (LayoutManager.instance)
         {
-            while (LayoutManager.instance.transitioning)
+            while (LayoutManager.RoomPaused(transform.position))
             {
                 yield return null;
             }

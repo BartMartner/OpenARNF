@@ -1,7 +1,6 @@
 ﻿using UnityEngine;
 using System.Collections;
 using UnityEngine.Events;
-using System;
 
 public class BaseEvent : TriggerableEvent, IPausable
 {
@@ -14,7 +13,7 @@ public class BaseEvent : TriggerableEvent, IPausable
 
     private IEnumerator _eventCycle;
     protected bool _eventCycleActive;
-    public bool eventCycleAtive { get { return _eventCycleActive; } }
+    public bool eventCycleAtive => _eventCycleActive;
 
     private bool _paused;
 

@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [CreateAssetMenu(fileName = "TheGlitchedKey", menuName = "Player Activated Items/The Glitched Key", order = 1)]
 public class TheGlitchedKey : PlayerActivatedItem
@@ -15,7 +13,7 @@ public class TheGlitchedKey : PlayerActivatedItem
             if (LayoutManager.instance)
             {
                 var activeGame = SaveGameManager.activeGame;
-                if (LayoutManager.instance.currentEnvironment == EnvironmentType.Glitch)
+                if (LayoutManager.instance.RoomFor(_player).roomInfo.environmentType == EnvironmentType.Glitch)
                 {
                     if (activeGame != null && activeGame.bossesDefeated.Contains(BossName.MegaBeastCore))
                     {
@@ -46,7 +44,7 @@ public class TheGlitchedKey : PlayerActivatedItem
         base.Update();
         if (_activated)
         {
-            _player.activatedItem = null;
+            _items.activatedItem = null;
             if (SaveGameManager.activeGame != null)
             {
                 SaveGameManager.activeGame.currentActivatedItem = MajorItem.None;

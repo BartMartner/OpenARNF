@@ -65,6 +65,7 @@ public class Stalkus : MonoBehaviour, IPausable, IReactsToStatusEffect
         if(!_moving)
         {
             closestTarget = PlayerManager.instance.GetClosestPlayerTransform(body.position);
+            if (!closestTarget) return;
             Vector2 position = closestTarget.position;
 
             var target = PlayerManager.instance.GetClosestInArc(body.transform.position, body.right, 6, 120);
@@ -183,10 +184,10 @@ public class Stalkus : MonoBehaviour, IPausable, IReactsToStatusEffect
         _moving = true;
 
         StalkusTentacle currentTentacle = null;
-        Vector3 walkTarget = Vector3.zero;
-        Vector3 tentacleTarget = Vector3.zero;
-        Vector3 originalPosition = Vector3.zero;
-        Vector3 footArc = Vector3.zero;
+        var walkTarget = Vector3.zero;
+        var tentacleTarget = Vector3.zero;
+        var originalPosition = Vector3.zero;
+        var footArc = Vector3.zero;
         var stepTimer = 0f;
         var eProgress = (eyes.Length - _eyeCount) / (float)eyes.Length;
         var stepTime = 0.175f + 0.075f * (1-eProgress);
@@ -195,7 +196,7 @@ public class Stalkus : MonoBehaviour, IPausable, IReactsToStatusEffect
 
         var timer = 0f;
 
-        bool endWalk = false;
+        var endWalk = false;
         while (!endWalk)
         {
             timer += Time.deltaTime;

@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class TemporaryShield : TemporaryPlayerEffect
 {
@@ -8,11 +6,11 @@ public class TemporaryShield : TemporaryPlayerEffect
     private float _timer;
     private PlayerAura _shieldInstance;
 
-    public override void Equip(Player player, float duration)
+    public override void Equip(float duration)
     {
-        base.Equip(player, duration);
+        base.Equip(duration);
 
-        var existingShield = player.GetComponent<TemporaryShield>();
+        var existingShield = GetComponent<TemporaryShield>();
         if (existingShield != this)
         {
             Destroy(this);

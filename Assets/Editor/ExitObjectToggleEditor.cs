@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
-using System.Collections;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEngine.SceneManagement;
 
 [CustomEditor(typeof(ExitObjectToggle))]
 public class ExitObjectToggleEditor : Editor
@@ -17,7 +17,7 @@ public class ExitObjectToggleEditor : Editor
             {
                 exitObjectToggle.exitMatch.SetActive(false);
                 exitObjectToggle.exitNotMatch.SetActive(true);
-                EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+                EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
             }
         }
         else if (exitObjectToggle.exitNotMatch.activeInHierarchy)
@@ -26,7 +26,7 @@ public class ExitObjectToggleEditor : Editor
             {
                 exitObjectToggle.exitMatch.SetActive(true);
                 exitObjectToggle.exitNotMatch.SetActive(false);
-                EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+                EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
             }
         }
     }

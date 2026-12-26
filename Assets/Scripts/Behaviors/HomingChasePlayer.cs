@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class HomingChasePlayer : BaseMovementBehaviour
@@ -43,7 +42,7 @@ public class HomingChasePlayer : BaseMovementBehaviour
         if (_flee) { newDirection = -newDirection; }
         direction = Vector3.Lerp(direction, newDirection, homing).normalized;
 
-        transform.position += direction * speed * _slowMod * Time.deltaTime;
+        transform.position += direction * (speed * _slowMod * Time.deltaTime);
     }
 
     public void Flee()

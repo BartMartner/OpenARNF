@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 public class LightningGunBolt : MonoBehaviour
@@ -8,10 +7,7 @@ public class LightningGunBolt : MonoBehaviour
     private float _damagePerSecond;
     public float damagePerSecond
     {
-        get
-        {
-            return _damagePerSecond;
-        }
+        get => _damagePerSecond;
 
         set
         {
@@ -24,10 +20,10 @@ public class LightningGunBolt : MonoBehaviour
     }
 
     public float granularity = 0.125f;
-    public float minMagnitude = 0;
+    public float minMagnitude;
     public float maxMagnitude = 0.5f;
     public float fps = 12;
-    new public SpriteRenderer light;
+    public SpriteRenderer light;
 
     private DamageCreatureTrigger _damageCreatureTrigger;
     private LineRenderer _lineRenderer;

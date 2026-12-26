@@ -1,6 +1,5 @@
 ﻿using CreativeSpore.SuperTilemapEditor;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class DestroyTilesInBounds : MonoBehaviour
@@ -32,9 +31,9 @@ public class DestroyTilesInBounds : MonoBehaviour
         var width = bounds.extents.x * 2;
         var height = bounds.extents.y * 2;
 
-        for (int x = 0; x < width; x++)
+        for (var x = 0; x < width; x++)
         {
-            for (int y = 0; y < height; y++)
+            for (var y = 0; y < height; y++)
             {
                 var pos = min + new Vector3(x, y);
                 tilemap.Erase(tilemap.transform.InverseTransformPoint(pos));
@@ -67,9 +66,9 @@ public class DestroyTilesInBounds : MonoBehaviour
         var height = bounds.extents.y * 2;
         var blocksDestroy = 0;
 
-        for (int x = 0; x < width; x++)
+        for (var x = 0; x < width; x++)
         {
-            for (int y = 0; y < height; y++)
+            for (var y = 0; y < height; y++)
             {
                 var pos = min + new Vector3(x, y);
                 tilemap.Erase(tilemap.transform.InverseTransformPoint(pos));
@@ -84,7 +83,7 @@ public class DestroyTilesInBounds : MonoBehaviour
 
         if(cameraShake)
         {
-            MainCamera.instance.Shake(0.5f);
+            MainCamera.ShakeAt(transform.position, 0.5f);
         }
 
         tilemap.UpdateMesh();

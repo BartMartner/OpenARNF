@@ -1,11 +1,10 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 public class MovingPlatform : BoundsCheck, ISpecialPlatform
 {
     public bool checkDown;
-    private HashSet<Transform> _passengers = new HashSet<Transform>();
+    private HashSet<Transform> _passengers = new();
     protected Vector3 _lastPosition;
     protected Vector3 _lastLocalPosition;
 
@@ -45,7 +44,7 @@ public class MovingPlatform : BoundsCheck, ISpecialPlatform
         TestEdges();
     }
 
-    public override void OnTouch(RaycastHit2D hit, Direction direction)
+    protected override void OnTouch(RaycastHit2D hit, Direction direction)
     {        
         if ((checkDown || direction != Direction.Down) && !_passengers.Contains(hit.transform))
         {

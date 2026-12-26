@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [CreateAssetMenu(fileName = "LightningGun", menuName = "Player Energy Weapons/Lightning Gun", order = 3)]
 public class LightningGun : PlayerEnergyWeapon
@@ -56,22 +54,22 @@ public class LightningGun : PlayerEnergyWeapon
 
             _energyTime = 1 / energyPerSecond;
 
-            var aimingInfo = _player.GetAimingInfo();
+            var aimingInfo = _aiming.GetAimingInfo();
             var origin = aimingInfo.origin + aimingInfo.direction * 0.5f;
 
-            var mod = Mathf.Clamp((_player.baseProjectileSpeed - Constants.startingProjectileSpeed), 0, 10);
-            var modRange = Mathf.Clamp(range + _player.shotSpeedUps * 0.75f + mod, range-2, 20);
+            var mod = Mathf.Clamp((_stats.baseProjectileSpeed - Constants.startingProjectileSpeed), 0, 10);
+            var modRange = Mathf.Clamp(range + _stats.shotSpeedUps * 0.75f + mod, range-2, 20);
 
             var closestEnemy = EnemyManager.instance.GetClosestInArc(aimingInfo.origin, aimingInfo.direction, modRange, fireArc);
 
             _randomAngle = Quaternion.AngleAxis(Random.Range(-30F, 30F), Vector3.forward);
-            Vector3 randomDirection = ( _randomAngle * aimingInfo.direction).normalized;
+            var randomDirection = ( _randomAngle * aimingInfo.direction).normalized;
 
             var target = closestEnemy ? closestEnemy.position : origin + randomDirection * modRange;
             var lerpValue = closestEnemy ? 0.5f : 0.15f;
 
             var trueTarget = Vector3.Lerp(_lastTarget, target, lerpValue);
-            _lightning.damagePerSecond = baseDamagePerSecond * _player.damageMultiplier;
+            _lightning.damagePerSecond = baseDamagePerSecond * _stats.damageMultiplier;
             _lightning.DrawLightning(origin, trueTarget, closestEnemy);
             _player.DamageLatchers(_lightning.damagePerSecond * Time.deltaTime, DamageType.Generic);
 
@@ -97,10 +95,10 @@ public class LightningGun : PlayerEnergyWeapon
         if (_player.energy > 0)
         {
             emitting = true;
-            _player.PlayOneShot(lightningStart); //so that it won't get cut off
+            _animatorAudio.PlayOneShot(lightningStart); //so that it won't get cut off
             _player.loopingAudio.clip = lightningLoop;
             _player.loopingAudio.PlayScheduled(lightningStart.length - 0.5f);
-            _player.attacking = true;
+            _attack.attacking = true;
         }
     }
 
@@ -119,6 +117,6 @@ public class LightningGun : PlayerEnergyWeapon
         _player.loopingAudio.Stop();
         _lightning.gameObject.SetActive(false);
         emitting = false;
-        _player.attacking = false;
+        _attack.attacking = false;
     }
 }

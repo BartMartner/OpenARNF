@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class ParticleSystemLiquidToggle : MonoBehaviour, ILiquidSensitive
 {
@@ -8,7 +6,7 @@ public class ParticleSystemLiquidToggle : MonoBehaviour, ILiquidSensitive
     public ParticleSystem notInLiquidParticles;
 
     public bool inLiquid { get; set; }
-    public bool electrifiesWater { get { return false; } }
+    public bool electrifiesWater => false;
 
     public bool OnEnterLiquid(Water water)
     {

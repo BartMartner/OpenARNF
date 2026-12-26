@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class ToggleBlockGroupSequence : MonoBehaviour
 {
@@ -13,7 +11,7 @@ public class ToggleBlockGroupSequence : MonoBehaviour
     public void Awake()
     {
         _blockGroups = GetComponentsInChildren<ToggleBlockGroup>();
-        for (int i = 0; i < _blockGroups.Length; i++)
+        for (var i = 0; i < _blockGroups.Length; i++)
         {
             if(i != 0)
             {
@@ -29,7 +27,7 @@ public class ToggleBlockGroupSequence : MonoBehaviour
         {
             _timer -= interval;
             _currentIndex = (_currentIndex + 1) % _blockGroups.Length;
-            for (int i = 0; i < _blockGroups.Length; i++)
+            for (var i = 0; i < _blockGroups.Length; i++)
             {
                 var group = _blockGroups[i];
                 if(i == _currentIndex)

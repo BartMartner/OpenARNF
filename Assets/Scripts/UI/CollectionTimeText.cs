@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Collections;
-using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
@@ -18,7 +16,7 @@ public class CollectionTimeText : MonoBehaviour
     {
         _text = GetComponent<Text>();
         var data = SaveGameManager.activeGame;
-        StringBuilder sb = new StringBuilder();
+        var sb = new StringBuilder();
         if (data != null && data.runCompleted)
         {
             if (race) { race.SetActive(data.raceMode); }

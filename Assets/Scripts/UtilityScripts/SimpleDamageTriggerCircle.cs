@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class SimpleDamageTriggerCircle : MonoBehaviour
 {
@@ -23,7 +21,7 @@ public class SimpleDamageTriggerCircle : MonoBehaviour
         Physics2D.queriesHitTriggers = true;        
         if (Physics2D.OverlapCircleNonAlloc(transform.position, radius, _collider2Ds, mask) > 0)
         {
-            for (int i = 0; i < _collider2Ds.Length; i++)
+            for (var i = 0; i < _collider2Ds.Length; i++)
             {
                 if (_collider2Ds[i] != null)
                 {

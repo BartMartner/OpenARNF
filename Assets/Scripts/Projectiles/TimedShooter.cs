@@ -5,18 +5,23 @@ public class TimedShooter : Shooter, IPausable
 {
     public float shootTime = 1;
     public float shootCounter;
+    [Range(0, 1)]
+    [Tooltip("Fraction of shootTime to start the counter at, so identical shooters can be staggered out of sync.")]
+    public float preWarm;
     public bool randomStartDelay;
     public bool resetOnPause;
 
     protected override void Start()
     {
         base.Start();
+        // Only when asked, so a shootCounter authored on the prefab or the instance still stands.
         if (randomStartDelay) { shootCounter = Random.Range(0, shootTime * 0.8f); }
+        else if (preWarm > 0) { shootCounter = preWarm * shootTime; }
     }
 
     private void Update()
     {
-        if(LayoutManager.instance && LayoutManager.instance.transitioning) { return; }
+        if(LayoutManager.RoomPaused(transform.position)) { return; }
 
         if (!_shooting)
         {

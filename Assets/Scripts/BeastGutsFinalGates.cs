@@ -21,7 +21,7 @@ public class BeastGutsFinalGates : MonoBehaviour
                 if (kvp.Key.Contains("BeastGutsGate")) { gateStates.Add(kvp.Value); }
             }
 
-            for (int i = 0; i < triggers.Length; i++)
+            for (var i = 0; i < triggers.Length; i++)
             {
                 if (i < gateStates.Count && gateStates[i] == 1)
                 {
@@ -41,6 +41,6 @@ public class BeastGutsFinalGates : MonoBehaviour
 
     public void CameraShake()
     {
-        MainCamera.instance.Shake(0.5f, 0.1f, 3);
+        MainCamera.ShakeAt(transform.position, 0.5f, 0.1f, 3);
     }
 }

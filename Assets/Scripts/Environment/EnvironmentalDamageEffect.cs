@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class EnvironmentalDamageEffect : MonoBehaviour
 {
@@ -19,9 +17,9 @@ public class EnvironmentalDamageEffect : MonoBehaviour
             _preDelayTimer += Time.deltaTime;
             foreach (var player in PlayerManager.instance.players)
             {
-                if (player.state == DamageableState.Alive && !player.flashing && !player.environmentalResistances.HasFlag(type))
+                if (player.state == DamageableState.Alive && !player.flasher.flashing && !player.environmentalResistances.HasFlag(type))
                 {
-                    player.StartFlash(1, 0.4f, GetFlashColor(), (_preDelayTimer / preDelay * 0.25f), false);
+                    player.flasher.StartFlash(1, 0.4f, GetFlashColor(), (_preDelayTimer / preDelay * 0.25f), false);
                 }
             }
             return;            
@@ -33,9 +31,9 @@ public class EnvironmentalDamageEffect : MonoBehaviour
 
             foreach (var player in PlayerManager.instance.players)
             {
-                if (player.state == DamageableState.Alive && !player.flashing && !player.environmentalResistances.HasFlag(type))
+                if (player.state == DamageableState.Alive && !player.flasher.flashing && !player.environmentalResistances.HasFlag(type))
                 {
-                    player.StartFlash(1, 0.4f, GetFlashColor(), 0.25f + (_timer / frequency * 0.25f), false);
+                    player.flasher.StartFlash(1, 0.4f, GetFlashColor(), 0.25f + (_timer / frequency * 0.25f), false);
                 }
             }
         }
@@ -49,7 +47,7 @@ public class EnvironmentalDamageEffect : MonoBehaviour
                 }
                 else
                 {
-                    player.StartFlash(1, 0.4f, GetFlashColor(), 0.1f, false);
+                    player.flasher.StartFlash(1, 0.4f, GetFlashColor(), 0.1f, false);
                 }
             }
             _timer = 0;
@@ -60,9 +58,9 @@ public class EnvironmentalDamageEffect : MonoBehaviour
     {
         foreach (var player in PlayerManager.instance.players)
         {
-            if (player && player.flashing)
+            if (player && player.flasher.flashing)
             {
-                player.StopFlash();
+                player.flasher.StopFlash();
             }
         }        
     }

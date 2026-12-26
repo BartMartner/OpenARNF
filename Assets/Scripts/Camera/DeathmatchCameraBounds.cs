@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -7,7 +6,7 @@ public class DeathmatchCameraBounds : MonoBehaviour
 {
     public bool transition = true;
     private Collider2D[] _triggers;
-    private HashSet<Player> _playersPresent = new HashSet<Player>();
+    private HashSet<Player> _playersPresent = new();
     public Vector2 windowOffset;
     public float zoom = 1;
     public float zoomTime = 1;
@@ -37,8 +36,7 @@ public class DeathmatchCameraBounds : MonoBehaviour
         {
             foreach (var c in _triggers)
             {
-                var bounds = c.bounds;
-                var contains = bounds.Contains(player.position);
+                var contains = c.bounds.Contains2D(player.position);
                 var present = _playersPresent.Contains(player);
 
                 if (!contains && present)
@@ -118,10 +116,10 @@ public class DeathmatchCameraBounds : MonoBehaviour
 
         var bounds = GetBounds();
 
-        Vector3 bottomLeft = new Vector3(bounds.min.x, bounds.min.y, 0);
-        Vector3 bottomRight = new Vector3(bounds.max.x, bounds.min.y, 0);
-        Vector3 topRight = new Vector3(bounds.max.x, bounds.max.y, 0);
-        Vector3 topLeft = new Vector3(bounds.min.x, bounds.max.y, 0);
+        var bottomLeft = new Vector3(bounds.min.x, bounds.min.y, 0);
+        var bottomRight = new Vector3(bounds.max.x, bounds.min.y, 0);
+        var topRight = new Vector3(bounds.max.x, bounds.max.y, 0);
+        var topLeft = new Vector3(bounds.min.x, bounds.max.y, 0);
 
         var color = Color.yellow * 0.5f;
         Debug.DrawLine(bottomLeft, bottomRight, color);
@@ -139,10 +137,10 @@ public class DeathmatchCameraBounds : MonoBehaviour
 
         var bounds = GetBounds();
 
-        Vector3 bottomLeft = new Vector3(bounds.min.x, bounds.min.y, 0);
-        Vector3 bottomRight = new Vector3(bounds.max.x, bounds.min.y, 0);
-        Vector3 topRight = new Vector3(bounds.max.x, bounds.max.y, 0);
-        Vector3 topLeft = new Vector3(bounds.min.x, bounds.max.y, 0);
+        var bottomLeft = new Vector3(bounds.min.x, bounds.min.y, 0);
+        var bottomRight = new Vector3(bounds.max.x, bounds.min.y, 0);
+        var topRight = new Vector3(bounds.max.x, bounds.max.y, 0);
+        var topLeft = new Vector3(bounds.min.x, bounds.max.y, 0);
 
         var color = Color.yellow;
         Debug.DrawLine(bottomLeft, bottomRight, color);

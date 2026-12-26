@@ -51,7 +51,7 @@ public class ProjectileManager : MonoBehaviour
     public Projectile bounceBoltPrefab;
     public Projectile pulseGrenadePrefab;
 
-    private Dictionary<ProjectileType, List<Projectile>> _projectiles = new Dictionary<ProjectileType, List<Projectile>>();
+    private Dictionary<ProjectileType, List<Projectile>> _projectiles = new();
 
     private void Awake()
     {
@@ -68,27 +68,29 @@ public class ProjectileManager : MonoBehaviour
 
         if(LayoutManager.instance)
         {
-            LayoutManager.instance.onRoomLoaded += OnRoomLoaded;
+            LayoutManager.instance.onRoomUnloading += OnRoomUnloading;
         }
     }
 
-    public void OnRoomLoaded()
+    public void OnRoomUnloading(Room room)
     {
         foreach (var kvp in _projectiles)
         {
             var toRemove = new List<Projectile>();
             var list = kvp.Value;
-            for (int i = 0; i < list.Count; i++)
+            for (var i = 0; i < list.Count; i++)
             {
                 var p = list[i];
+                var active = p.gameObject.activeInHierarchy;
+                var gone = active && LayoutManager.GoesWith(room, p.transform.position);
                 if (i <= 60)
                 {
-                    if (p.gameObject.activeInHierarchy && (p.lifeCounter > 1 || p.stats.team == Team.Enemy))
+                    if (gone && (p.lifeCounter > 1 || p.stats.team == Team.Enemy))
                     {
                         p.Recycle();
                     }
                 }
-                else
+                else if (!active || gone)
                 {
                     toRemove.Add(p);
                     Destroy(p.gameObject);
@@ -217,13 +219,13 @@ public class ProjectileManager : MonoBehaviour
 
     public void ClearProjectiles(ProjectileType[] projectileTypes)
     {
-        for (int i = 0; i < projectileTypes.Length; i++)
+        for (var i = 0; i < projectileTypes.Length; i++)
         {
             var pType = projectileTypes[i];
             List<Projectile> list;
             if(_projectiles.TryGetValue(pType, out list))
             {
-                for (int j = 0; j < list.Count; j++) { Destroy(list[j].gameObject); }
+                for (var j = 0; j < list.Count; j++) { Destroy(list[j].gameObject); }
                 list.Clear();
             }
         }
@@ -242,7 +244,7 @@ public class ProjectileManager : MonoBehaviour
         {
             Projectile p = null;
 
-            for (int i = 0; i < pList.Count; i++)
+            for (var i = 0; i < pList.Count; i++)
             {
                 if (!pList[i].gameObject.activeInHierarchy)
                 {
@@ -280,11 +282,11 @@ public class ProjectileManager : MonoBehaviour
     {
         if (fireArc != 0 && arcShots > 1)
         {
-                for (int i = 0; i < arcShots; i++)
+                for (var i = 0; i < arcShots; i++)
                 {
                     float divisor = fireArc < 360 ? arcShots - 1 : arcShots;
-                    float angleMod = (((float)i / divisor) * 2f) - 1f;
-                    Vector3 shotDirection = (Quaternion.AngleAxis(angleMod * fireArc / 2, Vector3.forward) * direction).normalized;
+                    var angleMod = (((float)i / divisor) * 2f) - 1f;
+                    var shotDirection = (Quaternion.AngleAxis(angleMod * fireArc / 2, Vector3.forward) * direction).normalized;
                     Shoot(stats, origin, shotDirection);
                 }
         }
@@ -333,8 +335,8 @@ public class ProjectileManager : MonoBehaviour
             shotsFired++;
 
             float divisor = burstArc < 360 ? burstCount - 1 : burstCount;
-            float angleMod = (((float)shotsFired / divisor) * 2f) - 1f;
-            Vector3 shotDirection = (Quaternion.AngleAxis(angleMod * burstArc / 2, Vector3.forward) * direction).normalized;
+            var angleMod = (((float)shotsFired / divisor) * 2f) - 1f;
+            var shotDirection = (Quaternion.AngleAxis(angleMod * burstArc / 2, Vector3.forward) * direction).normalized;
 
             if (fireArc != 0 && arcShots > 1)
             {
@@ -474,17 +476,17 @@ public class ProjectileManager : MonoBehaviour
         //   (10) p = (v^2 +- sqrt(v^4 - g(g*x^2 + 2*y*v^2)))/gx        [multiply top/bottom by -2*v*v/x; move 4*v^4/x^2 into root]
         //   (11) O = atan(p)
 
-        Vector3 diff = target - proj_pos;
-        Vector3 diffXZ = new Vector3(diff.x, 0f, diff.z);
-        float groundDist = diffXZ.magnitude;
+        var diff = target - proj_pos;
+        var diffXZ = new Vector3(diff.x, 0f, diff.z);
+        var groundDist = diffXZ.magnitude;
 
-        float speed2 = proj_speed * proj_speed;
-        float speed4 = proj_speed * proj_speed * proj_speed * proj_speed;
-        float y = diff.y;
-        float x = groundDist;
-        float gx = gravity * x;
+        var speed2 = proj_speed * proj_speed;
+        var speed4 = proj_speed * proj_speed * proj_speed * proj_speed;
+        var y = diff.y;
+        var x = groundDist;
+        var gx = gravity * x;
 
-        float root = speed4 - gravity * (gravity * x * x + 2 * y * speed2);
+        var root = speed4 - gravity * (gravity * x * x + 2 * y * speed2);
 
         // No solution
         if (root < 0)
@@ -492,11 +494,11 @@ public class ProjectileManager : MonoBehaviour
 
         root = Mathf.Sqrt(root);
 
-        float lowAng = Mathf.Atan2(speed2 - root, gx);
-        float highAng = Mathf.Atan2(speed2 + root, gx);
-        int numSolutions = lowAng != highAng ? 2 : 1;
+        var lowAng = Mathf.Atan2(speed2 - root, gx);
+        var highAng = Mathf.Atan2(speed2 + root, gx);
+        var numSolutions = lowAng != highAng ? 2 : 1;
 
-        Vector3 groundDir = diffXZ.normalized;
+        var groundDir = diffXZ.normalized;
         s0 = groundDir * Mathf.Cos(lowAng) * proj_speed + Vector3.up * Mathf.Sin(lowAng) * proj_speed;
         if (numSolutions > 1)
             s1 = groundDir * Mathf.Cos(highAng) * proj_speed + Vector3.up * Mathf.Sin(highAng) * proj_speed;

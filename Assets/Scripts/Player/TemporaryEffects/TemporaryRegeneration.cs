@@ -1,25 +1,30 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-
-public class TemporaryRegeneration : TemporaryPlayerEffect
+﻿public class TemporaryRegeneration : TemporaryPlayerEffect
 {
     private float _rate;
-    public override void Equip(Player player, float duration)
+    private PlayerRegen _regen;
+
+    protected override void Awake()
     {
-        throw new System.Exception("TemporaryRegeneration should be equipped using Equip(Player player , float duration, float rate)");
+        base.Awake();
+        _regen = GetComponent<PlayerRegen>();
     }
 
-    public void Equip(Player player, float duration, float rate)
+    public override void Equip(float duration)
     {
-        base.Equip(player, duration);
+        throw new System.Exception(
+            "TemporaryRegeneration should be equipped using Equip(float duration, float rate)");
+    }
+
+    public void Equip(float duration, float rate)
+    {
+        base.Equip(duration);
         _rate = rate;
-        _player.bonusRegenerationRate += _rate;
+        _regen.bonusRegenerationRate += _rate;
     }
 
     public override void Unequip()
     {
-        _player.bonusRegenerationRate -= _rate;
+        _regen.bonusRegenerationRate -= _rate;
         base.Unequip();
     }
 }

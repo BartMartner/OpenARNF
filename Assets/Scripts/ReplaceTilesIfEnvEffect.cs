@@ -1,7 +1,4 @@
 ﻿using CreativeSpore.SuperTilemapEditor;
-using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 public class ReplaceTilesIfEnvEffect : MonoBehaviour, IAbstractDependantObject
@@ -22,8 +19,8 @@ public class ReplaceTilesIfEnvEffect : MonoBehaviour, IAbstractDependantObject
     public int priority;
     public int m_priority
     {
-        get { return priority; }
-        set { priority = value; }
+        get => priority;
+        set => priority = value;
     }
 
     public void CompareWithAbstract(RoomAbstract roomAbstract)
@@ -36,19 +33,19 @@ public class ReplaceTilesIfEnvEffect : MonoBehaviour, IAbstractDependantObject
 
     public void ReplaceTiles()
     {
-        for (int x = tilemap.MinGridX; x <= tilemap.MaxGridX; x++)
+        for (var x = tilemap.MinGridX; x <= tilemap.MaxGridX; x++)
         {
-            for (int y = tilemap.MinGridY; y <= tilemap.MaxGridY; y++)
+            for (var y = tilemap.MinGridY; y <= tilemap.MaxGridY; y++)
             {
                 var tileData = tilemap.GetTileData(x, y);
                 if (tileData == Tileset.k_TileData_Empty) continue;
-                for (int i = 0; i < toReplace.RandomTileList.Count; i++)
+                for (var i = 0; i < toReplace.RandomTileList.Count; i++)
                 {
                     var t = toReplace.RandomTileList[i];
-                    int tileId = (int)(tileData & Tileset.k_TileDataMask_TileId);
+                    var tileId = (int)(tileData & Tileset.k_TileDataMask_TileId);
                     if (t.tileData == tileId)
                     {
-                        uint replacement = replaceWith.RandomTileList[i].tileData;
+                        var replacement = replaceWith.RandomTileList[i].tileData;
                         if ((tileData & Tileset.k_TileFlag_FlipH) != 0) { replacement |= Tileset.k_TileFlag_FlipH; }
                         if ((tileData & Tileset.k_TileFlag_FlipV) != 0) { replacement |= Tileset.k_TileFlag_FlipV; }
                         if ((tileData & Tileset.k_TileFlag_Rot90) != 0) { replacement |= Tileset.k_TileFlag_Rot90; }

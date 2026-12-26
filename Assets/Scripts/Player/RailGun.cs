@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "RailGun", menuName = "Player Energy Weapons/Rail Gun", order = 4)]
@@ -18,7 +17,7 @@ public class RailGun : PlayerEnergyWeapon, IHasOnDestroy
     private IEnumerator _stopAfterTime;
 
     public Action onDestroy { get; set; }
-    public Transform transform { get { return _player.transform; } }
+    public Transform transform => _player.transform;
 
     public override void Initialize(Player player)
     {
@@ -42,20 +41,20 @@ public class RailGun : PlayerEnergyWeapon, IHasOnDestroy
         if (!emitting)
         {
             emitting = true;
-            _player.attacking = true;
+            _attack.attacking = true;
 
             var energyUse = Mathf.Clamp(_player.energy, minEnergy, maxEnergy);
             var power = energyUse / maxEnergy;
 
-            _player.PlayOneShot(beamSound, power * 1.5f); //so that it won't get cut off
+            _animatorAudio.PlayOneShotAtVolume(beamSound, power * 1.5f); //so that it won't get cut off
 
             _player.energy -= energyUse;
 
-            var aimingInfo = _player.GetAimingInfo();
+            var aimingInfo = _aiming.GetAimingInfo();
             var origin = aimingInfo.origin + aimingInfo.direction * 0.5f;
 
             _laserStats.width = power * 1.5f;
-            _laserStats.damage = Mathf.Lerp(minDamage, maxDamage, power) * _player.damageMultiplier;
+            _laserStats.damage = Mathf.Lerp(minDamage, maxDamage, power) * _stats.damageMultiplier;
             var rotation = Quaternion.FromToRotation(Vector3.right, aimingInfo.direction);
             _laser = LaserManager.instance.AttachAndFireLaser(_laserStats, origin - _player.transform.position, rotation, 0, this);                       
             _laser.gameObject.SetActive(true);
@@ -73,7 +72,7 @@ public class RailGun : PlayerEnergyWeapon, IHasOnDestroy
         if (_laser != null) { _laser.Stop(); }
         yield return new WaitForSeconds(0.43f);
         emitting = false;
-        _player.attacking = false;
+        _attack.attacking = false;
         _stopAfterTime = null;
     }
 
@@ -100,7 +99,7 @@ public class RailGun : PlayerEnergyWeapon, IHasOnDestroy
         }
 
         emitting = false;
-        _player.attacking = false;
+        _attack.attacking = false;
     }
 
     public void OnDestroy()

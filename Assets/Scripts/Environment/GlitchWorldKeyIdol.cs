@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class GlitchWorldKeyIdol : MonoBehaviour
@@ -96,7 +95,7 @@ public class GlitchWorldKeyIdol : MonoBehaviour
     {
         _startingFight = true;
         yield return new WaitForSeconds(1f);
-        LayoutManager.instance.currentRoom.StartLockDown();
+        GetComponentInParent<Room>().StartLockDown();
 
         yield return new WaitForSeconds(1f);
         _audioSource.PlayOneShot(diamondDisappear);

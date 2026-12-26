@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class CleanModeSprite : MonoBehaviour
 {
@@ -8,7 +6,7 @@ public class CleanModeSprite : MonoBehaviour
 	
 	public void Awake ()
     {
-#if !CLEAN && !UNITY_SWITCH
+#if !CLEAN
         if (SaveGameManager.activeSlot != null && SaveGameManager.activeSlot.blood == false)
 #endif
         {

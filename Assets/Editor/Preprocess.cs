@@ -1,10 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEditor;
-using UnityEditor.Build;
-using UnityEngine;
-
-public class Preprocess { }
+﻿public class Preprocess { }
 /*
 public class Preprocess : IPreprocessBuild
 {

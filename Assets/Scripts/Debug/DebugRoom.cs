@@ -1,27 +1,25 @@
 ﻿using UnityEngine;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine.UI;
-using System;
-using System.Linq;
-using System.Text.RegularExpressions;
 
 public class DebugRoom : MonoBehaviour
 {
-    public const int roomUnit = 64;
+    /// <summary>
+    /// One grid cell on screen: a room's 24 x 14 tiles at RoomTileMaps.PixelsPerTile each.
+    /// </summary>
+    public static readonly Vector2 roomUnit = new Vector2(RoomTileMap.TilesPerCellX, RoomTileMap.TilesPerCellY) * RoomTileMaps.PixelsPerTile;
+
+    /// <summary>Icon size, independent of the cell size.</summary>
+    private const float iconSize = 32f;
+
+    /// <summary>
+    /// Door markers at the size of a doorway: 4 tiles along the wall and 2 into the room.
+    /// </summary>
+    private const float doorLength = 4 * RoomTileMaps.PixelsPerTile;
+    private const float doorDepth = 2 * RoomTileMaps.PixelsPerTile;
 
     public Sprite whiteRect;
     public Sprite whiteCircle;
-    public Sprite startIcon;
-    public Sprite branchIcon;
-    public Sprite verticalJumpExit;
-    public Sprite hortizontalJumpExit;
-    public Sprite verticalGroundedSmallGapExit;
-    public Sprite hortizontalGroundedSmallGapExit;
-    public Sprite verticalIgnoreTerrainlExit;
-    public Sprite hortizontalIgnoreTerrainExit;
-    public Sprite verticalPhaseWallExit;
-    public Sprite hortizontalPhaseWallExit;
 
     public GameObject heatEffect;
     public GameObject darknessEffect;
@@ -52,9 +50,10 @@ public class DebugRoom : MonoBehaviour
     public bool match;
     public Text expCap;
 
-    public List<Image> minorItems = new List<Image>();
-    private List<Image> _exits = new List<Image>();
-    private List<DebugTraversalPath> _traversalPaths = new List<DebugTraversalPath>();
+    public List<Image> minorItems = new();
+    private List<Image> _exits = new();
+    private List<DebugTraversalPath> _traversalPaths = new();
+    private RawImage _tileMap;
 
     public void Awake()
     {
@@ -66,22 +65,55 @@ public class DebugRoom : MonoBehaviour
         rectTransform = background.rectTransform;
     }
 
+    /// <summary>
+    /// Draws the room's tiles over its environment sprite, with the doors this layout leaves unused drawn
+    /// sealed, behind the room's other children.
+    /// </summary>
+    private void MatchTileMap()
+    {
+        var texture = LayoutDebug.instance && LayoutDebug.instance.showTileMaps ? RoomTileMaps.Texture(roomAbstract) : null;
+        if (texture == null)
+        {
+            if (_tileMap) _tileMap.enabled = false;
+            return;
+        }
+
+        if (!_tileMap)
+        {
+            var tileMapObject = new GameObject("Tile Map", typeof(RectTransform), typeof(RawImage));
+            tileMapObject.transform.SetParent(background.transform, false);
+            tileMapObject.transform.SetSiblingIndex(0);
+
+            var rect = (RectTransform)tileMapObject.transform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+
+            _tileMap = tileMapObject.GetComponent<RawImage>();
+            _tileMap.raycastTarget = false;
+        }
+
+        _tileMap.enabled = true;
+        _tileMap.texture = texture;
+    }
+
     public void MatchAbstract(RoomAbstract roomAbstract, Vector2 offset)
     {
         this.roomAbstract = roomAbstract;
 
-        expCap.text = "ExpCap: " + roomAbstract.expectedCapabilitiesIndex.ToString();
+        expCap.text = "ExpCap: " + roomAbstract.expectedCapabilitiesIndex;
 
-        icon.rectTransform.sizeDelta = new Vector2(roomUnit / 2, roomUnit / 2);
+        icon.rectTransform.sizeDelta = new Vector2(iconSize, iconSize);
 
-        var newSize = new Vector2(roomAbstract.width, roomAbstract.height) * roomUnit;
+        var newSize = Vector2.Scale(new Vector2(roomAbstract.width, roomAbstract.height), roomUnit);
         if (rectTransform.sizeDelta != newSize)
         {
             rectTransform.sizeDelta = newSize;
         }
 
-        Color color = Color.white;
-        var newPosition = (roomAbstract.gridPosition.Vector2() - offset) * roomUnit;
+        var color = Color.white;
+        var newPosition = Vector2.Scale(roomAbstract.gridPosition.Vector2() - offset, roomUnit);
         if (rectTransform.anchoredPosition != newPosition)
         {
             rectTransform.anchoredPosition = newPosition;
@@ -91,7 +123,7 @@ public class DebugRoom : MonoBehaviour
         {
             gameObject.name = "Start";
             icon.enabled = true;
-            icon.sprite = startIcon;
+            icon.sprite = LayoutMapStyle.instance.startIcon;
             icon.color = Color.white;
         }
         else if (roomAbstract.majorItem == 0) //normal room
@@ -100,7 +132,7 @@ public class DebugRoom : MonoBehaviour
             color = Color.white;
             //color = GetPathColor(roomAbstract.GetPathItems());
 
-            string roomInfoName = "Unassigned Room";
+            var roomInfoName = "Unassigned Room";
             if(roomAbstract.assignedRoomInfo != null && !string.IsNullOrEmpty(roomAbstract.assignedRoomInfo.sceneName))
             {
                 roomInfoName = roomAbstract.assignedRoomInfo.sceneName;
@@ -110,32 +142,15 @@ public class DebugRoom : MonoBehaviour
             if (roomAbstract.branchRoom) //start of a spoke path
             {
                 icon.enabled = true;
-                icon.sprite = branchIcon;
+                icon.sprite = LayoutMapStyle.instance.branchIcon;
                 icon.color = roomAbstract.isEnvironmentStart ? Color.green : Color.white;
             }
         }
         else //has major item
         {
             icon.enabled = true;
-
-            var itemIcon = Resources.Load<Sprite>("Sprites/Items/" + roomAbstract.majorItem.ToString());
-
-            if (itemIcon)
-            {
-                icon.sprite = itemIcon;
-                icon.color = Color.white;
-            }
-            else
-            {
-                icon.sprite = whiteCircle;
-
-                Color32 dColor;
-                var damageType = Constants.DamageTypeFromItem(roomAbstract.majorItem);
-                if (Constants.damageTypeColors.TryGetValue(damageType, out dColor))
-                {
-                    icon.color = dColor;
-                }
-            }
+            icon.sprite = LayoutMapStyle.instance.MajorItemIcon(roomAbstract.majorItem);
+            icon.color = LayoutMapStyle.MajorItemColor(roomAbstract.majorItem);
 
             gameObject.name = roomAbstract.majorItem.ToString();
         }
@@ -193,47 +208,17 @@ public class DebugRoom : MonoBehaviour
         background.color = color;
         if (roomAbstract.assignedRoomInfo != null)
         {
-            switch (roomAbstract.assignedRoomInfo.environmentType)
-            {
-                case EnvironmentType.Surface:
-                    background.sprite = LayoutDebug.instance.surfaceRoom;
-                    break;
-                case EnvironmentType.Cave:
-                    background.sprite = LayoutDebug.instance.caveRoom;
-                    break;
-                case EnvironmentType.CoolantSewers:
-                    background.sprite = LayoutDebug.instance.coolantSewersRoom;
-                    break;
-                case EnvironmentType.Factory:
-                    background.sprite = LayoutDebug.instance.factoryRoom;
-                    break;
-                case EnvironmentType.CrystalMines:
-                    background.sprite = LayoutDebug.instance.crystalMinesRoom;
-                    break;
-                case EnvironmentType.BuriedCity:
-                    background.sprite = LayoutDebug.instance.buriedCityRoom;
-                    break;
-                case EnvironmentType.BeastGuts:
-                    background.sprite = LayoutDebug.instance.beastGutsRoom;
-                    break;
-                case EnvironmentType.Glitch:
-                    background.sprite = LayoutDebug.instance.glitchRoom;
-                    break;
-                case EnvironmentType.ForestSlums:
-                    background.sprite = LayoutDebug.instance.forestSlumsRoom;
-                    break;
-                default:
-                    background.sprite = LayoutDebug.instance.blank;
-                    break;
-            }
+            background.sprite = LayoutMapStyle.instance.EnvironmentPattern(roomAbstract.assignedRoomInfo.environmentType);
         }
+
+        MatchTileMap();
 
         while(_exits.Count < roomAbstract.exits.Count)
         {
             CreateExit();
         }
 
-        for (int i = 0; i < _exits.Count; i++)
+        for (var i = 0; i < _exits.Count; i++)
         {
             var exit = _exits[i];
             if(i < roomAbstract.exits.Count)
@@ -252,7 +237,7 @@ public class DebugRoom : MonoBehaviour
             CreateTraversalPath();
         }
 
-        for (int i = 0; i < _traversalPaths.Count; i++)
+        for (var i = 0; i < _traversalPaths.Count; i++)
         {
             var tp = _traversalPaths[i];
             if (i < roomAbstract.assignedRoomInfo.traversalPaths.Count && i < roomAbstract.traversalPathRequirements.Count)
@@ -267,19 +252,12 @@ public class DebugRoom : MonoBehaviour
             }
         }
 
-        for (int i = 0; i < minorItems.Count; i++)
+        for (var i = 0; i < minorItems.Count; i++)
         {
             if (i < roomAbstract.minorItems.Count)
             {
                 minorItems[i].gameObject.SetActive(true);
-                string path = "Sprites/Pickups/" + roomAbstract.minorItems[i].type.ToString();
-                var sprite = Resources.Load<Sprite>(path);
-                if(!sprite)
-                {
-                    sprite = Resources.Load<Sprite>(path + "_0");
-                }
-
-                minorItems[i].sprite = sprite;
+                minorItems[i].sprite = LayoutMapStyle.MinorItemIcon(roomAbstract.minorItems[i].type);
 
                 //switch (roomAbstract.minorItems[i].type)
                 //{
@@ -329,13 +307,13 @@ public class DebugRoom : MonoBehaviour
         debugTraversalPath.rectTransform.offsetMin = Vector2.zero;
 
         debugTraversalPath.toRect.anchorMin = debugTraversalPath.toRect.anchorMax = new Vector2(0, 0);
-        debugTraversalPath.toRect.anchoredPosition = traversalPath.to.GetMidPoint() * roomUnit;
+        debugTraversalPath.toRect.anchoredPosition = Vector2.Scale(traversalPath.to.GetMidPoint(), roomUnit);
         debugTraversalPath.to.sprite = whiteCircle;
         debugTraversalPath.to.color = traversalPath.reciprocal ? Color.yellow : Color.red;
         debugTraversalPath.toRect.sizeDelta = new Vector2(12, 12);
 
         debugTraversalPath.fromRect.anchorMin = debugTraversalPath.fromRect.anchorMax = new Vector2(0, 0);
-        debugTraversalPath.fromRect.anchoredPosition = traversalPath.from.GetMidPoint() * roomUnit;
+        debugTraversalPath.fromRect.anchoredPosition = Vector2.Scale(traversalPath.from.GetMidPoint(), roomUnit);
         debugTraversalPath.from.sprite = whiteCircle;
         debugTraversalPath.from.color = traversalPath.reciprocal ? Color.yellow : Color.green;
         debugTraversalPath.fromRect.sizeDelta = new Vector2(12, 12);
@@ -344,39 +322,9 @@ public class DebugRoom : MonoBehaviour
         var from = debugTraversalPath.fromRect.localPosition;
         var midPoint = Vector2.Lerp(from, to, 0.5f);
         debugTraversalPath.limitations.transform.localPosition = midPoint;
-        debugTraversalPath.limitations.sprite = whiteRect;
         debugTraversalPath.limitationsRect.sizeDelta = new Vector2(16, 8);
-
-        if (requirements.minEffectiveJumpHeight > Constants.startingMaxJumpHeight)
-        {
-            debugTraversalPath.limitations.sprite = verticalJumpExit;
-        }
-        else if (requirements.requiresGroundedSmallGaps)
-        {
-            debugTraversalPath.limitations.sprite = verticalGroundedSmallGapExit;
-        }
-        else if(requirements.requiresShotIgnoresTerrain)
-        {
-            debugTraversalPath.limitations.sprite = verticalIgnoreTerrainlExit;            
-        }
-        else
-        {
-            debugTraversalPath.limitations.sprite = whiteRect;
-        }
-
-        Color32 limitationColor;
-        if (Constants.damageTypeColors.TryGetValue(requirements.requiredDamageType, out limitationColor))
-        {
-            debugTraversalPath.limitations.color = limitationColor;
-        }
-        else if (requirements.requiresPhaseProof)
-        {
-            debugTraversalPath.limitations.color = Color.gray;
-        }
-        else
-        {
-            debugTraversalPath.limitations.color = Color.white;
-        }
+        debugTraversalPath.limitations.sprite = LayoutMapStyle.instance.DoorSprite(requirements, true);
+        debugTraversalPath.limitations.color = LayoutMapStyle.DoorColor(requirements);
 
         debugTraversalPath.connectorRect.sizeDelta = new Vector2(2, Vector2.Distance(from, to));
         debugTraversalPath.connectorRect.localPosition = midPoint;
@@ -385,76 +333,43 @@ public class DebugRoom : MonoBehaviour
 
     public void MatchExit(Image exit, ExitAbstract exitAbstract)
     {
-        exit.gameObject.name = exitAbstract.direction.ToString() + exitAbstract.localGridPosition.ToString();
-        var wideAxis = roomUnit / 4f;
-        var narrowAxis = roomUnit / 8f;
+        exit.gameObject.name = exitAbstract.direction + exitAbstract.localGridPosition.ToString();
+        const float wideAxis = doorLength;
+        const float narrowAxis = doorDepth;
         var inset = new Vector2();
-        inset.x = exitAbstract.localGridPosition.x * roomUnit;
-        inset.y = exitAbstract.localGridPosition.y * roomUnit;
-        bool vertical = false;
+        inset.x = exitAbstract.localGridPosition.x * roomUnit.x;
+        inset.y = exitAbstract.localGridPosition.y * roomUnit.y;
+        var vertical = false;
         switch (exitAbstract.direction)
         {
             case Direction.Up:
                 vertical = true;
-                inset.x += (roomUnit - wideAxis) * 0.5f;
-                inset.y += roomUnit - narrowAxis;
+                inset.x += (roomUnit.x - wideAxis) * 0.5f;
+                inset.y += roomUnit.y - narrowAxis;
                 exit.rectTransform.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Bottom, inset.y, narrowAxis);
                 exit.rectTransform.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Left, inset.x, wideAxis);
                 break;
             case Direction.Down:
                 vertical = true;
-                inset.x += (roomUnit - wideAxis) * 0.5f;
+                inset.x += (roomUnit.x - wideAxis) * 0.5f;
                 exit.rectTransform.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Bottom, inset.y, narrowAxis);
                 exit.rectTransform.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Left, inset.x, wideAxis);
                 break;
             case Direction.Left:
-                inset.y += (roomUnit - wideAxis) * 0.5f;
+                inset.y += (roomUnit.y - wideAxis) * 0.5f;
                 exit.rectTransform.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Bottom, inset.y, wideAxis);
                 exit.rectTransform.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Left, inset.x, narrowAxis);
                 break;
             case Direction.Right:
-                inset.y += (roomUnit - wideAxis) * 0.5f;
-                inset.x += roomUnit - narrowAxis;
+                inset.y += (roomUnit.y - wideAxis) * 0.5f;
+                inset.x += roomUnit.x - narrowAxis;
                 exit.rectTransform.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Bottom, inset.y, wideAxis);
                 exit.rectTransform.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Left, inset.x, narrowAxis);
                 break;
         }
 
-        Color32 color = Color.white;
-        if (exitAbstract.toExit.minEffectiveJumpHeight > Constants.startingMaxJumpHeight)
-        {
-            exit.sprite = vertical ? verticalJumpExit : hortizontalJumpExit;
-        }
-        else if (exitAbstract.toExit.requiresGroundedSmallGaps)
-        {
-            exit.sprite = vertical ? verticalGroundedSmallGapExit : hortizontalGroundedSmallGapExit;
-            if (exitAbstract.toExit.requiresPhaseProof) { exit.color = Color.gray; }
-        }
-        else if (exitAbstract.toExit.requiresShotIgnoresTerrain)
-        {
-            exit.sprite = vertical ? verticalIgnoreTerrainlExit : hortizontalIgnoreTerrainExit;
-        }
-        else if (exitAbstract.toExit.requiresPhaseThroughWalls)
-        {
-            exit.sprite = vertical ? verticalPhaseWallExit : hortizontalPhaseWallExit;
-        }
-        else
-        {
-            exit.sprite = whiteRect;
-        }
-
-        if (Constants.damageTypeColors.TryGetValue(exitAbstract.toExit.requiredDamageType, out color))
-        {
-            exit.color = color;
-        }
-        else if (exitAbstract.toExit.requiresPhaseProof)
-        {
-            exit.color = Color.gray;
-        }
-        else
-        {
-            exit.color = Color.white;
-        }
+        exit.sprite = LayoutMapStyle.instance.DoorSprite(exitAbstract.toExit, vertical);
+        exit.color = LayoutMapStyle.DoorColor(exitAbstract.toExit);
     }
 }
 

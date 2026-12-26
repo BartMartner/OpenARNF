@@ -1,29 +1,40 @@
 ﻿using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
-using System;
 using Random = UnityEngine.Random;
 using UnityEngine.Events;
 using System.Linq;
+using UnityEngine.Serialization;
 
-public class Damageable : MonoBehaviour, IDamageable, ILiquidSensitive
+[RequireComponent(typeof(Flasher))]
+[RequireComponent(typeof(AnimatorAudio))]
+public class Damageable : MonoBehaviour, IDamageable, IReceivesStatusEffects, ILiquidSensitive
 {
     public DamageableState state { get; set; }
 
     [Header("Health and Damage")]
-    public float health = 1;
-    public float maxHealth;
+    [SerializeField, FormerlySerializedAs("health")] private float _health = 1;
+    [SerializeField, FormerlySerializedAs("maxHealth")] private float _maxHealth;
+
+    public virtual float health
+    {
+        get => _health;
+        set => _health = value;
+    }
+
+    public virtual float maxHealth
+    {
+        get => _maxHealth;
+        set => _maxHealth = value;
+    }
+
     public bool ignoreRepeatedDamageSource;
     public bool notTargetable;
-    public bool targetable { get { return !notTargetable; } }
+    public bool targetable => !notTargetable;
     private GameObject _lastDamageSource;
 
     protected bool _aegisActive;
-    public bool aegisActive
-    {
-        get { return _aegisActive; }
-    }
-    protected bool _softAegisActive;
+    public bool aegisActive => _aegisActive;
 
     public float aegisTime { get; protected set; }
     public float deathTime = 0f;
@@ -37,9 +48,8 @@ public class Damageable : MonoBehaviour, IDamageable, ILiquidSensitive
     public DamageType resistances;
 
     public StatusEffectsType[] statusImmunities;
-    public bool allowStatusTint = true;
-    public Dictionary<StatusEffectsType, StatusEffect> statusEffects = new Dictionary<StatusEffectsType, StatusEffect>();
-    private HashSet<StatusEffectsType> _statusEffectsToRemove = new HashSet<StatusEffectsType>();
+    public Dictionary<StatusEffectsType, StatusEffect> statusEffects = new();
+    private HashSet<StatusEffectsType> _statusEffectsToRemove = new();
     public bool invincible;
 
     [Header("Death")]
@@ -54,7 +64,6 @@ public class Damageable : MonoBehaviour, IDamageable, ILiquidSensitive
     public Damageable linkedDamageable;
 
     [Header("Sounds")]
-    public AudioSource audioSource;
     public AudioClip hurtSound;
     public AudioClip immuneSound;
     public AudioClip deathSound;
@@ -64,42 +73,36 @@ public class Damageable : MonoBehaviour, IDamageable, ILiquidSensitive
     [Header("Visuals")]
     public Animator animator;
     public bool flashOnHurt = true;
-    protected SpriteRenderer[] _renderers;
-    public SpriteRenderer mainRenderer { get { return (_renderers != null && _renderers.Length > 0) ? _renderers[0] : null; } }
 
-    protected bool _flashing;
-    public bool flashing { get { return _flashing; } }
-    private Color _defaultFlashColor = Color.white;
-    private float _defaultFlashAmount;
+    protected Flasher _flasher;
+    public Flasher flasher => _flasher;
+
+    protected AnimatorAudio _animatorAudio;
+    public AnimatorAudio animatorAudio => _animatorAudio;
+
+    /// <summary>The body sprite. Gathered by the <see cref="Flasher"/>, which owns the renderers.</summary>
+    public SpriteRenderer mainRenderer => _flasher.mainRenderer;
 
     protected Collider2D _collider2D;
-    new public Collider2D collider2D
-    {
-        get { return _collider2D; }
-    }
+    public Collider2D collider2D => _collider2D;
 
     public Transform altPosition;
-    public virtual Vector3 position
-    {
-        get { return altPosition ? altPosition.position : transform.position; }
-    }
+    public virtual Vector3 position => altPosition ? altPosition.position : transform.position;
 
     public bool inLiquid { get; set; }
-    public bool electrifiesWater { get { return false; } }
+    public bool electrifiesWater => false;
 
     protected virtual void Awake()
     {
         _collider2D = GetComponent<Collider2D>();
+        _flasher = GetComponent<Flasher>();
+        _animatorAudio = GetComponent<AnimatorAudio>();
         state = DamageableState.Alive;
-        if (!audioSource) { audioSource = GetComponentInChildren<AudioSource>(); }
         if (!animator) { animator = GetComponentInChildren<Animator>(); }
         maxHealth = health;
     }
 
-    protected virtual void Start()
-    {
-        _renderers = GetComponentsInChildren<SpriteRenderer>(true);
-    }
+    protected virtual void Start() { }
 
     // Update is called once per frame
     protected virtual void Update()
@@ -157,174 +160,11 @@ public class Damageable : MonoBehaviour, IDamageable, ILiquidSensitive
         if (health <= 0) { StartDeath(); }
     }
 
-    public IEnumerator Aegis(float aegisTime)
+    protected IEnumerator Aegis(float aegisTime)
     {
         _aegisActive = true;
         yield return new WaitForSeconds(aegisTime);
         _aegisActive = false;
-    }
-
-    private void SetFlashColor(Color color, float amount)
-    {
-        if (_renderers == null)
-        {
-            Debug.LogWarning(gameObject.name + " Damageable has null _renderers Array");
-            return;
-        }
-
-        for (int i = 0; i < _renderers.Length; i++)
-        {
-            var renderer = _renderers[i];
-            if (renderer != null)
-            {
-                renderer.material.SetColor("_FlashColor", color);
-                renderer.material.SetFloat("_FlashAmount", amount);
-            }
-        }
-    }
-
-    public void SetDefaultFlashColor(Color color, float amount)
-    {
-        if (_renderers == null)
-        {
-            Debug.LogWarning(gameObject.name + " Damageable has null _renderers Array");
-            return;
-        }
-
-        _defaultFlashColor = color;
-        _defaultFlashAmount = amount;
-
-        if (!flashing)
-        {
-            for (int i = 0; i < _renderers.Length; i++)
-            {
-                var renderer = _renderers[i];
-                if (renderer != null)
-                {
-                    renderer.material.SetColor("_FlashColor", color);
-                    renderer.material.SetFloat("_FlashAmount", amount);
-                }
-            }
-        }
-    }
-
-    public void StartFlash(int flashes, float time, Color color, float amount, bool fade)
-    {
-        if (fade)
-        {
-            StartCoroutine(FadeFlash(flashes, time, color, amount));
-        }
-        else
-        {
-            StartCoroutine(Flash(flashes, time, color, amount));
-        }
-    }
-
-    public IEnumerator FadeColor(float time, Color color, float amount, bool to)
-    {
-        if (_renderers == null || _renderers.Length == 0)
-        {
-            yield break;
-        }
-
-        _flashing = true;
-
-        var timer = 0f;        
-        while (timer < time)
-        {
-            timer += Time.deltaTime;
-            SetFlashColor(color, to ? Mathf.Lerp(0, amount, timer / time) : Mathf.Lerp(amount, 0, timer / time));
-            yield return null;
-        }
-    }
-
-    protected virtual IEnumerator FadeFlash(int flashes, float time, Color color, float amount)
-    {
-        if(_renderers == null || _renderers.Length == 0)
-        {
-            yield break;
-        }
-
-        _flashing = true;
-        var flashCounter = 0;        
-
-        while (flashCounter < flashes)
-        {
-            flashCounter++;
-            var timer = 0f;
-            while(timer < time)
-            {
-                timer += Time.deltaTime;
-                SetFlashColor(color, Mathf.Lerp(amount, 0, timer / time));
-                yield return null;
-            }
-        }
-
-        StopFlash();
-    }
-
-    protected virtual IEnumerator Flash(int flashes, float time, Color color, float amount)
-    {
-        if (_renderers == null || _renderers.Length == 0)
-        {
-            yield break;
-        }
-
-        _flashing = true;
-        var flashCounter = 0;
-
-        while (flashCounter < flashes)
-        {
-            flashCounter++;
-            SetFlashColor(color, amount);
-            yield return new WaitForSeconds(time * 0.5f);
-            SetFlashColor(_defaultFlashColor, _defaultFlashAmount);
-            yield return new WaitForSeconds(time * 0.5f);
-        }
-
-        StopFlash();
-    }
-
-    public virtual void StartMultiColorFlash(float timePerFlash, Color32[] colors, float amount, bool fade)
-    {
-        StartCoroutine(MultiColorFlash(timePerFlash, colors, amount, fade));
-    }
-
-    protected virtual IEnumerator MultiColorFlash(float timePerFlash, Color32[] colors, float amount, bool fade)
-    {
-        if (_renderers == null || _renderers.Length == 0)
-        {
-            yield break;
-        }
-
-        _flashing = true;
-
-        foreach (var color in colors)
-        {
-            if (fade)
-            {
-                yield return StartCoroutine(Flash(1, timePerFlash, color, amount));
-            }
-            else
-            {
-                yield return StartCoroutine(FadeFlash(1, timePerFlash, color, amount));
-            }
-        }
-
-        StopFlash();
-    }
-
-    public void StopFlash()
-    {
-        foreach (var renderer in _renderers)
-        {
-            if (renderer != null)
-            {
-                renderer.material.SetColor("_FlashColor", _defaultFlashColor);
-                renderer.material.SetFloat("_FlashAmount", _defaultFlashAmount);
-            }
-        }
-        _flashing = false;
     }
 
     public virtual bool Hurt(float damage, GameObject source = null, DamageType damageType = DamageType.Generic, bool ignoreAegis = false)
@@ -362,13 +202,13 @@ public class Damageable : MonoBehaviour, IDamageable, ILiquidSensitive
 
         HandleDamage(damage);
 
-        if (flashOnHurt && !_flashing) { StartCoroutine(Flash(1, 0.2f, Constants.damageFlashColor, 0.5f)); }
+        if (flashOnHurt && !_flasher.flashing) { _flasher.StartFlash(1, 0.2f, Constants.damageFlashColor, 0.5f, false); }
 
         if (_onHurtTimer <= 0)
         {
             if (onHurt != null) { onHurt.Invoke(); }
             _onHurtTimer = onHurtLimit;
-            if (hurtSound && (health > 0 || !deathSound)) { PlayOneShot(hurtSound); }
+            if (hurtSound && (health > 0 || !deathSound)) { _animatorAudio.PlayOneShot(hurtSound); }
         }
 
         if (!_aegisActive && !ignoreAegis && aegisTime > 0 )
@@ -379,7 +219,7 @@ public class Damageable : MonoBehaviour, IDamageable, ILiquidSensitive
         return true;
     }
 
-    public virtual void ApplyStatusEffect(StatusEffect statusEffect, Team team)
+    public void ApplyStatusEffect(StatusEffect statusEffect, Team team)
     {
         if (statusImmunities.Contains(statusEffect.type)) return;
         if (inLiquid && statusEffect.type == StatusEffectsType.Burn) return;
@@ -397,17 +237,17 @@ public class Damageable : MonoBehaviour, IDamageable, ILiquidSensitive
         }
     }
 
-    public virtual void ApplyStatusEffects(IEnumerable<StatusEffect> statusEffects, Team team)
+    public virtual void ApplyStatusEffects(IEnumerable<StatusEffect> newStatusEffects, Team team)
     {
-        foreach (var effect in statusEffects) { ApplyStatusEffect(effect, team); }
+        foreach (var effect in newStatusEffects) { ApplyStatusEffect(effect, team); }
     }
 
     public virtual void HandleDamage(float damageAmount) { health -= damageAmount; }
 
     public virtual void OnImmune(DamageType damageType)
     {
-        if (damageType == DamageType.Generic) { StartCoroutine(FadeFlash(1, 0.4f, Color.white, 0.5f)); }
-        if (immuneSound) { PlayOneShot(immuneSound); }
+        if (damageType == DamageType.Generic) { _flasher.StartFlash(1, 0.4f, Color.white, 0.5f, true); }
+        if (immuneSound) { _animatorAudio.PlayOneShot(immuneSound); }
     }
 
     public virtual void StartDeath()
@@ -419,8 +259,7 @@ public class Damageable : MonoBehaviour, IDamageable, ILiquidSensitive
         _deathCounter = 0;
 
         if (deathSound) { AudioManager.instance.PlayOneShot(deathSound); }
-        //if (deathSound) { AudioSource.PlayClipAtPoint(deathSound, MainCamera.instance.transform.position); }
-
+      
         if (deathFX != FXType.None)
         {
             if (deathFXAmount > 1)
@@ -438,10 +277,10 @@ public class Damageable : MonoBehaviour, IDamageable, ILiquidSensitive
 
     public IEnumerator SpawnDeathFXOvertime()
     {
-        var delay = new WaitForSeconds(deathTime / (float)deathFXAmount);
+        var delay = new WaitForSeconds(deathTime / deathFXAmount);
         Bounds area;
 
-        for (int a = 0; a < deathFXAmount; a++)
+        for (var a = 0; a < deathFXAmount; a++)
         {    
             if (deathFXBoundsOverride)
             {
@@ -462,7 +301,7 @@ public class Damageable : MonoBehaviour, IDamageable, ILiquidSensitive
         var timer = 0f;
 
         //Turn on fade
-        foreach (var renderer in _renderers)
+        foreach (var renderer in _flasher.renderers)
         {
             renderer.material.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
             renderer.material.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
@@ -476,7 +315,7 @@ public class Damageable : MonoBehaviour, IDamageable, ILiquidSensitive
         while (timer < time)
         {
             timer += Time.deltaTime;
-            foreach (var renderer in _renderers)
+            foreach (var renderer in _flasher.renderers)
             {
                 if (renderer != null)
                 {
@@ -503,7 +342,7 @@ public class Damageable : MonoBehaviour, IDamageable, ILiquidSensitive
 
     public Vector3 GetRandomFXPosition()
     {
-        var fxPosition = Vector2.zero;
+        Vector2 fxPosition;
 
         if(deathFXBoundsOverride != null)
         {
@@ -533,27 +372,4 @@ public class Damageable : MonoBehaviour, IDamageable, ILiquidSensitive
     }
 
     public virtual void OnExitLiquid() { }
-
-    public void PlayOneShot(AudioClip audioClip)
-    {
-        PlayOneShot(audioClip, 1);
-    }
-
-    public void PlayOneShot(AudioClip audioClip, float volumeScale = 1)
-    {
-        if(!audioClip)
-        {
-            Debug.LogError(gameObject.name + " Damageable tried to play a null audioClip!");
-            return;
-        }
-
-        if(audioSource)
-        {
-            audioSource.PlayOneShot(audioClip, volumeScale);
-        }
-        else
-        {
-            AudioManager.instance.PlayClipAtPoint(audioClip, position, volumeScale);
-        }
-    }
 }

@@ -1,10 +1,12 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 public class Nanobot : MonoBehaviour, IHasTeam
 {
+    private PlayerFollowers _followerGroup;
+    private PlayerAttack _attack;
+
     public float offsetRatio;
 
     private DamageCreatureTrigger _damageTrigger;
@@ -23,8 +25,8 @@ public class Nanobot : MonoBehaviour, IHasTeam
     public Team team = Team.Player;
     Team IHasTeam.team
     {
-        get { return team; }
-        set { team = value; }
+        get => team;
+        set => team = value;
     }
 
     private void Awake()
@@ -34,30 +36,34 @@ public class Nanobot : MonoBehaviour, IHasTeam
 
     public virtual IEnumerator Start()
     {
-        while (player == null)
+        if (!player)
         {
-            player = PlayerManager.instance.player1;
-            yield return null;
+            Debug.LogError(name + " was spawned without an owning player.", this);
+            enabled = false;
+            Destroy(gameObject);
+            yield break;
         }
 
         transform.parent = null;
         SceneManager.MoveGameObjectToScene(gameObject, player.gameObject.scene);
-        player.AddNanobot(this);
+        _followerGroup = player.GetComponent<PlayerFollowers>();
+        _attack = player.GetComponent<PlayerAttack>();
+        _followerGroup.AddNanobot(this);
 
         _damageTrigger.onDamage.AddListener(OnDamageEnemey);
     }
 
     public void OnDamageEnemey()
     {
-        ProjectileManager.instance.SpawnExplosion(transform.position, Explosion.E16x16, team, player.projectileStats.damage * 1.2f, true);
+        ProjectileManager.instance.SpawnExplosion(transform.position, Explosion.E16x16, team, _attack.projectileStats.damage * 1.2f, true);
         FXManager.instance.PlaySplodeSound();
         Destroy(gameObject);
-        player.OnNanobotDie();
+        _followerGroup.OnNanobotDie();
     }
 
     public void Update()
     {
-        _damageTrigger.damage = player.projectileStats.damage;
+        _damageTrigger.damage = _attack.projectileStats.damage;
 
         if(!_enemy)
         {
@@ -121,7 +127,7 @@ public class Nanobot : MonoBehaviour, IHasTeam
     {
         if(player)
         {
-            player.RemoveNanobot(this);
+            _followerGroup.RemoveNanobot(this);
         }
     }
 

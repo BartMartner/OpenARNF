@@ -1,6 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
-using UnityEngine.Events;
 
 [RequireComponent(typeof(SpriteRenderer))]
 public class PickUp : MonoBehaviour

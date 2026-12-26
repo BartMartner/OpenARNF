@@ -1,5 +1,4 @@
-﻿using System;
-using UnityEngine;
+﻿using UnityEngine;
 
 public enum RoomMatchResult
 {
@@ -17,6 +16,7 @@ public enum RoomMatchResult
     TraversalPathRequirementMismatch = 12,    
     TraversalPathCountMismatch = 13,
     RoomLimitationMismatch = 14,
+    ItemGateMismatch = 15,
 }
 
 public class SetSceneErrorReporter

@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 
 [CreateAssetMenu(fileName = "NewProjectileEnergyWeapon", menuName = "Player Energy Weapons/Projectile Energy Weapon", order = 0)]
 public class ProjectileEnergyWeapon : PlayerEnergyWeapon
@@ -21,57 +20,57 @@ public class ProjectileEnergyWeapon : PlayerEnergyWeapon
         if (_player.state != DamageableState.Alive) return;
 
         var realEnergyCost = energyCost;
-        if(_player.rotaryShot) { realEnergyCost /= 2; }
+        if(_aiming.rotaryShot) { realEnergyCost /= 2; }
 
         if (_player.energy >= realEnergyCost)
         {
-            if (_player.healthBooster) { _player.CalculateAttackDelay(false); }
-            _player.CalculateShotSpeed(false);
-            _player.CalculateShotSize(false);
-            _player.CalculateDamage(false);
+            if (_items.healthBooster) { _stats.CalculateAttackDelay(); }
+            _stats.CalculateShotSpeed();
+            _stats.CalculateShotSize();
+            _stats.CalculateDamage();
 
             _player.energy -= realEnergyCost;
-            if (shootSound) { _player.PlayOneShot(shootSound); }
+            if (shootSound) { _animatorAudio.PlayOneShot(shootSound); }
             
             var stats = new ProjectileStats(projectileStats);
 
-            stats.team = _player.projectileStats.team;
+            stats.team = _attack.projectileStats.team;
             stats.damage = baseDamage;
             
             if(useShotSpeedMultiplier)
             {
-                stats.speed += _player.shotSpeedModifier;
+                stats.speed += _stats.shotSpeedModifier;
             }
 
             if (useDamageMultiplier)
             {
-                stats.damage *= _player.damageMultiplier;   
+                stats.damage *= _stats.damageMultiplier;   
             }            
 
             if(useSize)
             {
-                stats.size = Mathf.Clamp(_player.projectileStats.size, 0, 2);
+                stats.size = Mathf.Clamp(_attack.projectileStats.size, 0, 2);
             }
 
             if(useScaling)
             {
-                stats.sizePerSecond += _player.projectileStats.sizePerSecond;
+                stats.sizePerSecond += _attack.projectileStats.sizePerSecond;
             }
 
             if(useHoming)
             {
-                stats.homing = _player.projectileStats.homing;
-                stats.homingRadius = _player.projectileStats.homingRadius;
+                stats.homing = _attack.projectileStats.homing;
+                stats.homingRadius = _attack.projectileStats.homingRadius;
             }
 
             if (useRateOfFire)
             {
-                var modifiedAttackDelay = attackDelay * (_player.attackDelay / Constants.startingAttackDelay);
-                _player.StartCoroutine(_player.Attack(stats, modifiedAttackDelay));
+                var modifiedAttackDelay = attackDelay * (_attack.attackDelay / Constants.startingAttackDelay);
+                _attack.StartCoroutine(_attack.Attack(stats, modifiedAttackDelay));
             }
             else
             {
-                _player.StartCoroutine(_player.Attack(stats, attackDelay));
+                _attack.StartCoroutine(_attack.Attack(stats, attackDelay));
             }
         }
     }

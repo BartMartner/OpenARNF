@@ -1,6 +1,5 @@
 ﻿using UnityEngine;
 using System.Collections.Generic;
-using System.Collections;
 using System;
 using Random = UnityEngine.Random;
 using System.Linq;
@@ -22,13 +21,13 @@ public class GibManager : MonoBehaviour
     public List<Gib> buriedCityRockGibs;
     public List<Gib> greenTechGibs;
     public List<Gib> boneDoorGibs;
-    private Dictionary<GibType, List<Gib>> _gibs = new Dictionary<GibType, List<Gib>>();
-    private Dictionary<GibType, int> _gibPrefabIndex = new Dictionary<GibType, int>();
+    private Dictionary<GibType, List<Gib>> _gibs = new();
+    private Dictionary<GibType, int> _gibPrefabIndex = new();
 
     public List<SpriteRenderer> glitchSplatterPrefabs;
-    private Dictionary<int, List<SpriteRenderer>> _glitchSplatters = new Dictionary<int, List<SpriteRenderer>>();
+    private Dictionary<int, List<SpriteRenderer>> _glitchSplatters = new();
     public List<SpriteRenderer> bloodSplatterPrefabs;
-    private Dictionary<int, List<SpriteRenderer>> _bloodSplatters = new Dictionary<int, List<SpriteRenderer>>();
+    private Dictionary<int, List<SpriteRenderer>> _bloodSplatters = new();
 
     public ParticleSystem bloodParticlesPrefab;
 
@@ -52,43 +51,49 @@ public class GibManager : MonoBehaviour
             NewGib(gType);
         }
 
-        for (int i = 0; i < bloodSplatterPrefabs.Count; i++)
+        for (var i = 0; i < bloodSplatterPrefabs.Count; i++)
         {
             _bloodSplatters.Add(i, new List<SpriteRenderer>());
         }
 
-        for (int i = 0; i < glitchSplatterPrefabs.Count; i++)
+        for (var i = 0; i < glitchSplatterPrefabs.Count; i++)
         {
             _glitchSplatters.Add(i, new List<SpriteRenderer>());
         }
 
         if (LayoutManager.instance)
         {
-            LayoutManager.instance.onTransitionComplete += OnTransitionComplete;
+            LayoutManager.instance.onRoomUnloading += OnRoomUnloading;
         }
     }
 
     public void ClearGibs(GibType[] gibTypes)
     {
-        for (int i = 0; i < gibTypes.Length; i++)
+        for (var i = 0; i < gibTypes.Length; i++)
         {
             var type = gibTypes[i];
             List<Gib> list;
             if (_gibs.TryGetValue(type, out list))
             {
-                for (int j = 0; j < list.Count; j++) { Destroy(list[j].gameObject); }
+                for (var j = 0; j < list.Count; j++) { Destroy(list[j].gameObject); }
                 list.Clear();
             }
         }
     }
 
-    public void OnTransitionComplete()
+    public void OnRoomUnloading(Room room)
     {
-        foreach (var kvp in _bloodSplatters)
+        HideSplatters(_bloodSplatters, room);
+        HideSplatters(_glitchSplatters, room);
+    }
+
+    private static void HideSplatters(Dictionary<int, List<SpriteRenderer>> splatters, Room room)
+    {
+        foreach (var kvp in splatters)
         {
             foreach (var splatter in kvp.Value)
             {
-                splatter.gameObject.SetActive(false);
+                if (LayoutManager.GoesWith(room, splatter.transform.position)) { splatter.gameObject.SetActive(false); }
             }
         }
     }
@@ -97,7 +102,7 @@ public class GibManager : MonoBehaviour
     {
         Gib newGib = null;
 
-        int gibCount = 0;
+        var gibCount = 0;
 
         switch (gType)
         {
@@ -195,7 +200,7 @@ public class GibManager : MonoBehaviour
         {
             SpriteRenderer splatter = null;
             SpriteRenderer backUpSplatter = null;
-            for (int i = 0; i < splatters.Count; i++)
+            for (var i = 0; i < splatters.Count; i++)
             {
                 if(!backUpSplatter && !splatters[i].isVisible)
                 {
@@ -239,7 +244,7 @@ public class GibManager : MonoBehaviour
             
             splatter.transform.position = position;
             splatter.transform.rotation = Quaternion.Euler(0, 0, Random.Range(0, 3) * 90);
-            splatter.sortingLayerName = (LayoutManager.instance && LayoutManager.instance.currentRoom.hasFadeAways) ? "AboveFadeAways" : "AboveTiles";
+            splatter.sortingLayerName = (LayoutManager.RoomAt(position) is { hasFadeAways: true }) ? "AboveFadeAways" : "AboveTiles";
 
             var grow = splatter.GetComponent<GrowBehaviour>();
             var targetScale = Vector3.one * (scale / (float)ceilScale);
@@ -261,11 +266,11 @@ public class GibManager : MonoBehaviour
 
         if (_gibs.TryGetValue(gType, out eList))
         {
-            for (int a = 0; a < amount; a++)
+            for (var a = 0; a < amount; a++)
             {
                 Gib gib = null;
 
-                for (int i = 0; i < eList.Count; i++)
+                for (var i = 0; i < eList.Count; i++)
                 {
                     if (!eList[i].gameObject.activeInHierarchy)
                     {
@@ -293,11 +298,11 @@ public class GibManager : MonoBehaviour
 
         if (_gibs.TryGetValue(gType, out eList))
         {
-            for (int a = 0; a < amount; a++)
+            for (var a = 0; a < amount; a++)
             {
                 Gib gib = null;
 
-                for (int i = 0; i < eList.Count; i++)
+                for (var i = 0; i < eList.Count; i++)
                 {
                     if (!eList[i].gameObject.activeInHierarchy)
                     {
@@ -349,12 +354,12 @@ public class GibManager : MonoBehaviour
             if (validTypes.Contains(kvp.Key))
             {
                 var gibList = kvp.Value;
-                for (int i = 0; i < gibList.Count; i++)
+                for (var i = 0; i < gibList.Count; i++)
                 {
                     var gib = gibList[i];
                     if (gib.gameObject.activeInHierarchy && !gib.vorbTargeted)
                     {
-                        var currentRoom = LayoutManager.CurrentRoom;
+                        var currentRoom = LayoutManager.RoomAt(position);
                         if(inRoom && currentRoom && !currentRoom.worldBounds.Contains(gib.transform.position))
                         {
                             continue;

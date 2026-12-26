@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -8,7 +6,7 @@ public class AudioManager : MonoBehaviour
 {
     public static AudioManager instance;
     private AudioSource _audioSource;
-    private List<AudioSource> _clipAtPointPlayers = new List<AudioSource>();
+    private List<AudioSource> _clipAtPointPlayers = new();
 
     [Header("CommonSounds")]
     public AudioClip tweep03;

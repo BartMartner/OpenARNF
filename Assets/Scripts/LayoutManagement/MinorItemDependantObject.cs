@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using System.Linq;
 
 public class MinorItemDependantObject : MonoBehaviour, IAbstractDependantObject
@@ -7,8 +6,8 @@ public class MinorItemDependantObject : MonoBehaviour, IAbstractDependantObject
     public int priority;
     public int m_priority
     {
-        get { return priority; }
-        set { priority = value; }
+        get => priority;
+        set => priority = value;
     }
 
     public int minorItemLocalID;

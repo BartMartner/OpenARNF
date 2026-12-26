@@ -1,8 +1,8 @@
-﻿using UnityEngine;
-using System.Collections;
+﻿using System.Collections.Generic;
+using UnityEngine;
 
 [RequireComponent(typeof(Controller2D))]
-public class Pacer : BaseMovementBehaviour
+public class Pacer : BaseMovementBehaviour, IEntryThreat
 {
     public float speed = 5f;
     private Controller2D _controller2D;
@@ -10,10 +10,7 @@ public class Pacer : BaseMovementBehaviour
     public int stuckCount;
     private bool _skipGravity;
     private Vector3 _velocity;
-    public Vector3 velocity
-    {
-        get { return _velocity; }
-    }
+    public Vector3 velocity => _velocity;
 
     protected void Awake()
     {
@@ -35,7 +32,7 @@ public class Pacer : BaseMovementBehaviour
             return;
         }
 
-        _velocity += transform.right * speed * _slowMod;
+        _velocity += transform.right * (speed * _slowMod);
         _controller2D.Move(_velocity * Time.deltaTime);
 
         if (_lastPosition == transform.position || !_controller2D.CheckForGroundAhead(0.25f, 0.5f))
@@ -59,5 +56,10 @@ public class Pacer : BaseMovementBehaviour
     public void ToggleGravity()
     {
         _skipGravity = !_skipGravity;
+    }
+
+    public void DescribeEntryThreats(in EntryThreatContext context, List<EntryThreat> threats)
+    {
+        threats.Add(EntryThreat.Heading(this, context.origin, context.rotation * Vector3.right));
     }
 }

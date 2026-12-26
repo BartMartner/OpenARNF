@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using UnityEngine.Events;
 
 public class MoveTorwardsPlayer : BaseMovementBehaviour
@@ -14,7 +13,7 @@ public class MoveTorwardsPlayer : BaseMovementBehaviour
     private Vector3 _direction;
 
     // Update is called once per frame
-    void Update()
+    private void Update()
     {
         var hadTarget = _target != null;
         if (!PlayerManager.CanTarget(_target))
@@ -32,22 +31,16 @@ public class MoveTorwardsPlayer : BaseMovementBehaviour
             onPlayerLost.Invoke();
         }
 
-        if (!_paused && _target != null)
-        {
-            _direction = _target.targetable ? (_target.position - transform.position).normalized : Quaternion.Euler(0, 0, speed * _slowMod * 15 * Time.deltaTime) * _direction;
-            transform.position += _direction * speed * _slowMod * Time.deltaTime;
+        if (_paused || _target == null) return;
+        _direction = _target.targetable ? (_target.position - transform.position).normalized : Quaternion.Euler(0, 0, speed * _slowMod * 15 * Time.deltaTime) * _direction;
+        transform.position += _direction * (speed * _slowMod * Time.deltaTime);
 
-            if (changeFacing)
-            {
-                if (_direction.x < 0 && transform.rotation != Constants.flippedFacing)
-                {
-                    transform.rotation = Constants.flippedFacing;
-                }
-                else if (_direction.x > 0 && transform.rotation != Quaternion.identity)
-                {
-                    transform.rotation = Quaternion.identity;
-                }
-            }
-        }
+        if (!changeFacing) return;
+        transform.rotation = _direction.x switch
+        {
+            < 0 when transform.rotation != Constants.flippedFacing => Constants.flippedFacing,
+            > 0 when transform.rotation != Quaternion.identity => Quaternion.identity,
+            _ => transform.rotation
+        };
     }
 }

@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 
 public class SpawnFXInBounds : MonoBehaviour
 {
@@ -26,7 +25,7 @@ public class SpawnFXInBounds : MonoBehaviour
             _timer = 0f;
             var amount = Random.Range(minQuantity, maxQuantity+1);
             var bounds = new Bounds(transform.position, size);
-            for (int i = 0; i < amount; i++)
+            for (var i = 0; i < amount; i++)
             {
                 FXManager.instance.SpawnFX(fxType, Extensions.randomInsideBounds(bounds));
             }

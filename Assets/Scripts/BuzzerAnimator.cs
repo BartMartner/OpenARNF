@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class BuzzerAnimator : MonoBehaviour
 {
@@ -23,7 +21,7 @@ public class BuzzerAnimator : MonoBehaviour
         animator.SetBool("yTouching", yTouching);
         animator.SetBool("xTouching", xTouching);
 
-        bool flipX = controller2D.rightEdge.touching;
+        var flipX = controller2D.rightEdge.touching;
         if (newPonger && !xTouching)
         {
             flipX = newPonger.direction.x < 0;

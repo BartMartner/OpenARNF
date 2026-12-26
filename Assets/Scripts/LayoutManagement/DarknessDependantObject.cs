@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class DarknessDependantObject : MonoBehaviour, IAbstractDependantObject
 {
@@ -10,15 +8,9 @@ public class DarknessDependantObject : MonoBehaviour, IAbstractDependantObject
     public int priority;
     public int m_priority
     {
-        get
-        {
-            return priority;
-        }
+        get => priority;
 
-        set
-        {
-            priority = value;
-        }
+        set => priority = value;
     }
 
     public void CompareWithAbstract(RoomAbstract roomAbstract)

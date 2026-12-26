@@ -1,15 +1,14 @@
 ﻿using UnityEngine;
-using System.Collections;
 
 [RequireComponent(typeof(Controller2D))]
-public class SinusoidalPonger : BaseMovementBehaviour
+public class SinusoidalPonger : BaseMovementBehaviour, IPlacementGizmos
 {
     public float speed = 5f;
     public float amplitude = 0.5f;
     public float period = 1;
     public bool justSwitchedDirections;
-    public Vector3 startingDirection = new Vector3(1, 1, 0);
-    private float _sineTime = 0;
+    public Vector3 startingDirection = new(1, 1, 0);
+    private float _sineTime;
     private float _sine;
     private float _lastSine;
     private Controller2D _controller2D;
@@ -101,7 +100,7 @@ public class SinusoidalPonger : BaseMovementBehaviour
         _lastSine = _sine;
         _sine = Mathf.Sin(_sineTime * (2 * Mathf.PI)); //multiply by speed, because that's the distance moved in that amount of time
 
-        var movement = (Vector3.right * speed * _slowMod * Time.deltaTime) + Vector3.up * (_sine - _lastSine) * amplitude;
+        var movement = (Vector3.right * (speed * _slowMod * Time.deltaTime)) + Vector3.up * ((_sine - _lastSine) * amplitude);
         movement = Quaternion.FromToRotation(Vector3.right, _direction) * movement;
         _controller2D.Move(movement);
 
@@ -113,12 +112,17 @@ public class SinusoidalPonger : BaseMovementBehaviour
 
     public void OnDrawGizmosSelected()
     {
+        DrawPlacementGizmos(transform.position, transform.rotation);
+    }
+
+    public void DrawPlacementGizmos(Vector3 origin, Quaternion rotation)
+    {
         var time = 0f;
-        var lastPoint = transform.position;
+        var lastPoint = origin;
         var sineTime = 0f;
         var sine = 0f;
-        var lastSine = 0f;
         var frame = 1 / 60f;
+        var forward = rotation * Vector3.right;
 
         while (time < period)
         {
@@ -131,10 +135,10 @@ public class SinusoidalPonger : BaseMovementBehaviour
                 sineTime = 0;
             }
 
-            lastSine = sine;
+            var lastSine = sine;
             sine = Mathf.Sin(sineTime * (2 * Mathf.PI));
 
-            var movement = (transform.right * speed * frame) + Vector3.up * (sine - lastSine) * amplitude;
+            var movement = (forward * speed * frame) + Vector3.up * (sine - lastSine) * amplitude;
 
             Debug.DrawLine(lastPoint, lastPoint + movement);
             lastPoint = lastPoint + movement;

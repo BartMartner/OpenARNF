@@ -114,19 +114,14 @@ public class DevilerParent : MonoBehaviour, IPausable
     {
         var parentRoom = GetComponentInParent<Room>();
 
-        while (!PlayerManager.instance || (LayoutManager.instance &&
-        (LayoutManager.CurrentRoom != parentRoom ||
-        (LayoutManager.CurrentRoom && LayoutManager.CurrentRoom.roomAbstract == null))))
-        {
-            yield return null;
-        }
+        while (!LayoutManager.Entrant(parentRoom)) { yield return null; }
 
         var maxDistance = 0f;
         var bestChoice = children[0];
-        if (PlayerManager.instance)
+        var closestPlayer = PlayerManager.instance ? PlayerManager.instance.GetClosestPlayer(transform.position) : null;
+        if (closestPlayer)
         {
-            var closestPlayer = PlayerManager.instance.GetClosestPlayer(transform.position);
-            for (int i = 0; i < children.Length; i++)
+            for (var i = 0; i < children.Length; i++)
             {
                 var child = children[i];
                 child.parent = this;
@@ -139,7 +134,7 @@ public class DevilerParent : MonoBehaviour, IPausable
             }
         }
 
-        for (int i = 0; i < children.Length; i++)
+        for (var i = 0; i < children.Length; i++)
         {
             var child = children[i];
             if (child == bestChoice)
@@ -177,7 +172,7 @@ public class DevilerParent : MonoBehaviour, IPausable
     public void Shoot(int shots, float delay)
     {
         var closestPlayer = PlayerManager.instance.GetClosestPlayer(transform.position);
-        face.Shoot(closestPlayer.transform, shots, delay);
+        if (closestPlayer) { face.Shoot(closestPlayer.transform, shots, delay); }
     }
 
     public void SlowDodge()
@@ -237,7 +232,7 @@ public class DevilerParent : MonoBehaviour, IPausable
                 break;
         }
 
-        for (int i = 0; i < originIndices.Length; i++)
+        for (var i = 0; i < originIndices.Length; i++)
         {
             StartCoroutine(TransferLump(originIndices[i], _activeChild, targetIndices[i], target));
             yield return new WaitForSeconds(delay);

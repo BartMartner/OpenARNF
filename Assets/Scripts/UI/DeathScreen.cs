@@ -1,11 +1,10 @@
 ﻿using UnityEngine;
-using System.Collections;
 using UnityEngine.SceneManagement;
 
 public class DeathScreen : MonoBehaviour
 {
     public static DeathScreen instance;
-    public bool visible { get { return _visible; } }
+    public bool visible => _visible;
     private bool _visible;
 
     public void Awake()
@@ -26,7 +25,7 @@ public class DeathScreen : MonoBehaviour
         _visible = false;
         Time.timeScale = 1;
         SaveGameManager.instance.ClearActiveGame();
-        SceneManager.LoadScene("StartScreen");
+        MapMakerPlaytest.LeaveRun();
     }
 
     public void Restart()
@@ -35,7 +34,7 @@ public class DeathScreen : MonoBehaviour
         Debug.Log("New Game on Slot: " + SaveGameManager.instance.selectedSaveSlot);
         var activeGame = SaveGameManager.activeGame;        
         var oldPassword = activeGame.password;
-        SaveGameManager.instance.NewGame(activeGame.gameMode, activeGame.raceMode); //this sets layout to null
+        SaveGameManager.instance.NewGame(activeGame.gameMode, activeGame.raceMode, activeGame.customMap); //this sets layout to null
         if (!string.IsNullOrEmpty(oldPassword)) { SaveGameManager.activeGame.password = oldPassword; }
         SaveGameManager.instance.Save(false, true);
         SceneManager.LoadScene("NewGame");

@@ -1,5 +1,4 @@
-﻿using System.Collections.Generic;
-using System;
+﻿using System;
 using UnityEngine;
 using Newtonsoft.Json;
 
@@ -12,13 +11,26 @@ public class ExitLimitations
     [JsonProperty(PropertyName = "dir")]
     public Direction direction;
 
-    public Int2DDirection posDir { get { return new Int2DDirection() { direction = direction, position = localGridPosition }; } }
+    [JsonProperty(PropertyName = "unsEnt")]
+    public bool unsafeEntry;
+    
+    public Int2DDirection posDir => new() { direction = direction, position = localGridPosition };
 
     /// <summary>
     /// toExit TraversalInfo describes the abilities need to leave the room through this exit.
     /// It supports every damage type by default (door colors can be set to support any damage type).
     /// </summary>
-    public TraversalLimitations toExit = new TraversalLimitations() { supportedDamageTypes = ~(DamageType)0 };
+    public TraversalLimitations toExit = new() { supportedDamageTypes = ~(DamageType)0 };
+
+    /// <summary>
+    /// Local position and direction, which is what identifies a door when reading generation's diagnostics.
+    /// Without this the default prints the type name, which is how "with required exits" ended up logging
+    /// System.Collections.Generic.List`1[ExitLimitations].
+    /// </summary>
+    public override string ToString()
+    {
+        return $"{localGridPosition} {direction}" + (unsafeEntry ? " (unsafe entry)" : "");
+    }
 
     public bool MatchExists(RoomAbstract roomAbstract)
     {

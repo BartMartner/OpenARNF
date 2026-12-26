@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 public class EnemyText : MonoBehaviour
@@ -18,7 +16,7 @@ public class EnemyText : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        if(!LayoutManager.instance || LayoutManager.instance.transitioning)
+        if(!LayoutManager.instance || LayoutManager.RoomPaused(transform.position))
         {
             _transitionTimer = 0.5f;
             _text.text = string.Empty;
@@ -28,7 +26,7 @@ public class EnemyText : MonoBehaviour
             _transitionTimer -= Time.deltaTime;
             _text.text = string.Empty;
         }
-        else if(_text && !LayoutManager.instance.transitioning)
+        else if(_text && !LayoutManager.RoomPaused(transform.position))
         {
             if (EnemyManager.instance)
             {

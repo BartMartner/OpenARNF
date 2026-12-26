@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class MolemanShooter : MonoBehaviour
@@ -91,7 +90,7 @@ public class MolemanShooter : MonoBehaviour
                 }
             }
 
-            if(shotWarmUp > 0 && (!LayoutManager.instance || !LayoutManager.instance.transitioning))
+            if(shotWarmUp > 0 && (!LayoutManager.RoomPaused(transform.position)))
             {
                 shotWarmUp -= Time.deltaTime;
             }
@@ -123,8 +122,8 @@ public class MolemanShooter : MonoBehaviour
 
             var delta = _closestPlayer.position - transform.position;
             var xDistance = Mathf.Abs(delta.x);
-            bool backwards = false;
-            bool needsToMove = false;
+            var backwards = false;
+            var needsToMove = false;
 
             if(_panic)
             {

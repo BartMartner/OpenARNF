@@ -1,6 +1,4 @@
 ﻿using CreativeSpore.SuperTilemapEditor;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class TilemapPaletteCycling : MonoBehaviour

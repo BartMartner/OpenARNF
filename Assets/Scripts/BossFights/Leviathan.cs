@@ -1,6 +1,5 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 public class Leviathan : MonoBehaviour
@@ -18,16 +17,16 @@ public class Leviathan : MonoBehaviour
     private float _cycleSpeed;
 
     private float _tailHeight;
-    private float _topY { get { return topLeftPoint.position.y; } }
-    private float _leftX { get { return topLeftPoint.position.x; } }   
+    private float _topY => topLeftPoint.position.y;
+    private float _leftX => topLeftPoint.position.x;
 
     private Enemy _enemy;
     private Animator _animator;
 
     private bool _acting;
-    private Queue<IEnumerator> _queuedActions = new Queue<IEnumerator>();
+    private Queue<IEnumerator> _queuedActions = new();
 
-    private Player _player1;
+    private Player target => PlayerManager.instance.GetClosestPlayer(transform.position, false);
 
     private void Awake()
     {
@@ -48,11 +47,10 @@ public class Leviathan : MonoBehaviour
 
     public IEnumerator Start()
     {
-        _player1 = PlayerManager.instance.player1;
         yield return new WaitForSeconds(2f);
         if (LayoutManager.instance)
         {
-            while (LayoutManager.instance.transitioning)
+            while (LayoutManager.RoomPaused(transform.position))
             {
                 yield return null;
             }
@@ -65,10 +63,10 @@ public class Leviathan : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        if (_acting || _enemy.state != DamageableState.Alive) return;
+        if (_acting || _enemy.state != DamageableState.Alive || !target) return;
 
         //negative means face left
-        var bodyDelta = body.transform.position.x - _player1.position.x;
+        var bodyDelta = body.transform.position.x - target.position.x;
         body.transform.rotation = Quaternion.Euler(body.transform.position.y == _topY ? 180 : 0, bodyDelta > 0 ? 180 : 0, 0);
 
         if (_queuedActions.Count <= 0)
@@ -190,7 +188,8 @@ public class Leviathan : MonoBehaviour
 
         Vector3 bodyTarget;
 
-        var playerDelta = transform.position.x - _player1.position.x;
+        while (!target) { yield return null; }
+        var playerDelta = transform.position.x - target.position.x;
         bodyTarget = playerDelta < 0 ? bottomLeftPoint.position : bottomRightPoint.position;        
 
         var bodyYRot = bodyTarget.x == _leftX ? 0 : 180;
@@ -261,7 +260,7 @@ public class Leviathan : MonoBehaviour
         var bodyOriginalPosition = body.transform.position;
         var tailOriginalPosition = tail.transform.position;
         Vector3 bodyTarget;
-        Vector3 tailTarget = tailOriginalPosition - tail.transform.up * _tailHeight;
+        var tailTarget = tailOriginalPosition - tail.transform.up * _tailHeight;
 
         if (bodyOriginalPosition.x == _leftX)
         {

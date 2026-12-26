@@ -48,7 +48,7 @@ public class MonsterSpawnPoint : RoomBasedRandom
         }
 
         _randomPool = new float[2];
-        for (int i = 0; i < 2; i++) { _randomPool[i] = _random.Value(); }
+        for (var i = 0; i < 2; i++) { _randomPool[i] = _random.Value(); }
     }
 
     protected float GetRandomValue()
@@ -90,12 +90,12 @@ public class MonsterSpawnPoint : RoomBasedRandom
             usableSpawns = spawns;
         }
 
-        float sumProbabilityFactor = Mathf.Max(usableSpawns.Sum(s => s.weight), float.Epsilon);
-        float randPercent = GetRandomValue();
+        var sumProbabilityFactor = Mathf.Max(usableSpawns.Sum(s => s.weight), float.Epsilon);
+        var randPercent = GetRandomValue();
 
-        for (int i = 0; i < usableSpawns.Length; i++)
+        for (var i = 0; i < usableSpawns.Length; i++)
         {
-            float probability = usableSpawns[i].weight / sumProbabilityFactor;
+            var probability = usableSpawns[i].weight / sumProbabilityFactor;
             if (randPercent <= probability)
             {
                 spawnInfo = usableSpawns[i];
@@ -116,16 +116,20 @@ public class MonsterSpawnPoint : RoomBasedRandom
 
             var game = SaveGameManager.activeGame;
             var slot = SaveGameManager.activeSlot;
-            var roomID = LayoutManager.instance && LayoutManager.instance.currentRoom ? LayoutManager.instance.currentRoom.roomAbstract.roomID : string.Empty;
+            var roomID = LayoutManager.RoomAt(transform.position) ? LayoutManager.RoomAt(transform.position).roomAbstract.roomID : string.Empty;
 
             foreach (var p in PlayerManager.instance.players)
             {
-                if (p.itemsPossessed.Contains(MajorItem.TyrsHorns)) { championChance += 0.15f; }
+                if (p.GetComponent<PlayerItems>().itemsPossessed.Contains(MajorItem.TyrsHorns)) { championChance += 0.15f; }
             }
+
+            var environmentChampions = spawnInfo.championVariants
+                .Where(c => c != null && c.prefab && (!_room || c.allowedEnvironments.Includes(_room.environmentType)))
+                .ToArray();
 
             if (slot != null)
             {
-                usableChampions = spawnInfo.championVariants.Where(s => slot.achievements.ContainsAll(s.stats.requiredAchievements) &&
+                usableChampions = environmentChampions.Where(s => slot.achievements.ContainsAll(s.stats.requiredAchievements) &&
                     !s.stats.prohibittedGameModes.HasFlag(slot.activeGameData.gameMode)).ToArray();
 
                 if (usableChampions.Length > 0)
@@ -143,7 +147,7 @@ public class MonsterSpawnPoint : RoomBasedRandom
             }
             else
             {
-                usableChampions = spawnInfo.championVariants;
+                usableChampions = environmentChampions;
             }
 
             var champChanceRoll = Random.value;
@@ -151,11 +155,11 @@ public class MonsterSpawnPoint : RoomBasedRandom
             {
                 ChampionSpawnInfo champion = null;
 
-                float sum = Mathf.Max(usableChampions.Sum((s) => s.weight), float.Epsilon);
-                float roll = Random.value;
-                for (int i = 0; i < usableChampions.Length; i++)
+                var sum = Mathf.Max(usableChampions.Sum((s) => s.weight), float.Epsilon);
+                var roll = Random.value;
+                for (var i = 0; i < usableChampions.Length; i++)
                 {
-                    float probability = usableChampions[i].weight / sum;
+                    var probability = usableChampions[i].weight / sum;
                     if (roll <= probability)
                     {
                         champion = usableChampions[i];
@@ -186,7 +190,7 @@ public class MonsterSpawnPoint : RoomBasedRandom
                             if (!enemy.selfDestruct)
                             {
                                 var type = champion.stats.minorItemDrops[Random.Range(0, champion.stats.minorItemDrops.Length)];
-                                var prefab = ResourcePrefabManager.instance.LoadGameObject("PickUps/" + type.ToString()).GetComponent<MinorItemPickUp>();
+                                var prefab = ResourcePrefabManager.instance.LoadGameObject("PickUps/" + type).GetComponent<MinorItemPickUp>();
                                 var minorItem = Instantiate(prefab, enemy.transform.position, Quaternion.identity, enemy.transform.parent);
                                 minorItem.data.globalID = -99;
                             }
@@ -230,12 +234,25 @@ public class MonsterSpawnPoint : RoomBasedRandom
                         ponger.startingDirection = spawnInfo.startingDirection;
                         ponger.randomStartingDirection = false;
                     }
+
+                    var newPonger = enemy.GetComponentInChildren<NewPongerBehavior>();
+                    if (newPonger)
+                    {
+                        newPonger.startingDirection = spawnInfo.startingDirection;
+                        newPonger.randomStartingDirection = false;
+                    }
+
+                    var wrap = enemy.GetComponentInChildren<WrapMovement>();
+                    if (wrap) { wrap.direction = spawnInfo.startingDirection; }
                 }
 
                 if(spawnInfo.overridePrewarm)
                 {
                     var eventTimer = enemy.GetComponentInChildren<EventTimer>();
                     if (eventTimer) { eventTimer.preWarm = spawnInfo.preWarm; }
+
+                    var shooter = enemy.GetComponentInChildren<TimedShooter>();
+                    if (shooter) { shooter.preWarm = spawnInfo.preWarm; }
                 }
             }
         }
@@ -246,19 +263,80 @@ public class MonsterSpawnPoint : RoomBasedRandom
 #if UNITY_EDITOR
     public virtual void OnDrawGizmos()
     {
-        if (spawns != null && spawns.Length > 0)
+        if (spawns is not { Length: > 0 }) return;
+        var index = (int)(UnityEditor.EditorApplication.timeSinceStartup % spawns.Length);
+        if (!spawns[index].prefab) return;
+        
+        var spriteRenderer = spawns[index].prefab.GetComponentInChildren<SpriteRenderer>();
+        var sr = GetComponentInChildren<SpriteRenderer>();
+        if (!sr || !spriteRenderer) return;
+
+        if (sr.gameObject != gameObject)
         {
-            var index = (int)(UnityEditor.EditorApplication.timeSinceStartup % spawns.Length);
-            if (spawns[index].prefab)
+            var enemyRoot = spawns[index].prefab.transform;
+            var spriteOffset = enemyRoot.InverseTransformPoint(spriteRenderer.transform.position);
+            sr.transform.localPosition = spawns[index].offset + spriteOffset;
+        }
+        sr.sprite = spriteRenderer.sprite;
+    }
+
+    /// <summary>Draws the placement gizmos of whichever monster this point would produce.</summary>
+    public virtual void OnDrawGizmosSelected()
+    {
+        if (spawns is not { Length: > 0 }) return;
+        var index = (int)(UnityEditor.EditorApplication.timeSinceStartup % spawns.Length);
+        var spawnInfo = spawns[index];
+        if (!spawnInfo.prefab) return;
+
+        var origin = GetPosition(spawnInfo);
+        var rotation = GetRotation(spawnInfo);
+        var enemyRoot = spawnInfo.prefab.transform;
+
+        foreach (var drawer in spawnInfo.prefab.GetComponentsInChildren<IPlacementGizmos>(true))
+        {
+            var offset = enemyRoot.InverseTransformPoint(((Component)drawer).transform.position);
+            drawer.DrawPlacementGizmos(origin + rotation * offset, rotation);
+        }
+    }
+
+    /// <summary>
+    /// The entry threats of every monster this point can produce, champions included. A startingDirection
+    /// replaces each variant's own for this call.
+    /// </summary>
+    public void DescribeEntryThreats(List<(Enemy prefab, EntryThreat threat)> results, Vector3? startingDirection = null)
+    {
+        if (spawns == null) return;
+
+        var threats = new List<EntryThreat>();
+        foreach (var spawnInfo in spawns)
+        {
+            if (!spawnInfo.prefab) continue;
+
+            var origin = GetPosition(spawnInfo);
+            var rotation = GetRotation(spawnInfo);
+            var start = startingDirection ?? spawnInfo.startingDirection;
+            Describe(spawnInfo.prefab, origin, rotation, start, threats, results);
+
+            if (spawnInfo.championVariants == null) continue;
+            foreach (var champion in spawnInfo.championVariants)
             {
-                var spriteRenderer = spawns[index].prefab.GetComponentInChildren<SpriteRenderer>();
-                var sr = GetComponentInChildren<SpriteRenderer>();
-                if (sr && spriteRenderer)
-                {
-                    if (sr.gameObject != gameObject) { sr.transform.localPosition = spawns[index].offset; }
-                    sr.sprite = spriteRenderer.sprite;
-                }
+                if (champion?.prefab) Describe(champion.prefab, origin, rotation, start, threats, results);
             }
+        }
+    }
+
+    private static void Describe(Enemy prefab, Vector3 origin, Quaternion rotation, Vector3 startingDirection,
+        List<EntryThreat> scratch, List<(Enemy prefab, EntryThreat threat)> results)
+    {
+        var enemyRoot = prefab.transform;
+        foreach (var describer in prefab.GetComponentsInChildren<IEntryThreat>(true))
+        {
+            var offset = enemyRoot.InverseTransformPoint(((Component)describer).transform.position);
+            var context = new EntryThreatContext(origin + rotation * offset, rotation, startingDirection);
+
+            scratch.Clear();
+            describer.DescribeEntryThreats(context, scratch);
+            foreach (var threat in scratch) results.Add((prefab, threat));
         }
     }
 #endif
@@ -267,18 +345,22 @@ public class MonsterSpawnPoint : RoomBasedRandom
 [Serializable]
 public class EnemySpawnInfo
 {
-    public Enemy prefab;
+    public MonsterDefinition monster;
     [Range(0,1)]
     public float weight = 1f;
     public AchievementID[] requiredAchievements;
     public bool matchRotation = true;
     public Vector3 startingDirection;
     public Vector3 offset;
-    public ChampionSpawnInfo[] championVariants;
     public GameMode prohibittedGameModes;
     public bool overridePrewarm;
     [Range(0, 1)]
     public float preWarm;
+
+    public Enemy prefab => monster ? monster.prefab : null;
+
+    public ChampionSpawnInfo[] championVariants =>
+        monster && monster.championVariants != null ? monster.championVariants : Array.Empty<ChampionSpawnInfo>();
 }
 
 [Serializable]
@@ -288,4 +370,5 @@ public class ChampionSpawnInfo
     [Range(0, 1)]
     public float weight = 1f;
     public ChampionStats stats;
+    public EnvironmentMask allowedEnvironments = EnvironmentMasks.All;
 }

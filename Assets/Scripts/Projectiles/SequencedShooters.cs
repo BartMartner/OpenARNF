@@ -8,10 +8,7 @@ public class SequencedShooters : MonoBehaviour
     public float sequenceDelay;
 
     private bool _shooting;
-    public bool shooting
-    {
-        get { return _shooting; }
-    }
+    public bool shooting => _shooting;
 
     public void Start()
     {
@@ -31,7 +28,7 @@ public class SequencedShooters : MonoBehaviour
         _shooting = true;
         var length = shooters.Length;
         var delay = new WaitForSeconds(sequenceDelay);
-        for (int i = 0; i < length; i++)
+        for (var i = 0; i < length; i++)
         {
             var shooter = shooters[i];
             shooter.Shoot();

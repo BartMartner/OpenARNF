@@ -9,20 +9,17 @@ public abstract class GridMenuScreenState : ScreenState
     public int columns = 12;
     public ScreenState previousState;
     public GridLayoutGroup gridLayoutGroup;
-    public Color darkenedColor = new Color(0,0,0,0.5f);
+    public Color darkenedColor = new(0,0,0,0.5f);
     new public Text name;
     public Text descriptor;
     public Image cursor;
     public Image pageBox;
     public Text pageNumber;
-    protected List<Image> _icons = new List<Image>();
-    protected List<Image> _activeIcons = new List<Image>();
+    protected List<Image> _icons = new();
+    protected List<Image> _activeIcons = new();
     protected abstract IList _collection { get; }
-    protected List<int> _activeCollectionIndices = new List<int>();
-    public int activeIndex
-    {
-        get { return _cursorIndex + _currentPage * perPage; }
-    }
+    protected List<int> _activeCollectionIndices = new();
+    public int activeIndex => _cursorIndex + _currentPage * perPage;
 
     protected int _currentPage = 0;
     protected int _cursorIndex = 0;
@@ -57,7 +54,7 @@ public abstract class GridMenuScreenState : ScreenState
     {
         base.Start();
 
-        for (int i = 0; i < perPage; i++)
+        for (var i = 0; i < perPage; i++)
         {
             var image = new GameObject().AddComponent<Image>();
             image.transform.SetParent(gridLayoutGroup.transform);
@@ -77,7 +74,7 @@ public abstract class GridMenuScreenState : ScreenState
         _activeIcons.Clear();
         _activeCollectionIndices.Clear();
 
-        for (int i = 0; i < _collection.Count; i++)
+        for (var i = 0; i < _collection.Count; i++)
         {
             if(GetActive(i))
             {
@@ -85,7 +82,7 @@ public abstract class GridMenuScreenState : ScreenState
             }
         }
 
-        for (int i = 0; i < _icons.Count; i++)
+        for (var i = 0; i < _icons.Count; i++)
         {
             var activeIndex = i + _currentPage * perPage;
 
@@ -116,7 +113,7 @@ public abstract class GridMenuScreenState : ScreenState
         else
         {
             pageBox.gameObject.SetActive(true);
-            pageNumber.text = (_currentPage + 1).ToString() + "/" + pages;
+            pageNumber.text = (_currentPage + 1) + "/" + pages;
         }
     }
 

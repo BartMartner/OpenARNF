@@ -24,58 +24,45 @@ using UnityEngine;
 
 namespace Kino
 {
-    [ExecuteInEditMode]
     [RequireComponent(typeof(Camera))]
     [AddComponentMenu("Kino Image Effects/Digital Glitch")]
     public class DigitalGlitch : MonoBehaviour
     {
-        #region Public Properties
+        private static readonly int _intensityId = Shader.PropertyToID("_Intensity");
+        private static readonly int _noiseTexId = Shader.PropertyToID("_NoiseTex");
+        private static readonly int _trashTexId = Shader.PropertyToID("_TrashTex");
 
-        [SerializeField, Range(0, 1)]
-        float _intensity = 0;
+        [SerializeField, Range(0, 1)] float _intensity = 0;
 
-        public float intensity {
-            get { return _intensity; }
-            set { _intensity = value; }
-        }
+        [Tooltip("The renderer showing this camera's texture. Empty uses the MainCamera's screen.")]
+        [SerializeField] Renderer _screen;
 
-        #endregion
-
-        #region Private Properties
-
-        [SerializeField] Shader _shader;
-
-        Material _material;
+        Camera _camera;
+        GlitchScreen _glitchScreen;
         Texture2D _noiseTexture;
         RenderTexture _trashFrame1;
         RenderTexture _trashFrame2;
 
-        #endregion
+        public float intensity { get => _intensity; set => _intensity = value; }
 
-        #region Private Functions
+        static Color RandomColor() => new(Random.value, Random.value, Random.value, Random.value);
 
-        static Color RandomColor()
+        void Awake()
         {
-            return new Color(Random.value, Random.value, Random.value, Random.value);
+            _camera = GetComponent<Camera>();
+            _glitchScreen = new GlitchScreen(this, _screen);
         }
 
-        void SetUpResources()
+        void SetUpNoise()
         {
-            if (_material != null) return;
+            if (_noiseTexture) return;
 
-            _material = new Material(_shader);
-            _material.hideFlags = HideFlags.DontSave;
-
-            _noiseTexture = new Texture2D(64, 32, TextureFormat.ARGB32, false);
-            _noiseTexture.hideFlags = HideFlags.DontSave;
-            _noiseTexture.wrapMode = TextureWrapMode.Clamp;
-            _noiseTexture.filterMode = FilterMode.Point;
-
-            _trashFrame1 = new RenderTexture(Screen.width, Screen.height, 0);
-            _trashFrame2 = new RenderTexture(Screen.width, Screen.height, 0);
-            _trashFrame1.hideFlags = HideFlags.DontSave;
-            _trashFrame2.hideFlags = HideFlags.DontSave;
-
+            _noiseTexture = new Texture2D(64, 32, TextureFormat.ARGB32, false)
+            {
+                hideFlags = HideFlags.DontSave,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Point,
+            };
             UpdateNoiseTexture();
         }
 
@@ -95,36 +82,44 @@ namespace Kino
             _noiseTexture.Apply();
         }
 
-        #endregion
-
-        #region MonoBehaviour Functions
-
-        void Update()
+        static RenderTexture MatchTrashFrame(RenderTexture frame, Texture source)
         {
-            if (Random.value > Mathf.Lerp(0.9f, 0.5f, _intensity))
-            {
-                SetUpResources();
-                UpdateNoiseTexture();
-            }
+            if (frame && frame.width == source.width && frame.height == source.height) return frame;
+            if (frame) { Destroy(frame); }
+            return new RenderTexture(source.width, source.height, 0) { hideFlags = HideFlags.DontSave, filterMode = FilterMode.Point };
         }
 
-        void OnRenderImage(RenderTexture source, RenderTexture destination)
+        void LateUpdate()
         {
-            SetUpResources();
+            SetUpNoise();
+            if (Random.value > Mathf.Lerp(0.9f, 0.5f, _intensity)) { UpdateNoiseTexture(); }
 
-            // Update trash frames on a constant interval.
+            var source = _camera.targetTexture;
+            if (!source) return;
+
+            _trashFrame1 = MatchTrashFrame(_trashFrame1, source);
+            _trashFrame2 = MatchTrashFrame(_trashFrame2, source);
+
             var fcount = Time.frameCount;
             if (fcount % 13 == 0) Graphics.Blit(source, _trashFrame1);
             if (fcount % 73 == 0) Graphics.Blit(source, _trashFrame2);
 
-            _material.SetFloat("_Intensity", _intensity);
-            _material.SetTexture("_NoiseTex", _noiseTexture);
             var trashFrame = Random.value > 0.5f ? _trashFrame1 : _trashFrame2;
-            _material.SetTexture("_TrashTex", trashFrame);
-
-            Graphics.Blit(source, destination, _material);
+            _glitchScreen.Set(block =>
+            {
+                block.SetFloat(_intensityId, _intensity);
+                block.SetTexture(_noiseTexId, _noiseTexture);
+                block.SetTexture(_trashTexId, trashFrame);
+            });
         }
 
-        #endregion
+        void OnDisable() => _glitchScreen?.Set(block => block.SetFloat(_intensityId, 0));
+
+        void OnDestroy()
+        {
+            Destroy(_noiseTexture);
+            Destroy(_trashFrame1);
+            Destroy(_trashFrame2);
+        }
     }
 }

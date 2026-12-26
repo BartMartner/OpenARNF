@@ -1,6 +1,4 @@
-﻿using UnityEngine;
-using System.Collections;
-using UnityEditor;
+﻿using UnityEditor;
 
 [CustomEditor(typeof(TriggerEventByHealthLoss))]
 public class TriggerEventByHealthLossEditor : Editor

@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using UnityEngine.SceneManagement;
 
 public class DeathmatchCoreLoader : MonoBehaviour
@@ -8,7 +7,7 @@ public class DeathmatchCoreLoader : MonoBehaviour
 
     private void Awake()
     {
-        var deathmatchManager = FindObjectOfType<DeathmatchManager>();
+        var deathmatchManager = FindAnyObjectByType<DeathmatchManager>();
 
         if (alwaysLoad || !deathmatchManager)
         {

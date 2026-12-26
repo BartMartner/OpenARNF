@@ -1,17 +1,40 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>
+/// Drives the _FlashColor and _FlashAmount shader properties across every sprite under this object,
+/// which is how anything in the game tints itself - damage flashes, status effect tints, charge
+/// pulses, the item collect rainbow.
+///
+/// A default colour and amount sit underneath the flashes: <see cref="SetDefaultFlashColor"/> is what
+/// a status effect uses to hold a tint, and every flash returns to it when it finishes.
+/// </summary>
 public class Flasher : MonoBehaviour
 {
-    protected bool _flashing;
-    public bool flashing { get { return _flashing; } }
-    public SpriteRenderer[] _renderers;
+    //public because a few places tint one renderer directly rather than the whole set
+    public static readonly int FlashColor = Shader.PropertyToID("_FlashColor");
+    public static readonly int FlashAmount = Shader.PropertyToID("_FlashAmount");
+
+    //left empty, every SpriteRenderer under this object is used
+    [SerializeField] private SpriteRenderer[] _renderers;
+
+    public SpriteRenderer[] renderers => _renderers;
+
+    /// <summary>The first sprite under this object, which is the body of whatever this is.</summary>
+    public SpriteRenderer mainRenderer => _renderers is { Length: > 0 } ? _renderers[0] : null;
+
+    private bool _flashing;
+    public bool flashing => _flashing;
+
     private Color _defaultFlashColor = Color.white;
     private float _defaultFlashAmount;
-    
 
-    private void Start()
+    /// <summary>
+    /// Resolved in Awake rather than Start because Damageable and its subclasses read
+    /// <see cref="mainRenderer"/> from their own Start, and Start order between components is not
+    /// defined. Every Awake runs before any Start.
+    /// </summary>
+    private void Awake()
     {
         if (_renderers == null || _renderers.Length == 0)
         {
@@ -23,44 +46,37 @@ public class Flasher : MonoBehaviour
     {
         if (_renderers == null)
         {
-            Debug.LogWarning(gameObject.name + " Flasher " + gameObject.name + " has null _renderers Array");
+            Debug.LogWarning(gameObject.name + " Flasher has null _renderers Array");
             return;
         }
 
-        for (int i = 0; i < _renderers.Length; i++)
+        for (var i = 0; i < _renderers.Length; i++)
         {
             var renderer = _renderers[i];
             if (renderer != null)
             {
-                renderer.material.SetColor("_FlashColor", color);
-                renderer.material.SetFloat("_FlashAmount", amount);
+                renderer.material.SetColor(FlashColor, color);
+                renderer.material.SetFloat(FlashAmount, amount);
             }
         }
     }
 
+    /// <summary>
+    /// The tint a flash returns to. Applied immediately unless a flash is running, which would
+    /// otherwise fight it for the frame.
+    /// </summary>
     public void SetDefaultFlashColor(Color color, float amount)
     {
         if (_renderers == null)
         {
-            Debug.LogWarning(gameObject.name + " Flasher " + gameObject.name + " has null _renderers Array");
+            Debug.LogWarning(gameObject.name + " Flasher has null _renderers Array");
             return;
         }
 
         _defaultFlashColor = color;
         _defaultFlashAmount = amount;
 
-        if (!flashing)
-        {
-            for (int i = 0; i < _renderers.Length; i++)
-            {
-                var renderer = _renderers[i];
-                if (renderer != null)
-                {
-                    renderer.material.SetColor("_FlashColor", color);
-                    renderer.material.SetFloat("_FlashAmount", amount);
-                }
-            }
-        }
+        if (!flashing) { SetFlashColor(color, amount); }
     }
 
     public void StartFlash(int flashes, float time, Color color, float amount, bool fade)
@@ -156,6 +172,8 @@ public class Flasher : MonoBehaviour
 
         foreach (var color in colors)
         {
+            //fade picks Flash, not FadeFlash - the opposite sense to StartFlash above. Every caller
+            //passes true, so multi colour flashes blink rather than fade. Left as it is deliberately.
             if (fade)
             {
                 yield return StartCoroutine(Flash(1, timePerFlash, color, amount));
@@ -169,16 +187,34 @@ public class Flasher : MonoBehaviour
         StopFlash();
     }
 
-    public void StopFlash()
+    /// <summary>
+    /// Sets the tint straight away, outside any flash. The colour is only written when there is an
+    /// amount to show it at, so fading to nothing does not change the hue on the way down.
+    /// </summary>
+    public void SetFlash(Color color, float amount)
     {
+        if (_renderers == null) { return; }
+
         foreach (var renderer in _renderers)
         {
-            if (renderer != null)
-            {
-                renderer.material.SetColor("_FlashColor", _defaultFlashColor);
-                renderer.material.SetFloat("_FlashAmount", _defaultFlashAmount);
-            }
+            if (renderer == null) { continue; }
+            if (amount > 0) { renderer.material.SetColor(FlashColor, color); }
+            renderer.material.SetFloat(FlashAmount, amount);
         }
+    }
+
+    /// <summary>
+    /// Clears the flag without touching the tint or stopping a running flash, for a respawn that
+    /// resets everything anyway.
+    /// </summary>
+    public void ClearFlashing()
+    {
+        _flashing = false;
+    }
+
+    public void StopFlash()
+    {
+        SetFlashColor(_defaultFlashColor, _defaultFlashAmount);
         _flashing = false;
     }
 }

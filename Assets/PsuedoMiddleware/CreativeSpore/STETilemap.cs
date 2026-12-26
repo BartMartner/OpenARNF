@@ -151,7 +151,7 @@ namespace CreativeSpore.SuperTilemapEditor
         /// <summary>
         /// The PhysicsMaterial that is applied to this tilemap colliders.
         /// </summary>
-        public PhysicMaterial PhysicMaterial { get { return m_physicMaterial; } set { m_physicMaterial = value; } }
+        public PhysicsMaterial PhysicMaterial { get { return m_physicMaterial; } set { m_physicMaterial = value; } }
         /// <summary>
         /// The PhysicsMaterial2D that is applied to this tilemap colliders.
         /// </summary>
@@ -180,7 +180,7 @@ namespace CreativeSpore.SuperTilemapEditor
         [SerializeField]
         private bool m_isTrigger = false;
         [SerializeField]
-        private PhysicMaterial m_physicMaterial;
+        private PhysicsMaterial m_physicMaterial;
         [SerializeField]
         private PhysicsMaterial2D m_physicMaterial2D;
 
@@ -202,6 +202,20 @@ namespace CreativeSpore.SuperTilemapEditor
         private TilemapGroup m_parentTilemapGroup;
 
         private bool m_markForUpdateMesh = false;
+
+        void Awake()
+        {
+            BuildTilechunkDictionary();
+        }
+
+        void Update()
+        {
+            if (m_markForUpdateMesh)
+            {
+                m_markForUpdateMesh = false;
+                UpdateMeshImmediate();
+            }
+        }
 
         /// <summary>
         /// Returns the brush at the grid position
@@ -330,7 +344,8 @@ namespace CreativeSpore.SuperTilemapEditor
                 {
                     if (!chunk.UpdateMesh())
                     {
-
+                        // Nothing left to draw or collide with. The next SetTileData makes a new chunk.
+                        if (Application.isPlaying) DestroyImmediate(chunk.gameObject);
                     }
                     else
                     {
@@ -542,15 +557,35 @@ namespace CreativeSpore.SuperTilemapEditor
             return false;
         }
 
-        public void Erase(Vector3 p)
+        public void Erase(Vector2 vLocalPos)
         {
-            throw new NotImplementedException();
+            SetTileData(vLocalPos, Tileset.k_TileData_Empty);
         }
 
+        /// <summary>
+        /// Shrinks the map limits to the tiles in use
+        /// </summary>
         public void Trim()
         {
-            throw new NotImplementedException();
+            m_maxGridX = m_maxGridY = m_minGridX = m_minGridY = 0;
+            foreach (TilemapChunk chunk in m_dicChunkCache.Values)
+            {
+                if (!chunk) continue;
+                for (int y = 0; y < chunk.GridHeight; ++y)
+                {
+                    for (int x = 0; x < chunk.GridWidth; ++x)
+                    {
+                        if (chunk.GetTileData(x, y) == Tileset.k_TileData_Empty) continue;
+                        m_minGridX = Mathf.Min(m_minGridX, chunk.GridPosX + x);
+                        m_maxGridX = Mathf.Max(m_maxGridX, chunk.GridPosX + x);
+                        m_minGridY = Mathf.Min(m_minGridY, chunk.GridPosY + y);
+                        m_maxGridY = Mathf.Max(m_maxGridY, chunk.GridPosY + y);
+                    }
+                }
+            }
+            RecalculateMapBounds();
         }
+
         public void ClearMap(bool keepBounds = false)
         {
             if (!keepBounds)

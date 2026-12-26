@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class MajorItemRoulettePickUp : PickUp
 {
@@ -8,7 +6,7 @@ public class MajorItemRoulettePickUp : PickUp
     public float cycleTime = 0.5f;
     public MajorItem currentItemType;
     public MajorItem[] possibleItems;
-    new public GameObject light;
+    public GameObject light;
 
     private float _cycleTimer;
     private float _respawnTimer;
@@ -67,18 +65,17 @@ public class MajorItemRoulettePickUp : PickUp
     public void SetItem()
     {
         currentItemType = possibleItems[_currentIndex];
-        _spriteRenderer.sprite = Resources.Load<Sprite>("Sprites/Items/" + currentItemType.ToString());
+        _spriteRenderer.sprite = Resources.Load<Sprite>("Sprites/Items/" + currentItemType);
     }
 
     public override void OnPickUp(Player player)
     {
         if (onPickUp != null) { onPickUp.Invoke(player); }
 
-        MajorItemInfo itemInfo = new MajorItemInfo() { fullName = "Error", description = "Error" };
-        ItemManager.items.TryGetValue(currentItemType, out itemInfo);
+        ItemManager.items.TryGetValue(currentItemType, out var itemInfo);
         if (ItemCollectScreen.instance)
         {
-            ItemCollectScreen.instance.Show(itemInfo);
+            ItemCollectScreen.instance.Show(itemInfo, player);
         }
         else if (pickUpSound)
         {
@@ -90,7 +87,7 @@ public class MajorItemRoulettePickUp : PickUp
             }
         }
 
-        player.CollectMajorItem(currentItemType);
+        player.GetComponent<PlayerItems>().CollectMajorItem(currentItemType);
 
         if (respawnTime <= 0)
         {

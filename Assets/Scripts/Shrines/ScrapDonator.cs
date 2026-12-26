@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 public class ScrapDonator : MonoBehaviour
@@ -16,12 +14,12 @@ public class ScrapDonator : MonoBehaviour
         _canvasGroup = GetComponent<CanvasGroup>();
     }
 
-    public void Refresh(bool selected, ItemPrice price)
+    public void Refresh(bool selected, ItemPrice price, PlayerWallet playerWallet)
     {
         var amount = price[scrapType];
 
         leftArrow.gameObject.SetActive(amount > 0);
-        rightArrow.gameObject.SetActive(amount < Player.instance.GetScrap(scrapType));
+        rightArrow.gameObject.SetActive(amount < playerWallet.GetScrap(scrapType));
         this.amount.text = amount.ToString();
 
         if (selected)

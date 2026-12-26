@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 public class CurrencyTracker : MonoBehaviour
@@ -14,6 +12,10 @@ public class CurrencyTracker : MonoBehaviour
     public GameObject greenBox;
     public GameObject blueBox;
     public Player player;
+    private Player _owner;
+    private PlayerWeaponWheel _weaponWheel;
+    private PlayerItems _items;
+    private PlayerWallet _wallet;
     private Image _grayImage;
     private Image _redImage;
     private Image _greenImage;
@@ -34,7 +36,7 @@ public class CurrencyTracker : MonoBehaviour
 
     private void Start()
     {
-        if (!player) { player = PlayerManager.instance.player1; }
+        if (!player && !forShop) { Debug.LogError(name + " has no player."); }
 
         var alwaysVisible = SaveGameManager.activeSlot != null && SaveGameManager.activeSlot.scrapAlwaysVisible;
         if(!forShop && !alwaysVisible)
@@ -49,19 +51,29 @@ public class CurrencyTracker : MonoBehaviour
 
     private void Update()
     {
+        if (!player) { return; }
+        if (_owner != player)
+        {
+            _owner = player;
+            _weaponWheel = player.GetComponent<PlayerWeaponWheel>();
+            _items = player.GetComponent<PlayerItems>();
+            _wallet = player.GetComponent<PlayerWallet>();
+        }
+
         var alwaysVisible = SaveGameManager.activeSlot != null && SaveGameManager.activeSlot.scrapAlwaysVisible;
         if (!forShop && !alwaysVisible)
         {
             _expanded = player.controller.GetButton("ExpandMap");
         }
 
-        if (player && (_expanded || alwaysVisible || forShop) && 
-            (forShop || (!NPCDialogueManager.instance.dialogueActive && !Automap.instance.gridSelectMode)))
+        var map = Automap.Of(player);
+        if ((_expanded || alwaysVisible || forShop) && 
+            (forShop || (!NPCDialogueManager.instance.dialogueActive && (!map || !map.gridSelectMode))))
         {
-            grayCurrency.text = player.grayScrap.ToString();
-            redCurrency.text = player.redScrap.ToString();
-            greenCurrency.text = player.greenScrap.ToString();
-            blueCurrency.text = player.blueScrap.ToString();
+            grayCurrency.text = _wallet.grayScrap.ToString();
+            redCurrency.text = _wallet.redScrap.ToString();
+            greenCurrency.text = _wallet.greenScrap.ToString();
+            blueCurrency.text = _wallet.blueScrap.ToString();
 
             grayBox.gameObject.SetActive(true);
             redBox.gameObject.SetActive(true);
@@ -79,9 +91,9 @@ public class CurrencyTracker : MonoBehaviour
         }
         else
         {
-            if ((!forShop && (player.artificeMode || player.selectedEnergyWeapon is ArtificeBeam)))
+            if ((!forShop && (_items.artificeMode || _weaponWheel.selected is ArtificeBeam)))
             {
-                grayCurrency.text = player.grayScrap.ToString();
+                grayCurrency.text = _wallet.grayScrap.ToString();
                 grayBox.gameObject.SetActive(true);
             }
             else

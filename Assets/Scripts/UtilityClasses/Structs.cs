@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
-using System.Collections;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json;
 
 [Serializable]
@@ -51,8 +51,8 @@ public struct Rect2D
 [Serializable]
 public struct Buffer2D
 {
-    public static Buffer2D zero = new Buffer2D(0, 0, 0, 0);
-    public static Buffer2D one = new Buffer2D(1, 1, 1, 1);
+    public static readonly Buffer2D zero = new(0, 0, 0, 0);
+    public static readonly Buffer2D one = new(1, 1, 1, 1);
 
     public float top;
     public float bottom;
@@ -71,12 +71,12 @@ public struct Buffer2D
 [Serializable]
 public struct Int2D
 {
-    public static Int2D zero = new Int2D(0, 0);
-    public static Int2D negOne = new Int2D(-1, -1);
-    public static Int2D up = new Int2D(0, 1);
-    public static Int2D down = new Int2D(0, -1);
-    public static Int2D left = new Int2D(-1, 0);
-    public static Int2D right = new Int2D(1, 0);
+    public static readonly Int2D zero = new(0, 0);
+    public static readonly Int2D negOne = new(-1, -1);
+    public static readonly Int2D up = new(0, 1);
+    public static readonly Int2D down = new(0, -1);
+    public static readonly Int2D left = new(-1, 0);
+    public static readonly Int2D right = new(1, 0);
 
     public int x;
     public int y;
@@ -136,8 +136,8 @@ public struct Int2D
 
     public static Int2D Lerp(Int2D a, Int2D b, float time)
     {
-        int x = (int)((1 - time) * a.x + time * b.x);
-        int y = (int)((1 - time) * a.y + time * b.y);
+        var x = (int)((1 - time) * a.x + time * b.x);
+        var y = (int)((1 - time) * a.y + time * b.y);
         return new Int2D(x, y);
     }
 
@@ -163,7 +163,7 @@ public struct Int2D
 
     public static bool operator ==(Vector2 v2, Int2D i2)
     {
-        return v2.x == i2.x && v2.y == i2.y;
+        return Mathf.Approximately(v2.x, i2.x) && Mathf.Approximately(v2.y, i2.y);
     }
 
     public static bool operator !=(Int2D one, Int2D two)
@@ -173,7 +173,7 @@ public struct Int2D
 
     public static bool operator !=(Vector2 v2, Int2D i2)
     {
-        return v2.x != i2.x || v2.y != i2.y;
+        return !Mathf.Approximately(v2.x, i2.x) || !Mathf.Approximately(v2.y, i2.y);
     }
 }
 
@@ -203,7 +203,7 @@ public struct Vector3Data
 
     public static bool operator ==(Vector3Data a, Vector3Data b)
     {
-        return a.x == b.x && a.y == b.y && a.z == b.z;
+        return Mathf.Approximately(a.x, b.x) && Mathf.Approximately(a.y, b.y) && Mathf.Approximately(a.z, b.z);
     }
 
     public static bool operator !=(Vector3Data a, Vector3Data b)
@@ -223,10 +223,19 @@ public class MinorItemData
     [JsonProperty(PropertyName = "id")]
     public int globalID;
     [JsonProperty(PropertyName = "spnNfo")]
-    public MinorItemSpawnInfo spawnInfo = new MinorItemSpawnInfo();
+    public MinorItemSpawnInfo spawnInfo = new();
     public MinorItemType type;
     [JsonProperty(PropertyName = "rrls")]
     public int rerolls;
+}
+
+public static class MinorItemDataExtensions
+{
+    public static bool ExitConflicts(this MinorItemData data, ExitLimitations exit)
+    {
+        return data.spawnInfo.conflictingExits.Any((e) =>
+            e.direction == exit.direction && e.position == exit.localGridPosition);
+    }
 }
 
 [Serializable]
@@ -262,9 +271,9 @@ public class TraversalPathPoint
 
         var gridPositions = new List<Int2D>();
 
-        for (int x = minGridPosition.x; x <= maxGridPosition.x; x++)
+        for (var x = minGridPosition.x; x <= maxGridPosition.x; x++)
         {
-            for (int y = minGridPosition.y; y <= maxGridPosition.y; y++)
+            for (var y = minGridPosition.y; y <= maxGridPosition.y; y++)
             {
                 gridPositions.Add(new Int2D(x, y));
             }
@@ -295,7 +304,7 @@ public struct ItemPrice
     public int greenScrapCost;
     public int blueScrapCost;
 
-    public static ItemPrice zero = new ItemPrice(0, 0, 0, 0);
+    public static ItemPrice zero = new(0, 0, 0, 0);
 
     public static bool operator ==(ItemPrice price1, ItemPrice price2)
     {
@@ -387,16 +396,18 @@ public struct ItemPrice
     {
         if (!player) return false;
 
-        return player.grayScrap >= grayScrapCost && player.redScrap >= redScrapCost &&
-            player.greenScrap >= greenScrapCost && player.blueScrap >= blueScrapCost;
+        var wallet = player.GetComponent<PlayerWallet>();
+        return wallet.grayScrap >= grayScrapCost && wallet.redScrap >= redScrapCost &&
+            wallet.greenScrap >= greenScrapCost && wallet.blueScrap >= blueScrapCost;
     }
 
     public void chargePlayer(Player player)
     {
-        player.grayScrap -= grayScrapCost;
-        player.redScrap -= redScrapCost;
-        player.greenScrap -= greenScrapCost;
-        player.blueScrap -= blueScrapCost;
+        var wallet = player.GetComponent<PlayerWallet>();
+        wallet.grayScrap -= grayScrapCost;
+        wallet.redScrap -= redScrapCost;
+        wallet.greenScrap -= greenScrapCost;
+        wallet.blueScrap -= blueScrapCost;
     }
 
     public List<ItemCost> GetCost()

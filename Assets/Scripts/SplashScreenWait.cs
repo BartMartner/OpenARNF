@@ -1,13 +1,7 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
-#if UNITY_SWITCH
-using nn;
-using nn.fs;
-using nn.account;
-#endif
 
 public class SplashScreenWait : MonoBehaviour
 {

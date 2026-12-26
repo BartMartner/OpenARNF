@@ -1,13 +1,12 @@
-﻿using System;
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
 public class ShootSwitch : MonoBehaviour, IDamageable, ISetByDamageType
 {
-    public bool targetable { get { return true; } }
-    public Vector3 position { get { return transform.position; } }
+    public bool targetable => true;
+    public Vector3 position => transform.position;
 
     public UnityEvent onShoot;
     public SpriteRenderer switchRenderer;
@@ -34,15 +33,9 @@ public class ShootSwitch : MonoBehaviour, IDamageable, ISetByDamageType
     private DamageableState _state = DamageableState.Alive;
     public DamageableState state
     {
-        get
-        {
-            return _state;
-        }
+        get => _state;
 
-        set
-        {
-            _state = value;
-        }
+        set => _state = value;
     }
 
     public bool Hurt(float damage, GameObject source = null, DamageType damageType = DamageType.Generic, bool ignoreAegis = false)
@@ -134,7 +127,4 @@ public class ShootSwitch : MonoBehaviour, IDamageable, ISetByDamageType
             switchRenderer.color = color;
         }
     }
-
-    public void ApplyStatusEffect(StatusEffect statusEffect, Team team) { }
-    public void ApplyStatusEffects(IEnumerable<StatusEffect> statusEffects, Team team) { }
 }

@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -13,7 +12,7 @@ public class ArtificeBeam : PlayerEnergyWeapon
     public Texture2D[] palettes;
     public Color[] lightColors;
 
-    private List<LineLaser> _lasers = new List<LineLaser>();
+    private List<LineLaser> _lasers = new();
     private float _energyTimer;
     private float _energyTime;
 
@@ -27,7 +26,7 @@ public class ArtificeBeam : PlayerEnergyWeapon
     {
         if (emitting)
         {
-            if (!_player.controller.GetButton(_player.attackString) || _player.grayScrap <= 0)
+            if (!_player.controller.GetButton(_player.attackString) || _wallet.grayScrap <= 0)
             {
                 Stop();
                 return;
@@ -38,14 +37,14 @@ public class ArtificeBeam : PlayerEnergyWeapon
                 if (!laser.gameObject.activeInHierarchy) { laser.gameObject.SetActive(true); }
             }
 
-            var aimingInfo = _player.GetAimingInfo();
+            var aimingInfo = _aiming.GetAimingInfo();
             var origin = aimingInfo.origin + aimingInfo.direction * 0.5f;
 
             var i = 0;
             foreach (var laser in _lasers)
             {
-                float angleMod = (((float)i / (_player.arcShots - 1f)) * 2f) - 1f;
-                Vector3 shotDirection = (Quaternion.AngleAxis(angleMod * _player.fireArc / 2, Vector3.forward) * aimingInfo.direction).normalized;
+                var angleMod = i / (_attack.arcShots - 1f) * 2f - 1f;
+                var shotDirection = (Quaternion.AngleAxis(angleMod * _attack.fireArc / 2, Vector3.forward) * aimingInfo.direction).normalized;
                 laser.transform.position = origin;
                 laser.transform.rotation = Quaternion.FromToRotation(Vector3.right, shotDirection);
                 _player.DamageLatchers(laser.damagePerSecond * Time.deltaTime, DamageType.Generic);
@@ -60,9 +59,9 @@ public class ArtificeBeam : PlayerEnergyWeapon
             if (_energyTimer > _energyTime)
             {
                 _energyTimer -= _energyTime;
-                if (_player.grayScrap >= 1)
+                if (_wallet.grayScrap >= 1)
                 {
-                    _player.grayScrap -= 1;
+                    _wallet.grayScrap -= 1;
                 }
             }
         }
@@ -72,16 +71,16 @@ public class ArtificeBeam : PlayerEnergyWeapon
     {
         if (_player.state != DamageableState.Alive) return;
 
-        if (_player.grayScrap > 0 && !emitting)
+        if (_wallet.grayScrap > 0 && !emitting)
         {
             emitting = true;
             if (laserStart && laserLoop)
             {
-                _player.PlayOneShot(laserStart); //so that it won't get cut off
+                _animatorAudio.PlayOneShot(laserStart); //so that it won't get cut off
                 _player.loopingAudio.clip = laserLoop;
                 _player.loopingAudio.PlayScheduled(laserStart.length - 0.5f);
             }
-            _player.attacking = true;
+            _attack.attacking = true;
             SetUpLasers();
         }
     }
@@ -93,16 +92,16 @@ public class ArtificeBeam : PlayerEnergyWeapon
 
         var scrapTypes = new CurrencyType[] { CurrencyType.Red, CurrencyType.Green, CurrencyType.Blue };
 
-        for (int i = 0; i < 3; i++)
+        for (var i = 0; i < 3; i++)
         {
             var scrap = scrapTypes[i];
-            var scrapCount = _player.GetScrap(scrap);
+            var scrapCount = _wallet.GetScrap(scrap);
 
-            LaserStats stats = new LaserStats();
+            var stats = new LaserStats();
             stats.laserType = LaserType.BasicBeam;
             stats.layerMask = LayerMask.GetMask("Default");
             stats.ignoreDoors = false;
-            stats.damage = _player.projectileStats.damage * 4.5f + (scrapCount * 2.5f);
+            stats.damage = _attack.projectileStats.damage * 4.5f + (scrapCount * 2.5f);
             stats.damageType = DamageType.Generic;
             stats.team = _player.team;
             stats.stopTime = 0.15f;
@@ -139,7 +138,7 @@ public class ArtificeBeam : PlayerEnergyWeapon
         _lasers.Clear();
 
         emitting = false;
-        _player.attacking = false;
+        _attack.attacking = false;
     }
 
     public override void ImmediateStop()
@@ -149,7 +148,7 @@ public class ArtificeBeam : PlayerEnergyWeapon
         _lasers.Clear();
 
         emitting = false;
-        _player.attacking = false;
+        _attack.attacking = false;
     }
 
     private void OnDestroy()
@@ -163,6 +162,6 @@ public class ArtificeBeam : PlayerEnergyWeapon
 
     public override bool Usable()
     {
-        return _player && _player.grayScrap >= minEnergy;
+        return _player && _wallet.grayScrap >= minEnergy;
     }
 }

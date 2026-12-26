@@ -1,10 +1,8 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class FanParticles : MonoBehaviour, IAbstractDependantObject
 {
-    new public ParticleSystem particleSystem;
+    public ParticleSystem particleSystem;
     public ParticleSystem waterParticles;
     public ForceBounds forceBounds;
 

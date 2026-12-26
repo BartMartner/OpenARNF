@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -52,9 +51,9 @@ public class MolemanBehavior : MonoBehaviour
                 _velocity = transform.up * Physics2D.gravity.y;
             }
 
-            bool leftEdgeWall = _controller2D.leftEdge.touching && _controller2D.leftEdge.angle % 90 == 0;
-            bool rightEdgeWall = _controller2D.rightEdge.touching && _controller2D.rightEdge.angle % 90 == 0;
-            bool canMove = !_waitFacing && _controller2D.bottomEdge.touching && !(leftEdgeWall && rightEdgeWall);
+            var leftEdgeWall = _controller2D.leftEdge.touching && _controller2D.leftEdge.angle % 90 == 0;
+            var rightEdgeWall = _controller2D.rightEdge.touching && _controller2D.rightEdge.angle % 90 == 0;
+            var canMove = !_waitFacing && _controller2D.bottomEdge.touching && !(leftEdgeWall && rightEdgeWall);
 
             if (canMove)
             {
@@ -119,10 +118,10 @@ public class MolemanBehavior : MonoBehaviour
             if (!_justLept && _controller2D.bottomEdge.touching && _target != null && _target.targetable)
             {
                 var rayDirection = (transform.right);
-                for (int i = 0; i < leapRays; i++)
+                for (var i = 0; i < leapRays; i++)
                 {
-                    float angleMod = ((i / (leapRays - 1f)) * 2f) - 1f;
-                    Vector3 direction = (Quaternion.AngleAxis(angleMod * leapRayArc / 2, Vector3.forward) * rayDirection).normalized;
+                    var angleMod = ((i / (leapRays - 1f)) * 2f) - 1f;
+                    var direction = (Quaternion.AngleAxis(angleMod * leapRayArc / 2, Vector3.forward) * rayDirection).normalized;
                     if (Physics2D.Raycast(transform.position, direction.normalized, leapCheckDistance, _playerMask))
                     {
                         StartCoroutine(Leap());
@@ -175,7 +174,7 @@ public class MolemanBehavior : MonoBehaviour
 
         //LeapStart
 
-        Vector2 velocity = ((Vector2)transform.right + Vector2.up).normalized * leapForce;
+        var velocity = ((Vector2)transform.right + Vector2.up).normalized * leapForce;
 
         while (velocity.y > 0 || !_controller2D.bottomEdge.touching)
         {
@@ -197,10 +196,10 @@ public class MolemanBehavior : MonoBehaviour
     public void OnDrawGizmosSelected()
     {
         var rayDirection = (transform.right);
-        for (int i = 0; i < leapRays; i++)
+        for (var i = 0; i < leapRays; i++)
         {
-            float angleMod = ((i / (leapRays - 1f)) * 2f) - 1f;
-            Vector3 direction = (Quaternion.AngleAxis(angleMod * leapRayArc / 2, Vector3.forward) * rayDirection).normalized;
+            var angleMod = ((i / (leapRays - 1f)) * 2f) - 1f;
+            var direction = (Quaternion.AngleAxis(angleMod * leapRayArc / 2, Vector3.forward) * rayDirection).normalized;
             Debug.DrawLine(transform.position, transform.position + direction * leapCheckDistance, Color.green);
         }
     }

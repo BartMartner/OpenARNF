@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 
 public class PaletteCycling : MonoBehaviour
 {
@@ -8,10 +7,7 @@ public class PaletteCycling : MonoBehaviour
     public Renderer[] renderers;
     public float cycleFrequency = 1 / 12f;
     private int _currentIndex;
-    public int currentIndex
-    {
-        get { return _currentIndex; }
-    }
+    public int currentIndex => _currentIndex;
     private float _cycleTimer;
 
     private void Awake()

@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using UnityEngine.Events;
 
 public class Chaser : BaseMovementBehaviour
@@ -29,7 +28,7 @@ public class Chaser : BaseMovementBehaviour
 
         if (_target == null || !_controller2D.collisions.below)
         {
-            _controller2D.Move(transform.up * Physics2D.gravity.y * Time.deltaTime);
+            _controller2D.Move(transform.up * (Physics2D.gravity.y * Time.deltaTime));
             return;
         }
 
@@ -62,7 +61,7 @@ public class Chaser : BaseMovementBehaviour
 
         if(!stopAtEdges)
         {
-            _controller2D.Move(transform.right * speed * _slowMod * Time.deltaTime);
+            _controller2D.Move(transform.right * (speed * _slowMod * Time.deltaTime));
         }
         else
         {
@@ -76,7 +75,7 @@ public class Chaser : BaseMovementBehaviour
                     if(onStartMove != null) onStartMove.Invoke();
                 }
 
-                _controller2D.Move(transform.right * speed * _slowMod * Time.deltaTime);
+                _controller2D.Move(transform.right * (speed * _slowMod * Time.deltaTime));
             }
             else if(!_stopped)
             {

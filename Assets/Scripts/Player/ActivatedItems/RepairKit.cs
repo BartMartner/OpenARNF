@@ -1,35 +1,31 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "RepairKit", menuName = "Player Activated Items/Repair Kit", order = 1)]
 public class RepairKit : PlayerActivatedItem
 {
-    private IRepairable presentRepairable;
+    private Room _room;
+    private IRepairable _repairable;
 
-    public override void Initialize(Player player)
+    private IRepairable PresentRepairable()
     {
-        base.Initialize(player);
-        if(LayoutManager.instance)
+        var room = LayoutManager.instance ? LayoutManager.instance.RoomFor(_player) : null;
+        if (!room) return null;
+        if (room != _room)
         {
-            OnRoomLoaded();
-            LayoutManager.instance.onRoomLoaded += OnRoomLoaded;
+            _room = room;
+            _repairable = room.GetComponentInChildren<IRepairable>();
         }
-    }
 
-    public void OnRoomLoaded()
-    {
-        if(LayoutManager.instance)
-        {
-            presentRepairable = LayoutManager.instance.currentRoom.gameObject.GetComponentInChildren<IRepairable>();
-        }
+        return _repairable;
     }
 
     public override void ButtonDown()
     {
-        if (Usable() && _player)
+        var repairable = PresentRepairable();
+        if (_player && repairable != null && repairable.CanRepair())
         {
-            presentRepairable.Repair();
+            repairable.Repair();
             _player.StartCoroutine(DestroyEndOfFrame());
         }
     }
@@ -37,25 +33,16 @@ public class RepairKit : PlayerActivatedItem
     private IEnumerator DestroyEndOfFrame()
     {
         yield return new WaitForEndOfFrame();
-        if (_player && _player.activatedItem == this) { _player.activatedItem = null; }
+        if (_player && _items.activatedItem == this) { _items.activatedItem = null; }
         Destroy(this);
 
         if (SaveGameManager.activeGame != null) { SaveGameManager.activeGame.currentActivatedItem = MajorItem.None; }
         SaveGameManager.instance.Save();
     }
 
-    public override ActivatedItemPickUp Unequip(Vector3 position, Transform parent, bool setJustSpawned = true)
-    {
-        if (LayoutManager.instance)
-        {
-            LayoutManager.instance.onRoomLoaded -= OnRoomLoaded;
-        }
-
-        return base.Unequip(position, parent, setJustSpawned);
-    }
-
     public override bool Usable()
     {
-        return presentRepairable != null && presentRepairable.CanRepair();
+        var repairable = PresentRepairable();
+        return repairable != null && repairable.CanRepair();
     }
 }

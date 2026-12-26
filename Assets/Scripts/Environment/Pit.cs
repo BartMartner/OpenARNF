@@ -1,11 +1,10 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class Pit : MonoBehaviour
 {
     private SpriteRenderer[] _spriteRenderers;
-    private Color32 _pitColor = new Color32(255, 0, 32, 255);
+    private Color32 _pitColor = new(255, 0, 32, 255);
     public float damage = 3;
 
     private void Awake()
@@ -65,7 +64,7 @@ public class Pit : MonoBehaviour
     {
         player.Hurt(damage, gameObject, DamageType.Generic, true);
 
-        for (int i = 0; i < 10; i++)
+        for (var i = 0; i < 10; i++)
         {
             if (!player.mainRenderer.isVisible && player.state == DamageableState.Alive)
             {
@@ -82,10 +81,10 @@ public class Pit : MonoBehaviour
             yield return null;
         }
 
-        MainCamera.instance.SetGlitch(true);
+        MainCamera.For(player).SetGlitch(true);
         player.paralyzed = true;
         yield return new WaitForSeconds(0.5f);
         player.paralyzed = false;
-        MainCamera.instance.SetGlitch(false);
+        MainCamera.For(player).SetGlitch(false);
     }
 }

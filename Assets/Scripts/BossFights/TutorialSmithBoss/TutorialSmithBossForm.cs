@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class TutorialSmithBossForm : MonoBehaviour, IPausable
@@ -18,10 +17,7 @@ public class TutorialSmithBossForm : MonoBehaviour, IPausable
     protected Vector3 _hoverTarget;
 
     protected bool _acting;
-    public bool acting
-    {
-        get { return _acting; }
-    }
+    public bool acting => _acting;
 
     protected virtual void Awake()
     {

@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class SpawnMultipleChildren : RoomBasedRandom
 {
@@ -28,7 +26,7 @@ public class SpawnMultipleChildren : RoomBasedRandom
 
         var times = Mathf.Clamp(_random.Range(minChildrenToSpawn, maxChildrenToSpawn+1), 0, transform.childCount);
 
-        for (int i = 0; i < times; i++)
+        for (var i = 0; i < times; i++)
         {
             var salvage = transform.GetChild(_random.Range(0, transform.childCount));
             salvage.SetParent(transform.parent);

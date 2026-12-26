@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using System;
@@ -15,6 +14,7 @@ public class GameStartState : ScreenState
     public StatsScreenState statScreenState;
     public EndingsMenuState endingMenuState;
     public DebugMenuState debugMenuState;
+    public CoOpJoinScreenState coOpJoinState;
     public Text fileName;
     public Button continueButton;
  
@@ -80,7 +80,7 @@ public class GameStartState : ScreenState
         }
 
         var activeSlot = SaveGameManager.activeSlot;
-        var keyboard = _controller.controllers.Keyboard;
+        var keyboard = _controller.keyboard;
 #if DEBUG || UNITY_EDITOR
         if (keyboard != null && keyboard.GetKey(KeyCode.LeftControl) && keyboard.GetKeyDown(KeyCode.A) && activeSlot != null)
         {
@@ -117,7 +117,8 @@ public class GameStartState : ScreenState
         }
 
 #if DEBUG
-        if (Input.GetKey(KeyCode.LeftShift) && Input.GetKeyDown(KeyCode.D))
+        var debugKeyboard = GameInput.keyboard;
+        if (debugKeyboard != null && debugKeyboard.GetKey(KeyCode.LeftShift) && debugKeyboard.GetKeyDown(KeyCode.D))
         {
             UISounds.instance.Confirm();
 
@@ -145,8 +146,14 @@ public class GameStartState : ScreenState
 
     public void Continue()
     {
+        if (SaveGameManager.activeGame.gameMode == GameMode.TrueCoOp)
+        {
+            coOpJoinState.Open(this, true);
+            return;
+        }
+
         Debug.Log("Continue Game on Slot: " + SaveGameManager.instance.selectedSaveSlot);
-        InputHelper.instance.AssignPlayer1LastActiveController();
+        GameInput.AssignPlayer1LastActiveController();
         SceneManager.LoadScene("MainScene");
     }
 

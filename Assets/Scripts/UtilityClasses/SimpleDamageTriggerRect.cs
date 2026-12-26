@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class SimpleDamageTriggerRect : MonoBehaviour
 {
@@ -26,7 +24,7 @@ public class SimpleDamageTriggerRect : MonoBehaviour
         var o = transform.TransformDirection(offset);
         if (Physics2D.OverlapBoxNonAlloc(transform.position + o, size, 0, _collider2Ds, mask) > 0)
         {
-            for (int i = 0; i < _collider2Ds.Length; i++)
+            for (var i = 0; i < _collider2Ds.Length; i++)
             {
                 if (_collider2Ds[i] != null)
                 {

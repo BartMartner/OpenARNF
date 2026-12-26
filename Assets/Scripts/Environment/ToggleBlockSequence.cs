@@ -19,7 +19,7 @@ public class ToggleBlockSequence : MonoBehaviour
         _minIndex = 0;
         _maxIndex = quantity;
 
-        for (int i = 0; i < _blocks.Length; i++)
+        for (var i = 0; i < _blocks.Length; i++)
         {
             if(i > _maxIndex)
             {
@@ -63,7 +63,7 @@ public class ToggleBlockSequence : MonoBehaviour
                 }
             }
 
-            for (int i = 0; i < _blocks.Length; i++)
+            for (var i = 0; i < _blocks.Length; i++)
             {
                 var block = _blocks[i];
                 if(i >= _minIndex && (_maxIndex < _minIndex || i <= _maxIndex))

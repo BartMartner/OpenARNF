@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 public class SplatOnCollision : MonoBehaviour
@@ -20,9 +19,9 @@ public class SplatOnCollision : MonoBehaviour
     {
         if (Random.value < chance)
         {
-            int numCollisionEvents = part.GetCollisionEvents(other, collisionEvents);
+            var numCollisionEvents = part.GetCollisionEvents(other, collisionEvents);
 
-            for (int i = 0; i < numCollisionEvents; i++)
+            for (var i = 0; i < numCollisionEvents; i++)
             {
                 GibManager.instance.SpawnBloodSplatter(collisionEvents[i].intersection, Random.Range(minSize, maxSize));
             }

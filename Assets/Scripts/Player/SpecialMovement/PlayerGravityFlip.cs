@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [CreateAssetMenu(fileName = "GravityFlip", menuName = "Player Special Moves/Gravity Flip", order = 2)]
 public class PlayerGravityFlip : PlayerSpecialMovement
@@ -27,10 +24,8 @@ public class PlayerGravityFlip : PlayerSpecialMovement
             _player.FlipGravity();
             return true;
         }
-        else
-        {
-            return false;
-        }
+
+        return false;
     }
 
     public override void OnPause() { }

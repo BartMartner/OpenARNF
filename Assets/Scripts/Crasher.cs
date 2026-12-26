@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -18,7 +17,7 @@ public class Crasher : MonoBehaviour
         while(timer < 5)
         {
             timer += Time.unscaledDeltaTime;
-            if(Input.GetKeyDown(KeyCode.F8))
+            if(GameInput.GetKeyDown(KeyCode.F8))
             {
                 secret.SetActive(true);
                 if (SaveGameManager.activeSlot != null)

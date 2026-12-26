@@ -1,6 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
 
 public class ScrapDrop : Drop
 {
@@ -23,7 +21,7 @@ public class ScrapDrop : Drop
 
     public override void OnPickUp(Player player)
     {
-        player.GainScrap(CurrencyType.Gray, amount);
+        player.GetComponent<PlayerWallet>().GainScrap(CurrencyType.Gray, amount);
         base.OnPickUp(player);
     }
 }

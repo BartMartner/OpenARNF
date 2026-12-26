@@ -1,16 +1,15 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
-public class LaunchRetractMoveTorwardsPlayer : MonoBehaviour, IPausable
+public class LaunchRetractMoveTorwardsPlayer : MonoBehaviour, IPausable, IPlacementGizmos
 {
     public float speed = 1f;
-    public float retractDistance = 0f;
+    public float retractDistance;
     public float retractSpeed = 1f;
     public float launchDistance = 5f;
     public float launchSpeed = 5f;
-    private float _maxDistance = 0f;
+    private float _maxDistance;
     public Transform anchor;
     private Controller2D _controller2D;
     private bool _lerping;
@@ -29,8 +28,10 @@ public class LaunchRetractMoveTorwardsPlayer : MonoBehaviour, IPausable
 	// Update is called once per frame
 	private void Update ()
     {
-        var direction = (PlayerManager.instance.player1.transform.position - transform.position).normalized;
-        var newPosition = transform.position + direction * speed * Time.deltaTime;
+        var target = PlayerManager.instance.GetClosestPlayer(transform.position);
+        if (!target) return;
+        var direction = (target.transform.position - transform.position).normalized;
+        var newPosition = transform.position + direction * (speed * Time.deltaTime);
         var distanceFromAnchor = Vector3.Distance(newPosition, anchor.position);
         if (distanceFromAnchor > _maxDistance)
         {
@@ -54,13 +55,21 @@ public class LaunchRetractMoveTorwardsPlayer : MonoBehaviour, IPausable
 
     public void OnDrawGizmosSelected()
     {
-        Extensions.DrawCircle(anchor.position, retractDistance);
-        Extensions.DrawCircle(anchor.position, launchDistance);
+        DrawPlacementGizmos(transform.position, transform.rotation);
+    }
+
+    public void DrawPlacementGizmos(Vector3 origin, Quaternion rotation)
+    {
+        if (!anchor) { return; }
+
+        var anchorPoint = origin + rotation * (anchor.position - transform.position);
+        Extensions.DrawCircle(anchorPoint, retractDistance);
+        Extensions.DrawCircle(anchorPoint, launchDistance);
     }
 
     public void LaunchAtPlayer()
     {
-        if (!_lerping && _maxDistance != launchDistance)
+        if (!_lerping && !Mathf.Approximately(_maxDistance, launchDistance))
         {
             StartCoroutine(LerpMaxDistance(launchDistance, launchSpeed, onLauchStart, onLauchEnd));
         }
@@ -82,7 +91,7 @@ public class LaunchRetractMoveTorwardsPlayer : MonoBehaviour, IPausable
 
         var origSpeed = speed;
         speed = changeSpeed;
-        while(_maxDistance != newMaxDistance)
+        while(!Mathf.Approximately(_maxDistance, newMaxDistance))
         {
             _maxDistance = Mathf.MoveTowards(_maxDistance, newMaxDistance, changeSpeed * Time.deltaTime);
             yield return null;

@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -10,7 +9,7 @@ public class ActivatedItemPickUp : PickUp
     private bool _justSpawned;
     public bool justSpawned
     {
-        get { return _justSpawned; }
+        get => _justSpawned;
         set
         {
             _justSpawned = value;
@@ -32,11 +31,10 @@ public class ActivatedItemPickUp : PickUp
 
             if (!PlayerManager.instance.itemsCollected.Contains(itemType))
             {
-                MajorItemInfo itemInfo = new MajorItemInfo() { fullName = "Error", description = "Error" };
-                ItemManager.items.TryGetValue(itemType, out itemInfo);
+                ItemManager.items.TryGetValue(itemType, out var itemInfo);
                 if (ItemCollectScreen.instance)
                 {
-                    ItemCollectScreen.instance.Show(itemInfo);
+                    ItemCollectScreen.instance.Show(itemInfo, player);
                 }
                 else if (pickUpSound)
                 {
@@ -48,7 +46,7 @@ public class ActivatedItemPickUp : PickUp
                 AudioManager.instance.PlayOneShot(pickUpSound);
             }
 
-            var parentRoom = LayoutManager.CurrentRoom ?? GetComponentInParent<Room>();
+            var parentRoom = LayoutManager.RoomAt(transform.position) ?? GetComponentInParent<Room>();
             var roomID = parentRoom && parentRoom.roomAbstract != null ? parentRoom.roomAbstract.roomID : string.Empty;
             var activeGame = SaveGameManager.activeGame;
 
@@ -65,16 +63,17 @@ public class ActivatedItemPickUp : PickUp
                 }
             }
 
-            if (player.activatedItem)
+            var items = player.GetComponent<PlayerItems>();
+            if (items.activatedItem)
             {
-                var replacement = player.DropEquippedActiveItem(transform.position, parentRoom);
+                var replacement = items.DropEquippedActiveItem(transform.position, parentRoom);
                 if(replacement && onReplaced != null)
                 {
                     onReplaced(replacement);
                 }
             }
 
-            player.CollectMajorItem(itemType);
+            items.CollectMajorItem(itemType);
 
             Destroy(gameObject);
         }

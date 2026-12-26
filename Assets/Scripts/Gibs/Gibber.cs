@@ -1,12 +1,10 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class Gibber : MonoBehaviour
 {
     public GibType gibType;
     public int amount = 6;
-    new public Collider2D collider2D;
+    public Collider2D collider2D;
 
     public void Start()
     {

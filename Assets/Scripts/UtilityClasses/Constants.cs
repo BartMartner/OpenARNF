@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using System;
 using System.Linq;
 using System.Collections.Generic;
@@ -8,7 +7,7 @@ using CreativeSpore.SuperTilemapEditor;
 public static class Constants
 {
 #if DEBUG
-    public static List<MajorItem> excludeItems = new List<MajorItem> { };
+    public static List<MajorItem> excludeItems = new() { };
 #else
     public static List<MajorItem> excludeItems = new List<MajorItem> { };
 #endif
@@ -27,6 +26,8 @@ public static class Constants
     public const int energyModuleAmount = 2;
     public const float speedModuleAmount = 0.75f;
     public const int startingHealth = 8;
+    public const int trueCoOpPlayers = 2;
+    public const float healthPerExtraPlayer = 0.5f;
     public const int startingEnergy = 8;
     public const float startingAttackDelay = 0.4f;
     public const float startingMaxSpeed = 10f;
@@ -36,42 +37,36 @@ public static class Constants
     public const float damageModuleBonus = 0.5f;
     public const float transitionFadeTime = 0.16f;
     public const DamageType standardDoorImmunities = DamageType.Velocity;
-    public readonly static Color damageFlashColor = new Color(1, 0.1f, 0.1f, 1);
-    public readonly static Color32 blasterGreen = new Color32(114,248,168,255);
-    public readonly static Color32 unvistedGreen = new Color32(114/2, 248/2, 168/2, 255);
-    public readonly static Color32 electroYellow = new Color32(255, 255, 90, 255);
-    public readonly static Color32 explosiveRed = new Color32(255, 70, 50, 255);
-    public readonly static Color32 fireOrange = new Color32(255, 185, 0, 255);
+    public readonly static Color damageFlashColor = new(1, 0.1f, 0.1f, 1);
+    public readonly static Color32 blasterGreen = new(114,248,168,255);
+    public readonly static Color32 unvistedGreen = new(114/2, 248/2, 168/2, 255);
+    public readonly static Color32 electroYellow = new(255, 255, 90, 255);
+    public readonly static Color32 explosiveRed = new(255, 70, 50, 255);
+    public readonly static Color32 fireOrange = new(255, 185, 0, 255);
     public readonly static Quaternion flippedFacing = Quaternion.Euler(0,180,0);
     public const float roomWidth = 24;
     public const float roomHeight = 14;
-    public readonly static Vector2 roomSize = new Vector2(roomWidth, roomHeight);
-    public static string roomDataPath
-    {
-        get
-        {
-            return Application.dataPath + "/Resources/RoomData/";
-        }
-    }
+    public readonly static Vector2 roomSize = new(roomWidth, roomHeight);
+    public static string roomDataPath => Application.dataPath + "/Resources/RoomData/";
     public static readonly DamageType allDamageTypes = DamageType.Cold | DamageType.Electric | DamageType.Explosive | DamageType.Fire | DamageType.Generic | DamageType.Hazard | DamageType.Mechanical | DamageType.Velocity;
 
-    public static HashSet<EnvironmentalEffect> traversalEnvEffects = new HashSet<EnvironmentalEffect>
+    public static HashSet<EnvironmentalEffect> traversalEnvEffects = new()
     {
         EnvironmentalEffect.Darkness,
         EnvironmentalEffect.Confusion,
         EnvironmentalEffect.Heat,
         EnvironmentalEffect.Underwater,
     };
-    public static HashSet<BossName> surfaceBosses = new HashSet<BossName> { BossName.Abomination, BossName.BeakLord, BossName.MouthMeat, BossName.Sluggard };
-    public static HashSet<BossName> forestSlumsBosses = new HashSet<BossName> { BossName.Blightbark, BossName.OozeHart, BossName.MouthMeat };
-    public static HashSet<BossName> caveBosses = new HashSet<BossName> { BossName.Cephalodiptera, BossName.MouthMeatSenior, BossName.WallCreep };
-    public static HashSet<BossName> coolantSewersBosses = new HashSet<BossName> { BossName.Leviathan, BossName.Stalkus, BossName.WallCreep };
-    public static HashSet<BossName> factoryBosses = new HashSet<BossName> { BossName.FleshAdder, BossName.MetalPatriarch, BossName.MouthMeatSenior };
-    public static HashSet<BossName> crystalMinesBosses = new HashSet<BossName> { BossName.SkinDeviler, BossName.CorruptedMiner, BossName.FleshAdder };
-    public static HashSet<BossName> buriedCityBosses = new HashSet<BossName> { BossName.MolemanShaman, BossName.Polyphemus, BossName.WhiteWyrm };
-    public static HashSet<GameMode> postBeastModes = new HashSet<GameMode> { GameMode.BossRush, GameMode.Exterminator };
+    public static HashSet<BossName> surfaceBosses = new() { BossName.Abomination, BossName.BeakLord, BossName.MouthMeat, BossName.Sluggard };
+    public static HashSet<BossName> forestSlumsBosses = new() { BossName.Blightbark, BossName.OozeHart, BossName.MouthMeat };
+    public static HashSet<BossName> caveBosses = new() { BossName.Cephalodiptera, BossName.MouthMeatSenior, BossName.WallCreep };
+    public static HashSet<BossName> coolantSewersBosses = new() { BossName.Leviathan, BossName.Stalkus, BossName.WallCreep };
+    public static HashSet<BossName> factoryBosses = new() { BossName.FleshAdder, BossName.MetalPatriarch, BossName.MouthMeatSenior };
+    public static HashSet<BossName> crystalMinesBosses = new() { BossName.SkinDeviler, BossName.CorruptedMiner, BossName.FleshAdder };
+    public static HashSet<BossName> buriedCityBosses = new() { BossName.MolemanShaman, BossName.Polyphemus, BossName.WhiteWyrm };
+    public static HashSet<GameMode> postBeastModes = new() { GameMode.BossRush, GameMode.Exterminator };
 
-    public static Dictionary<EnvironmentType, HashSet<BossName>> envBosses = new Dictionary<EnvironmentType, HashSet<BossName>>
+    public static Dictionary<EnvironmentType, HashSet<BossName>> envBosses = new()
     {
         { EnvironmentType.Surface, surfaceBosses},
         { EnvironmentType.ForestSlums, forestSlumsBosses},
@@ -83,7 +78,7 @@ public static class Constants
     };
 
     //Will change once color lazers are abandoned
-    public static Dictionary<DamageType, Color32> damageTypeColors = new Dictionary<DamageType, Color32>()
+    public static Dictionary<DamageType, Color32> damageTypeColors = new()
     {
         {DamageType.Cold, new Color32 (166,255,255,255)},
         {DamageType.Velocity, new Color32(200,255,100,255)},
@@ -94,7 +89,7 @@ public static class Constants
         {DamageType.Hazard, new Color32 (255,230,128, 255) },
     };
 
-    public static Dictionary<MinorItemType, Color32> moduleColors = new Dictionary<MinorItemType, Color32>()
+    public static Dictionary<MinorItemType, Color32> moduleColors = new()
     {
         {MinorItemType.AttackModule, new Color32 (96,176,225,255)},
         {MinorItemType.DamageModule, new Color32(155,55,0,255)},
@@ -104,7 +99,7 @@ public static class Constants
         {MinorItemType.SpeedModule, new Color32(138,235,0,255)},
     };
 
-    public static Dictionary<PlayerStatType, Color32> statColors = new Dictionary<PlayerStatType, Color32>()
+    public static Dictionary<PlayerStatType, Color32> statColors = new()
     {
         {PlayerStatType.Attack, new Color32 (96,176,225,255)},
         {PlayerStatType.Damage, new Color32(155,55,0,255)},
@@ -127,7 +122,7 @@ public static class Constants
 
     public static ProjectileType GetPlayerProjectileType(ICollection<ProjectileType> projectileTypes)
     {
-        ProjectileType pType = ProjectileType.BlasterBolt;
+        var pType = ProjectileType.BlasterBolt;
 
         if (projectileTypes.Contains(ProjectileType.FireBolt))
         {
@@ -231,8 +226,8 @@ public static class Constants
 
         var split = new int[waysToSplit];
         int remainder;
-        int div = Math.DivRem(numberToSplit, waysToSplit, out remainder);
-        for (int i = 0; i < waysToSplit; i++)
+        var div = Math.DivRem(numberToSplit, waysToSplit, out remainder);
+        for (var i = 0; i < waysToSplit; i++)
         {
             split[i] = i < remainder ? div + 1 : div;
         }
@@ -250,7 +245,7 @@ public static class Constants
     public static int[] UnevenSplit(int numberToSplit, int waysToSplit, MicrosoftRandom random)
     {
         var split = new int[waysToSplit];
-        for (int i = 0; i < split.Length; i++)
+        for (var i = 0; i < split.Length; i++)
         {
             if (waysToSplit == 1)
             {
@@ -273,14 +268,14 @@ public static class Constants
 
     public static List<List<T>> GetAllCombos<T>(List<T> list)
     {
-        List<List<T>> result = new List<List<T>>();
+        var result = new List<List<T>>();
         // head
         result.Add(new List<T>());
         result.Last().Add(list[0]);
         if (list.Count == 1)
             return result;
         // tail
-        List<List<T>> tailCombos = GetAllCombos(list.Skip(1).ToList());
+        var tailCombos = GetAllCombos(list.Skip(1).ToList());
         tailCombos.ForEach(combo =>
         {
             result.Add(new List<T>(combo));
@@ -403,5 +398,102 @@ public static class Constants
         }
 
         return name;
+    }
+
+    public static int[,] GetTiles(STETilemap[] tilemaps, bool excludeDestructables)
+    {
+        var minX = float.MaxValue;
+        var maxX = float.MinValue;
+        var minY = float.MaxValue;
+        var maxY = float.MinValue;
+        foreach (var tilemap in tilemaps)
+        {
+            //tilemap.Trim();
+
+            var min = TilemapUtils.GetGridWorldPos(tilemap, tilemap.MinGridX, tilemap.MinGridY);
+            var max = TilemapUtils.GetGridWorldPos(tilemap, tilemap.MaxGridX, tilemap.MaxGridY);
+            if (min.x < minX) minX = min.x;
+            if (max.x > maxX) maxX = max.x;
+            if (min.y < minY) minY = min.y;
+            if (max.y > maxY) maxY = max.y;
+        }
+
+        var width = (int)(maxX - minX + 1);
+        var height = (int)(maxY - minY + 1);
+        var tiles = new int[width, height];
+
+        for (var x = 0; x < width; x++)
+        {
+            for (var y = 0; y < height; y++)
+            {
+                if (x == 0 || x == width - 1 || y == 0 || y == height - 1)
+                {
+                    tiles[x, y] = 1;
+                    continue;
+                }
+            }
+        }
+
+        foreach (var tilemap in tilemaps)
+        {
+            if (!tilemap) continue;
+            var isDestructables = tilemap.Tileset.name == "Destructables";
+            if (tilemap.ColliderType == eColliderType.None && (!excludeDestructables || !isDestructables)) continue;
+
+            for (var x = 0; x < width; x++)
+            {
+                for (var y = 0; y < height; y++)
+                {
+                    if (tiles[x, y] == -1) continue;
+
+                    var pos = new Vector2(x + minX, y + minY);
+                    var tile = tilemap.GetTile(tilemap.transform.InverseTransformPoint(pos));
+                    if (tile == null) continue;
+
+                    if (isDestructables && excludeDestructables)
+                    {
+                        if (tile.prefabData.prefab.name.Contains("Destr"))
+                        {
+                            tiles[x, y] = -1;
+                        }
+                        continue;
+                    }
+
+
+                    if (tile == null || tile.collData.type == eTileCollider.None) continue;
+                    if (tile.collData.type == eTileCollider.Polygon)
+                    {
+                        var verts = tile.collData.vertices;
+                        if (verts.Length == 3)
+                        {
+                            tiles[x, y] = verts.Any((v) => v.y == 0.5f) ? 4 : 2;
+                        }
+                        else
+                        {
+                            tiles[x, y] = 3;
+                        }
+                    }
+                    else
+                    {
+                        tiles[x, y] = 1;
+                    }
+                }
+            }
+        }
+
+        if (excludeDestructables)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                for (var y = 0; y < height; y++)
+                {
+                    {
+                        if(tiles[x,y] == -1) { tiles[x, y] = 0; }
+                    }
+                }
+            }
+        }
+
+        return tiles;
     }
 }

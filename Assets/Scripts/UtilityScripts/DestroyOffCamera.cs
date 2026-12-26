@@ -1,6 +1,5 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
+using System.Linq;
 
 public class DestroyOffCamera : MonoBehaviour 
 {
@@ -18,7 +17,7 @@ public class DestroyOffCamera : MonoBehaviour
 		{
 			_warmUpTimer += Time.deltaTime;
 		}
-		else if (MainCamera.instance.OffCamera(transform.position, tolerance, xAxis, yAxis))
+		else if (MainCamera.all.All(c => c.OffCamera(transform.position, tolerance, xAxis, yAxis)))
 		{
 			Destroy(gameObject);
 		}

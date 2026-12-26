@@ -20,8 +20,9 @@ public class InputSeedScreen : ScreenState
     public GameObject raceModePopUp;
     private float _flashTimer;
     private bool _flash;
+    private readonly List<KeyCode> _keysDown = new();
     private bool _buttonsSet;
-    private List<Button> _buttons = new List<Button>();
+    private List<Button> _buttons = new();
     private List<SeedScreenSaveSeed> _pastSeeds;
     private List<SeedScreenSaveSeed> _secretSeeds;
     private bool _go;
@@ -88,7 +89,7 @@ public class InputSeedScreen : ScreenState
             Debug.LogError("InputSeed Screen is trying to add seeds and there's no active slot");
         }
 
-        for (int i = 0; i < _pastSeeds.Count; i++)
+        for (var i = 0; i < _pastSeeds.Count; i++)
         {
             if(activeSlot == null || i >= activeSlot.pastSeeds.Count)
             {
@@ -100,7 +101,7 @@ public class InputSeedScreen : ScreenState
             }
         }
 
-        for (int i = 0; i < _secretSeeds.Count; i++)
+        for (var i = 0; i < _secretSeeds.Count; i++)
         {
             if (activeSlot == null || i >= activeSlot.secretSeeds.Count)
             {
@@ -196,11 +197,12 @@ public class InputSeedScreen : ScreenState
             _flash = !_flash;
         }
 
-        if (_controller.controllers.hasKeyboard)
+        var keyboard = _controller.keyboard;
+        if (keyboard != null)
         {
-            foreach (var pollingInfo in _controller.controllers.Keyboard.PollForAllKeysDown())
+            keyboard.GetKeysDown(_keysDown);
+            foreach (var key in _keysDown)
             {
-                var key = pollingInfo.keyboardKey;
                 switch (key)
                 {
                     case KeyCode.UpArrow:
@@ -268,11 +270,6 @@ public class InputSeedScreen : ScreenState
             case SeedHelper.MirrorWorld:
                 SeedHelper.StartMirrorWorldMode();
                 break;
-#if TRUECOOP
-            case SeedHelper.TrueCoOp:
-                SeedHelper.StartTrueCoOpMode();
-                break;
-#endif
             default:
                 if(enteredSeed.Length < 24)
                 {
@@ -285,7 +282,7 @@ public class InputSeedScreen : ScreenState
                 if (parameters != null)
                 {
                     Debug.Log("Seeded Game on Slot: " + SaveGameManager.instance.selectedSaveSlot);
-                    InputHelper.instance.AssignPlayer1LastActiveController();
+                    GameInput.AssignPlayer1LastActiveController();
                     SaveGameManager.instance.NewGame(parameters.gameMode, raceMode);
                     SaveGameManager.instance.Save();
                     SaveGameManager.activeGame.password = enteredSeed;

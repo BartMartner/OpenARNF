@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 
 public class MonsterSpawner : MonoBehaviour
 {
@@ -19,7 +18,7 @@ public class MonsterSpawner : MonoBehaviour
         var _orginalSpawnDirection = Quaternion.Euler(0, 0, Random.Range(0, 360)) * Vector3.up;
         var anglesBetween = 360 / quantity;
 
-        for (int i = 0; i < quantity; i++)
+        for (var i = 0; i < quantity; i++)
         {
             var spawnDirection = Quaternion.Euler(0, 0, anglesBetween * i) * _orginalSpawnDirection;
             var spawnPosition = transform.position + spawnDirection * Random.Range(minRadius, maxRadius);

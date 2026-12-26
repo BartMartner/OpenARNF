@@ -1,6 +1,4 @@
 ﻿using CreativeSpore.SuperTilemapEditor;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 [ExecuteInEditMode]
@@ -32,9 +30,9 @@ public class EdgeAutotile : MonoBehaviour
         if (parentTilemap)
         {
             parentTilemap.OnTileChanged += OnTileChanged;
-            for (int x = parentTilemap.MinGridX; x <= parentTilemap.MaxGridX; x++)
+            for (var x = parentTilemap.MinGridX; x <= parentTilemap.MaxGridX; x++)
             {
-                for (int y = parentTilemap.MinGridY; y < parentTilemap.MaxGridY; y++)
+                for (var y = parentTilemap.MinGridY; y < parentTilemap.MaxGridY; y++)
                 {
                     SetTile(x, y);
                 }
@@ -80,18 +78,18 @@ public class EdgeAutotile : MonoBehaviour
             }
         }
 
-        bool r = x < _edgeMap.MaxGridX && _edgeMap.GetBrush(x + 1, y) == fill;
-        bool l = x > _edgeMap.MinGridX && _edgeMap.GetBrush(x - 1, y) == fill;
-        bool u = y < _edgeMap.MaxGridY && _edgeMap.GetBrush(x, y + 1) == fill;
-        bool d = y > _edgeMap.MinGridY && _edgeMap.GetBrush(x, y - 1) == fill;
+        var r = x < _edgeMap.MaxGridX && _edgeMap.GetBrush(x + 1, y) == fill;
+        var l = x > _edgeMap.MinGridX && _edgeMap.GetBrush(x - 1, y) == fill;
+        var u = y < _edgeMap.MaxGridY && _edgeMap.GetBrush(x, y + 1) == fill;
+        var d = y > _edgeMap.MinGridY && _edgeMap.GetBrush(x, y - 1) == fill;
 
-        bool dl = _edgeMap.GetBrush(x - 1, y - 1) == fill;
-        bool dr = _edgeMap.GetBrush(x + 1, y - 1) == fill;
-        bool ul = _edgeMap.GetBrush(x - 1, y + 1) == fill;
-        bool ur = _edgeMap.GetBrush(x + 1, y + 1) == fill;
+        var dl = _edgeMap.GetBrush(x - 1, y - 1) == fill;
+        var dr = _edgeMap.GetBrush(x + 1, y - 1) == fill;
+        var ul = _edgeMap.GetBrush(x - 1, y + 1) == fill;
+        var ur = _edgeMap.GetBrush(x + 1, y + 1) == fill;
 
         var idID = 0;
-        bool skip = false;
+        var skip = false;
 
         if (parentTilemap)
         {
@@ -130,7 +128,7 @@ public class EdgeAutotile : MonoBehaviour
             return;
         }
 
-        TilesetBrush tBrush = edge;
+        var tBrush = edge;
 
         if (parentTilemap)
         {
@@ -176,9 +174,9 @@ public class EdgeAutotile : MonoBehaviour
         if (_dirty)
         {
             _dirty = false;
-            for (int x = _minX; x <= _maxX; x++)
+            for (var x = _minX; x <= _maxX; x++)
             {
-                for (int y = _minY; y <= _maxY; y++)
+                for (var y = _minY; y <= _maxY; y++)
                 {
                     SetTile(x, y);
                 }

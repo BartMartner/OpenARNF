@@ -1,8 +1,5 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class GlowBot : Follower
 {
@@ -49,7 +46,7 @@ public class GlowBot : Follower
     {
         lightSprite.enabled = false;
         yield return new WaitForSeconds(0.25f);
-        for (int i = 0; i < 3; i++)
+        for (var i = 0; i < 3; i++)
         {
             lightSprite.enabled = true;
             yield return new WaitForSeconds(1 / 12f);

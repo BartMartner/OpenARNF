@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -57,11 +56,11 @@ public class SpawnOneChild : RoomBasedRandom
             return null;
         }
 
-        float randPercent = _random.Value();
-        float sumProbabilityFactor = Mathf.Max(weights.Sum(), float.Epsilon);
-        for (int i = 0; i < weights.Count; i++)
+        var randPercent = _random.Value();
+        var sumProbabilityFactor = Mathf.Max(weights.Sum(), float.Epsilon);
+        for (var i = 0; i < weights.Count; i++)
         {
-            float probability = weights[i] / sumProbabilityFactor;
+            var probability = weights[i] / sumProbabilityFactor;
             if (randPercent <= probability)
             {
                 return transform.GetChild(i);

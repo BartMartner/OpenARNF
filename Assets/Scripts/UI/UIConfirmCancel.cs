@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 public class UIConfirmCancel : MonoBehaviour
@@ -13,6 +11,7 @@ public class UIConfirmCancel : MonoBehaviour
 
     public void Awake()
     {
+        if (instance) return;
         instance = this;
         gameObject.SetActive(false);
     }

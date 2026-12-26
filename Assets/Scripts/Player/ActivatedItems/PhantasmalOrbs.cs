@@ -5,17 +5,12 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "PhantasmalOrbs", menuName = "Player Activated Items/Phantasmal Orbs", order = 1)]
 public class PhantasmalOrbs : PlayerActivatedItem
 {
-    public List<Follower> followers = new List<Follower>();
+    public List<Follower> followers = new();
     private float _timer;
     private bool _active;
     private bool _activating;
     private bool _deactivating;
     private float _aegisTimer;
-
-    public override void Initialize(Player player)
-    {
-        base.Initialize(player);        
-    }
 
     public override void ButtonDown()
     {
@@ -64,7 +59,7 @@ public class PhantasmalOrbs : PlayerActivatedItem
         if(!Usable()) yield break;
 
         _activating = true;
-        for (int i = 0; i < 3; i++)
+        for (var i = 0; i < 3; i++)
         {
             var followerPrefab = Resources.Load<Follower>("Followers/ShieldOrb");
             var follower = Instantiate(followerPrefab);
@@ -85,8 +80,8 @@ public class PhantasmalOrbs : PlayerActivatedItem
             paletteCyclingInstance.defaultPalette = Resources.Load<Texture2D>("Palettes/Followers/ShieldOrbPalettePurple");
             paletteCyclingInstance.cycleFrequency = 0.1f;
 
-            _player.followers.Add(follower);
-            _player.ReorderFollowers();
+            _followerGroup.Add(follower);
+            _followerGroup.ReorderFollowers();
             yield return new WaitForSeconds(0.5f);
         }
         _activating = false;
@@ -114,15 +109,15 @@ public class PhantasmalOrbs : PlayerActivatedItem
 
         _deactivating = true;
 
-        for (int i = 0; i < followers.Count; i++)
+        for (var i = 0; i < followers.Count; i++)
         {
             var follower = followers[i];
-            _player.followers.Remove(follower);
+            _followerGroup.Remove(follower);
             var animator = follower.GetComponent<Animator>();
             animator.Play("Disappear");
             yield return new WaitForSeconds(8f / 18f);
             Destroy(follower.gameObject);
-            _player.ReorderFollowers();
+            _followerGroup.ReorderFollowers();
         }
         followers.Clear();
 

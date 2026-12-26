@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using UnityEditor;
 
 [CustomEditor(typeof(VersatileTraversalToggle))]
@@ -10,9 +9,9 @@ public class VersatileTraversalToggleEditor : Editor
         var toggle = target as VersatileTraversalToggle;
 
         base.OnInspectorGUI();
-        bool noTraversal = !((toggle.smallGap && toggle.smallGap.activeInHierarchy) || 
-            (toggle.phaseWall && toggle.phaseWall.activeInHierarchy) ||
-            (toggle.ignoreTerrain && toggle.ignoreTerrain.activeInHierarchy));
+        var noTraversal = !((toggle.smallGap && toggle.smallGap.activeInHierarchy) || 
+                            (toggle.phaseWall && toggle.phaseWall.activeInHierarchy) ||
+                            (toggle.ignoreTerrain && toggle.ignoreTerrain.activeInHierarchy));
 
         var orig = GUI.backgroundColor;
         GUI.backgroundColor = orig;

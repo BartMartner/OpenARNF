@@ -1,15 +1,15 @@
-﻿using UnityEngine;
-using System.Collections;
+﻿using System.Collections.Generic;
+using UnityEngine;
 
 [RequireComponent(typeof(Controller2D))]
-public class SinusoidalPacer : BaseMovementBehaviour
+public class SinusoidalPacer : BaseMovementBehaviour, IPlacementGizmos, IEntryThreat
 {
     public float speed = 5f;
     public float amplitude = 0.5f;
     public float period = 1;
-    public float limit = 0;
+    public float limit;
     public bool flip = true;
-    private float _sineTime = 0;
+    private float _sineTime;
     private float _sine;
     private float _lastSine;
     private Vector3 _lastFlipPoint;
@@ -55,12 +55,17 @@ public class SinusoidalPacer : BaseMovementBehaviour
 
     public void OnDrawGizmosSelected()
     {
+        DrawPlacementGizmos(transform.position, transform.rotation);
+    }
+
+    public void DrawPlacementGizmos(Vector3 origin, Quaternion rotation)
+    {
         var timer = 0f;
-        var lastPoint = transform.position;
+        var lastPoint = origin;
         var sineTime = 0f;
         var sine = 0f;
-        var lastSine = 0f;
         var frame = 1 / 60f;
+        var forward = rotation * Vector3.right;
 
         var time = limit <= 0 ? period : limit/speed;
 
@@ -75,13 +80,18 @@ public class SinusoidalPacer : BaseMovementBehaviour
                 sineTime = 0;
             }
 
-            lastSine = sine;
+            var lastSine = sine;
             sine = Mathf.Sin(sineTime * (2 * Mathf.PI));
 
-            var movement = (transform.right * speed * frame) + Vector3.up * (sine - lastSine) * amplitude;
+            var movement = (forward * speed * frame) + Vector3.up * (sine - lastSine) * amplitude;
 
             Debug.DrawLine(lastPoint, lastPoint + movement);
             lastPoint = lastPoint + movement;
         }
+    }
+
+    public void DescribeEntryThreats(in EntryThreatContext context, List<EntryThreat> threats)
+    {
+        threats.Add(EntryThreat.Heading(this, context.origin, context.rotation * Vector3.right));
     }
 }

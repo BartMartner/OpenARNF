@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class CreepSpawner : MonoBehaviour
@@ -26,13 +25,11 @@ public class CreepSpawner : MonoBehaviour
     // Update is called once per frame
     private void Update ()
     {
-        if (_ready)
+        if (!_ready) return;
+        _timer += Time.deltaTime;
+        if (_timer > frequency && FXManager.instance.TrySpawnCreep(transform.position, transform.TransformDirection(direction), distance, stats))
         {
-            _timer += Time.deltaTime;
-            if (_timer > frequency && FXManager.instance.TrySpawnCreep(transform.position, transform.TransformDirection(direction), distance, stats))
-            {
-                _timer = 0f;
-            }
+            _timer = 0f;
         }
-	}
+    }
 }

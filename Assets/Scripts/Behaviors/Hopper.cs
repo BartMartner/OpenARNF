@@ -1,9 +1,10 @@
 ﻿using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine.Events;
 
 [RequireComponent(typeof(Controller2D))]
-public class Hopper : BaseMovementBehaviour
+public class Hopper : BaseMovementBehaviour, IPlacementGizmos, IEntryThreat
 {
     private Controller2D _controller2D;
     public float warmUp = 1;
@@ -36,41 +37,32 @@ public class Hopper : BaseMovementBehaviour
     protected override void Start()
     {
         base.Start();
-        if(randomWarmUpStart)
-        {
-            warmUpTimer = Random.Range(warmUp * minRandomWarmUpPercent, warmUp);
-        }
-        else
-        {
-            warmUpTimer = warmUp;
-        }
+        warmUpTimer = randomWarmUpStart ? Random.Range(warmUp * minRandomWarmUpPercent, warmUp) : warmUp;
     }
 
     public void Update()
     {
-        if (!_hopping)
+        if (_hopping) return;
+        if (Grounded())
         {
-            if (Grounded())
+            if (!PlayerManager.CanTarget(_target))
             {
-                if (!PlayerManager.CanTarget(_target))
-                {
-                    _target = PlayerManager.instance.GetClosestPlayerDamageable(transform.position);
-                }
+                _target = PlayerManager.instance.GetClosestPlayerDamageable(transform.position);
+            }
 
-                if (warmUpTimer > 0)
-                {
-                    warmUpTimer -= Time.deltaTime;
-                    if (facePlayerBeforeHop && _target != null && _target.targetable) { FacePlayer(); }
-                }
-                else
-                {
-                    StartHop(facePlayerBeforeHop);
-                }
+            if (warmUpTimer > 0)
+            {
+                warmUpTimer -= Time.deltaTime;
+                if (facePlayerBeforeHop && _target is { targetable: true }) { FacePlayer(); }
             }
             else
             {
-                _controller2D.Move(transform.up * Physics2D.gravity.y * Time.deltaTime);
+                StartHop(facePlayerBeforeHop);
             }
+        }
+        else
+        {
+            _controller2D.Move(transform.up * (Physics2D.gravity.y * Time.deltaTime));
         }
     }
 
@@ -80,28 +72,25 @@ public class Hopper : BaseMovementBehaviour
         warmUpTimer = warmUp;
         StartCoroutine(Hop());
     }
-
-    public void CalculateJump()
+    
+    private void HopPhysics(out float gravity, out float jumpVelocity)
     {
-        _gravity = -(2 * hopHeight) / Mathf.Pow(timeToHopApex, 2);
-        _jumpVelocity = Mathf.Abs(_gravity) * timeToHopApex;
+        gravity = -(2 * hopHeight) / Mathf.Pow(timeToHopApex, 2);
+        jumpVelocity = Mathf.Abs(gravity) * timeToHopApex;
     }
 
     private IEnumerator Hop()
     {
         _hopping = true;
 
-        if (onHopStart != null)
-        {
-            onHopStart.Invoke();
-        }
+        onHopStart?.Invoke();
 
-        CalculateJump();
+        HopPhysics(out _gravity, out _jumpVelocity);
         Vector2 velocity = transform.up * _jumpVelocity;
 
         if(_hasMovementDirection != null && useIHasMovementDirection)
         {
-            velocity += (Vector2)_hasMovementDirection.movementDirection * horizontalSpeed * _slowMod;
+            velocity += (Vector2)_hasMovementDirection.movementDirection * (horizontalSpeed * _slowMod);
         }
         else if (hopTorwardsFacing)
         {
@@ -111,14 +100,14 @@ public class Hopper : BaseMovementBehaviour
         while (Grounded() && velocity.y * transform.up.y > 0)
         {
             _controller2D.Move(velocity * Time.deltaTime);
-            velocity += (Vector2)transform.up * _gravity * Time.deltaTime;
+            velocity += (Vector2)transform.up * (_gravity * Time.deltaTime);
             yield return null;
         }
 
         while (!Grounded() || (velocity.y * transform.up.y > 0))
         {
             _controller2D.Move(velocity * Time.deltaTime);
-            velocity += (Vector2)transform.up * _gravity * Time.deltaTime;
+            velocity += (Vector2)transform.up * (_gravity * Time.deltaTime);
             yield return null;
         }
 
@@ -130,33 +119,55 @@ public class Hopper : BaseMovementBehaviour
         _hopping = false;
     }
 
-    public bool Grounded()
+    private bool Grounded()
     {
         return _controller2D.autoTestEdges ? _controller2D.bottomEdge.touching : _controller2D.collisions.below;
     }
 
-    public void FacePlayer()
+    private void FacePlayer()
     {
-        float directionX = (_target != null && _target.targetable) ? (_target.position.x - transform.position.x) : Random.Range(-1,2);
-        if ((directionX > 0 && transform.right.x < 0) || (directionX < 0 && transform.right.x > 0))
-        {
-            var eulerRotation = transform.rotation.eulerAngles;
-            transform.rotation = Quaternion.Euler(eulerRotation.x, eulerRotation.y == 0 ? 180 : 0, eulerRotation.z);
-        }
+        var directionX = _target is { targetable: true } ? (_target.position.x - transform.position.x) : Random.Range(-1,2);
+        if ((!(directionX > 0) || !(transform.right.x < 0)) && (!(directionX < 0) || !(transform.right.x > 0))) return;
+        var eulerRotation = transform.rotation.eulerAngles;
+        transform.rotation = Quaternion.Euler(eulerRotation.x, eulerRotation.y == 0 ? 180 : 0, eulerRotation.z);
     }
 
     public void OnDrawGizmosSelected()
     {
-        var timer = 0f;
-        var lastPoint = transform.position;
-        var frame = 1 / 60f;
-        CalculateJump();
+        DrawPlacementGizmos(transform.position, transform.rotation);
+    }
 
-        Vector3 velocity = transform.up * _jumpVelocity;
+    public void DescribeEntryThreats(in EntryThreatContext context, List<EntryThreat> threats)
+    {
+        var right = context.rotation * Vector3.right;
+        var steered = useIHasMovementDirection && GetComponent<IHasMovementDirection>() != null;
+
+        if (facePlayerBeforeHop && (steered || hopTorwardsFacing))
+        {
+            threats.Add(EntryThreat.Heading(this, context.origin, right));
+            threats.Add(EntryThreat.Heading(this, context.origin, -right));
+            return;
+        }
+
+        if (!steered && hopTorwardsFacing)
+        {
+            threats.Add(EntryThreat.Heading(this, context.origin, right));
+        }
+    }
+
+    public void DrawPlacementGizmos(Vector3 origin, Quaternion rotation)
+    {
+        var timer = 0f;
+        var lastPoint = origin;
+        var frame = 1 / 60f;
+        HopPhysics(out var gravity, out var jumpVelocity);
+
+        var up = rotation * Vector3.up;
+        var velocity = up * jumpVelocity;
 
         if (hopTorwardsFacing)
         {
-            velocity += transform.right * horizontalSpeed;
+            velocity += rotation * Vector3.right * horizontalSpeed;
         }
 
         while (timer < timeToHopApex * 2)
@@ -167,7 +178,7 @@ public class Hopper : BaseMovementBehaviour
             Debug.DrawLine(lastPoint, newPoint);
             lastPoint = newPoint;
 
-            velocity += transform.up * _gravity * frame;
+            velocity += up * gravity * frame;
         }
     }
 }

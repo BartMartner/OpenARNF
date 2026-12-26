@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 public class ShopOption : MonoBehaviour
@@ -12,7 +10,7 @@ public class ShopOption : MonoBehaviour
     public Sprite inactiveArrow;
 
     private CanvasGroup _canvasGroup;
-    protected Color32 _selectedColor = new Color32(18, 28, 28, 255);
+    protected Color32 _selectedColor = new(18, 28, 28, 255);
 
     private void Awake()
     {

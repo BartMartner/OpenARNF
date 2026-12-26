@@ -1,13 +1,12 @@
 ﻿using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
 public class Creep : MonoBehaviour
 {
     public CreepStats stats;
-    new public SpriteRenderer light;
+    public SpriteRenderer light;
     public SpriteRenderer splat;
     public bool recycle = true;
     
@@ -44,12 +43,12 @@ public class Creep : MonoBehaviour
 
         var steamColor = _steam.colorOverLifetime;
         var grad = new Gradient();
-        grad.SetKeys(new GradientColorKey[] { new GradientColorKey(stats.color1, 0f), new GradientColorKey(stats.color2, 1f) }, new GradientAlphaKey[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0, 1) });
+        grad.SetKeys(new GradientColorKey[] { new(stats.color1, 0f), new(stats.color2, 1f) }, new GradientAlphaKey[] { new(1, 0), new(0, 1) });
         steamColor.color = grad;
 
         var ceilScale = Mathf.Clamp(Mathf.CeilToInt((newStats.lightRadius / 50)) * 50, 50, 400);
-        float scaleMod = newStats.lightRadius / ceilScale;
-        string path = "Sprites/Lights/Light" + ceilScale + "x" + ceilScale;
+        var scaleMod = newStats.lightRadius / ceilScale;
+        var path = "Sprites/Lights/Light" + ceilScale + "x" + ceilScale;
 
         light.sprite = ResourcePrefabManager.instance.LoadSprite(path);
         light.transform.localScale = Vector3.one * scaleMod;
@@ -143,8 +142,8 @@ public class CreepStats
     public float lightRadius = 100;
     public bool perSecond;
     public Team team = Team.Enemy;
-    public Color32 color1 = new Color32(192, 255, 64, 128);
-    public Color32 color2 = new Color32(128, 255, 0, 96);
+    public Color32 color1 = new(192, 255, 64, 128);
+    public Color32 color2 = new(128, 255, 0, 96);
 
     public CreepStats(CreepStats original)
     {

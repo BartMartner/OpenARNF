@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class LilBuluc : LilShrine
@@ -15,13 +14,13 @@ public class LilBuluc : LilShrine
     protected IEnumerable StatMod()
     {
         yield return null;        
-        player.AddTempStatMod(PlayerStatType.Attack, Constants.defaultTempBuffRank);
+        _powers.AddTempStatMod(PlayerStatType.Attack, Constants.defaultTempBuffRank);
         FXManager.instance.SpawnFX(FXType.AnimeSplode, player.position);
     }
 
     public IEnumerable RadialBolts()
     {
-        var stats = new ProjectileStats(player.projectileStats);
+        var stats = new ProjectileStats(_attack.projectileStats);
         stats.canOpenDoors = false;
 
         var shotsFired = 0;
@@ -33,9 +32,9 @@ public class LilBuluc : LilShrine
         {
             shotsFired++;
 
-            float angleMod = (((float)shotsFired / (burstCount - 1f)) * 2f) - 1f;
-            Vector3 shotDirection = (Quaternion.AngleAxis(angleMod * burstArc / 2, Vector3.forward) * Vector2.up).normalized;
-            player.PlayOneShot(player.attackSound, 0.75f);
+            var angleMod = (((float)shotsFired / (burstCount - 1f)) * 2f) - 1f;
+            var shotDirection = (Quaternion.AngleAxis(angleMod * burstArc / 2, Vector3.forward) * Vector2.up).normalized;
+            player.animatorAudio.PlayOneShotAtVolume(_attack.attackSound, 0.75f);
             ProjectileManager.instance.Shoot(stats, transform.position, shotDirection);
 
             yield return new WaitForSeconds(burstTime / burstCount);

@@ -1,26 +1,18 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
-using UnityEngine.UI;
 
 public class AchievementsScreenState : GridMenuScreenState
 {
-    private List<AchievementID> _achievements = new List<AchievementID>();
+    private List<AchievementID> _achievements = new();
 
-    protected override IList _collection
-    {
-        get
-        {
-            return _achievements;
-        }
-    }
+    protected override IList _collection => _achievements;
 
     public void Awake()
     {
-        foreach (var kvp in AchievementManager.achievements)
+        foreach (var info in AchievementCatalog.instance.achievements)
         {
-            _achievements.Add(kvp.Key);
+            _achievements.Add(info.achievementID);
         }
     }
 
@@ -28,7 +20,7 @@ public class AchievementsScreenState : GridMenuScreenState
     {
         if (_achievements != null && index < _achievements.Count)
         {
-            return AchievementManager.achievements[_achievements[index]].name.ToUpperInvariant();
+            return AchievementCatalog.instance[_achievements[index]].displayName.ToUpperInvariant();
         }
         else
         {
@@ -40,7 +32,7 @@ public class AchievementsScreenState : GridMenuScreenState
     {
         if (_achievements != null && index < _achievements.Count)
         {
-            return AchievementManager.achievements[_achievements[index]].collectMeans.ToUpperInvariant();
+            return AchievementCatalog.instance[_achievements[index]].collectMeans.ToUpperInvariant();
         }
         else
         {
@@ -50,15 +42,15 @@ public class AchievementsScreenState : GridMenuScreenState
 
     public override Sprite GetSprite(int collectionIndex)
     {
-        var achievementInfo = AchievementManager.achievements[_achievements[collectionIndex]];
+        var achievementInfo = AchievementCatalog.instance[_achievements[collectionIndex]];
 
         if (achievementInfo.associatedItem == MajorItem.None)
         {
-            return Resources.Load<Sprite>("Sprites/AchievementIcons/" + achievementInfo.achievementID.ToString());
+            return Resources.Load<Sprite>("Sprites/AchievementIcons/" + achievementInfo.achievementID);
         }
         else
         {
-            return Resources.Load<Sprite>("Sprites/Items/" + achievementInfo.associatedItem.ToString());
+            return Resources.Load<Sprite>("Sprites/Items/" + achievementInfo.associatedItem);
         }
     }
 
@@ -87,7 +79,7 @@ public class AchievementsScreenState : GridMenuScreenState
         }
         else
         {
-            var achievementInfo = AchievementManager.achievements[achievement];
+            var achievementInfo = AchievementCatalog.instance[achievement];
             return !achievementInfo.hidden;
         }
     }

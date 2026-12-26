@@ -6,7 +6,7 @@ public class TrailFollower : Follower
 {
     public bool matchPlayerFacing = true;
 
-    public List<Vector3> positions = new List<Vector3>();
+    public List<Vector3> positions = new();
     protected Vector3 _targetPosition;
     private Vector3 _lastPosition;
     private float _totalDistanceMoved;
@@ -30,8 +30,8 @@ public class TrailFollower : Follower
 
     public void DetermineTarget()
     {
-        _positionCount = (player.trailFollowerCount + 1);
-        _totalWidth = (player.trailFollowerCount + 1) * 2f;
+        _positionCount = (_followerGroup.trailFollowerCount + 1);
+        _totalWidth = (_followerGroup.trailFollowerCount + 1) * 2f;
         _spacingLerp = ((positionNumber + 1) * 2f) / _totalWidth;
         _moveTheshhold = 2f;
 
@@ -57,8 +57,8 @@ public class TrailFollower : Follower
 
         if (positions.Count > 0)
         {
-            float trueIndex = _positionCount * (1f - _spacingLerp);
-            float remainder = trueIndex % 1;
+            var trueIndex = _positionCount * (1f - _spacingLerp);
+            var remainder = trueIndex % 1;
             var minPosition = positions[Mathf.Clamp(Mathf.FloorToInt(trueIndex), 0, positions.Count - 1)];
             var maxPosition = positions[Mathf.Clamp(Mathf.CeilToInt(trueIndex), 0, positions.Count - 1)];
             var truePosition = Vector3.Lerp(minPosition, maxPosition, remainder);

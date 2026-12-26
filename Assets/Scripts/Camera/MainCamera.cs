@@ -4,12 +4,60 @@ using Kino;
 using System;
 using Random = UnityEngine.Random;
 using System.Linq;
+using System.Collections.Generic;
 
 // original code on github here: https://gist.github.com/Jellybit/9f6182c25bceac06db31
 
 public class MainCamera : BaseCamera
 {
-    public static MainCamera instance;
+    private static readonly List<MainCamera> _all = new();
+    /// <summary>Every live game camera; more than one in true co-op split screen.</summary>
+    public static IReadOnlyList<MainCamera> all => _all;
+
+    public static MainCamera For(Player player)
+    {
+        if (player && player.mainCamera) { return player.mainCamera; }
+        Debug.LogError(player ? $"{player.name} has no camera." : "No player to find a camera for.");
+        return null;
+    }
+
+    /// <summary>The camera of the player closest to <paramref name="position"/>, or the only camera when there are no players.</summary>
+    public static MainCamera Nearest(Vector3 position)
+    {
+        var player = PlayerManager.instance ? PlayerManager.instance.GetClosestPlayer(position, false) : null;
+        if (player) return For(player);
+        return _all.Count == 1 ? _all[0] : null;
+    }
+
+    /// <summary>Whether every live camera is more than <paramref name="distance"/> from <paramref name="position"/> on x and y; false when there are no cameras.</summary>
+    public static bool AllFartherThan(Vector3 position, float distance)
+    {
+        if (_all.Count == 0) return false;
+
+        var limit = distance * distance;
+        for (var i = 0; i < _all.Count; i++)
+        {
+            var delta = _all[i].transform.position - position;
+            delta.z = 0;
+            if (delta.sqrMagnitude <= limit) return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Shakes the cameras of players in the room holding <paramref name="source"/>, or every camera outside a layout.</summary>
+    public static void ShakeAt(Vector3 source, float time, float magnitude = 0.2f, float speed = 6f)
+    {
+        var room = LayoutManager.RoomAt(source);
+        if (LayoutManager.instance && !room) return;
+        foreach (var camera in _all)
+        {
+            if (!room || LayoutManager.instance.RoomFor(camera.player) == room)
+            {
+                camera.Shake(time, magnitude, speed);
+            }
+        }
+    }
 
     [Header("Basic Setup")]
     [Tooltip("Drag your player, or whatever object you want the camera to track here. If you need to get the player by name, there's a line in the code you can uncomment.")]
@@ -22,7 +70,7 @@ public class MainCamera : BaseCamera
     public float scrollMultiplierY = 1f;
     [Space(10)]
     [Tooltip("The player will be kept within this area on the screen. If you have trouble visualizing it, turn on the Debug Visuals below and press play to see it.")]
-    public Vector2 movementWindowSize = new Vector2(8, 6);
+    public Vector2 movementWindowSize = new(8, 6);
 
     [Tooltip("If the root of your character is at the feet, you can set this offset to half the player's height to compensate. You can also just use it to keep the box low to the ground or whatever you like.")]
     public Vector2 windowOffset;
@@ -62,13 +110,8 @@ public class MainCamera : BaseCamera
 
     private IEnumerator _limitTween;
     private bool _tweening;
-    public bool tweening
-    {
-        get
-        {
-            return _tweening;
-        }
-    }
+    public bool tweening => _tweening;
+    public float tweenSpeedScale { get; set; } = 1;
 
     private bool _zooming;
     private IEnumerator _shakeCoroutine;
@@ -82,10 +125,8 @@ public class MainCamera : BaseCamera
     public float yLookMod;
     private float _lastYLookMod;
 
-    public Action OnFrameFinished;
-
     private AudioListener _audioListener;
-    public AudioListener audioListener { get { return _audioListener; } }
+    public AudioListener audioListener => _audioListener;
 
     private bool _pixelPerfect
     {
@@ -108,9 +149,12 @@ public class MainCamera : BaseCamera
     public Material renderMat768;
     public MeshRenderer screenMesh;
 
+    public Camera lightCamera { get; set; }
+    public GlitchBGCamera glitchBG { get; set; }
+
     private void Awake()
     {
-        instance = this;
+        _all.Add(this);
         camera = GetComponent<Camera>();
         _analogGlitch = GetComponent<AnalogGlitch>();
         _digitalGlitch = GetComponent<DigitalGlitch>();
@@ -119,8 +163,6 @@ public class MainCamera : BaseCamera
 
     private void Start()
     {
-        if (!player) { player = PlayerManager.instance.players.FirstOrDefault(); }
-
         if(SaveGameManager.instance)
         {
             AudioListener.volume = SaveGameManager.instance.saveFileData.soundVolume;
@@ -131,15 +173,15 @@ public class MainCamera : BaseCamera
         if (player == null)
             Debug.LogError("You have to let the CameraControl script know which object is your player.");
 
-        previousPlayerPosition = player.transform.position;
+        if (player) { previousPlayerPosition = player.transform.position; }
 
         ValidateLeftAndRightLimits();
         ValidateTopAndBottomLimits();
 
         //These are the root x/y coordinates that we will use to create our boundary rectangle.
         //Starts at the lower left, and takes the offset into account.
-        float windowAnchorX = cameraPosition.x - movementWindowSize.x / 2 + windowOffset.x;
-        float windowAnchorY = cameraPosition.y - movementWindowSize.y / 2 + windowOffset.y;
+        var windowAnchorX = cameraPosition.x - movementWindowSize.x / 2 + windowOffset.x;
+        var windowAnchorY = cameraPosition.y - movementWindowSize.y / 2 + windowOffset.y;
 
         //From our anchor point, we set the size of the window based on the public variable above.
         windowRect = new Rect(windowAnchorX, windowAnchorY, movementWindowSize.x, movementWindowSize.y);
@@ -183,7 +225,7 @@ public class MainCamera : BaseCamera
 
     private void LateUpdate()
     {        
-        if (!player) { player = PlayerManager.instance.players.FirstOrDefault(); }
+        if (!player) return;
 
         playerPosition = player.transform.position;
         cameraPosition = transform.position - _lastShakeOffset;
@@ -194,10 +236,10 @@ public class MainCamera : BaseCamera
         if (activeTracking && (playerPosition != previousPlayerPosition || !requireUpdate))
         {
             //Get the distance of the player from the camera.
-            Vector3 playerPositionDifference = playerPosition - previousPlayerPosition;
+            var playerPositionDifference = playerPosition - previousPlayerPosition;
 
             //Move the camera this direction, but faster than the player moved.
-            Vector3 multipliedDifference = playerPositionDifference;
+            var multipliedDifference = playerPositionDifference;
             if (!tweening || !DeathmatchManager.instance) //helps make transitons smoother in Deathmatch
             {
                 multipliedDifference.x *= scrollMultiplierX;
@@ -221,7 +263,7 @@ public class MainCamera : BaseCamera
             // boundary to the player.
             if (!windowRect.Contains(playerPosition))
             {
-                Vector3 positionDifference = playerPosition - cameraPosition;
+                var positionDifference = playerPosition - cameraPosition;
                 positionDifference.x -= windowOffset.x;
                 positionDifference.y -= windowOffset.y;
 
@@ -243,7 +285,7 @@ public class MainCamera : BaseCamera
 
         if (limitCameraMovementX)
         {
-			float halfWidth = this.halfWidth;
+			var halfWidth = this.halfWidth;
             cameraPosition.x = Mathf.Clamp(cameraPosition.x, limitLeft + halfWidth, limitRight - halfWidth);
         }
         
@@ -258,8 +300,6 @@ public class MainCamera : BaseCamera
         if (showDebugBoxes) DrawDebugBox();
 
         requireUpdate = false;
-
-        if (OnFrameFinished != null) { OnFrameFinished(); }
     }
 
     private static float DifferenceOutOfBounds(float differenceAxis, float windowAxis)
@@ -277,7 +317,7 @@ public class MainCamera : BaseCamera
             Debug.LogError("You have set the limitBottom (" + limitBottom + ") to a higher number than limitTop (" + limitTop + "). This makes no sense as the top has to be higher than the bottom.");
             Debug.LogError("I'm correcting this for you, but please make sure the bottom is under the top next time. If you meant to lock the camera, please set top and bottom limits to the same number.");
 
-            float tempFloat = limitTop;
+            var tempFloat = limitTop;
 
             limitTop = limitBottom;
             limitBottom = tempFloat;
@@ -291,7 +331,7 @@ public class MainCamera : BaseCamera
             Debug.LogError("You have set the limitLeft (" + limitLeft + ") to a higher number than limitRight (" + limitRight + "). This makes no sense as it puts the left limit to the right of the right limit.");
             Debug.LogError("I'm correcting this for you, but please make sure the left limit is to the left of the right limit. If you meant to lock the camera, please set left and right limits to the same number.");
 
-            float tempFloat = limitRight;
+            var tempFloat = limitRight;
 
             limitRight = limitLeft;
             limitLeft = tempFloat;
@@ -300,12 +340,12 @@ public class MainCamera : BaseCamera
 
     private void DrawDebugBox()
     {
-        Vector3 cameraPos = transform.position;
+        var cameraPos = transform.position;
 
         //These are the root x/y coordinates that we will use to create our boundary rectangle.
         //Starts at the lower left, and takes the offset into account.
-        float windowAnchorX = cameraPosition.x - movementWindowSize.x / 2 + windowOffset.x;
-        float windowAnchorY = cameraPosition.y - movementWindowSize.y / 2 + windowOffset.y;
+        var windowAnchorX = cameraPosition.x - movementWindowSize.x / 2 + windowOffset.x;
+        var windowAnchorY = cameraPosition.y - movementWindowSize.y / 2 + windowOffset.y;
 
         //From our anchor point, we set the size of the window based on the public variable above.
         windowRect = new Rect(windowAnchorX, windowAnchorY, movementWindowSize.x, movementWindowSize.y);
@@ -336,10 +376,10 @@ public class MainCamera : BaseCamera
         else
             yColorB = Color.green;
 
-        Vector3 actualWindowCorner1 = new Vector3(windowRect.xMin, windowRect.yMin, 0);
-        Vector3 actualWindowCorner2 = new Vector3(windowRect.xMax, windowRect.yMin, 0);
-        Vector3 actualWindowCorner3 = new Vector3(windowRect.xMax, windowRect.yMax, 0);
-        Vector3 actualWindowCorner4 = new Vector3(windowRect.xMin, windowRect.yMax, 0);
+        var actualWindowCorner1 = new Vector3(windowRect.xMin, windowRect.yMin, 0);
+        var actualWindowCorner2 = new Vector3(windowRect.xMax, windowRect.yMin, 0);
+        var actualWindowCorner3 = new Vector3(windowRect.xMax, windowRect.yMax, 0);
+        var actualWindowCorner4 = new Vector3(windowRect.xMin, windowRect.yMax, 0);
 
         Debug.DrawLine(actualWindowCorner1, actualWindowCorner2, yColorA);
         Debug.DrawLine(actualWindowCorner2, actualWindowCorner3, xColorB);
@@ -357,10 +397,10 @@ public class MainCamera : BaseCamera
             else
                 limitColor = Color.cyan;
 
-            Vector3 limitCorner1 = new Vector3(limitLeft, limitBottom, 0);
-            Vector3 limitCorner2 = new Vector3(limitRight, limitBottom, 0);
-            Vector3 limitCorner3 = new Vector3(limitRight, limitTop, 0);
-            Vector3 limitCorner4 = new Vector3(limitLeft, limitTop, 0);
+            var limitCorner1 = new Vector3(limitLeft, limitBottom, 0);
+            var limitCorner2 = new Vector3(limitRight, limitBottom, 0);
+            var limitCorner3 = new Vector3(limitRight, limitTop, 0);
+            var limitCorner4 = new Vector3(limitLeft, limitTop, 0);
 
             Debug.DrawLine(limitCorner1, limitCorner2, limitColor);
             Debug.DrawLine(limitCorner2, limitCorner3, limitColor);
@@ -369,10 +409,10 @@ public class MainCamera : BaseCamera
 
             //And a little center point
 
-            Vector3 centerMarkCorner1 = new Vector3(cameraPos.x - 0.1f, cameraPos.y + 0.1f, 0);
-            Vector3 centerMarkCorner2 = new Vector3(cameraPos.x + 0.1f, cameraPos.y - 0.1f, 0);
-            Vector3 centerMarkCorner3 = new Vector3(cameraPos.x - 0.1f, cameraPos.y - 0.1f, 0);
-            Vector3 centerMarkCorner4 = new Vector3(cameraPos.x + 0.1f, cameraPos.y + 0.1f, 0);
+            var centerMarkCorner1 = new Vector3(cameraPos.x - 0.1f, cameraPos.y + 0.1f, 0);
+            var centerMarkCorner2 = new Vector3(cameraPos.x + 0.1f, cameraPos.y - 0.1f, 0);
+            var centerMarkCorner3 = new Vector3(cameraPos.x - 0.1f, cameraPos.y - 0.1f, 0);
+            var centerMarkCorner4 = new Vector3(cameraPos.x + 0.1f, cameraPos.y + 0.1f, 0);
 
             Debug.DrawLine(centerMarkCorner1, centerMarkCorner2, Color.cyan);
             Debug.DrawLine(centerMarkCorner3, centerMarkCorner4, Color.cyan);
@@ -430,7 +470,7 @@ public class MainCamera : BaseCamera
     {  
         //ensure newbounds is not smaller than screen size
         var extents = newBounds.extents;
-		float halfWidth = this.halfWidth;
+		var halfWidth = this.halfWidth;
         var orthoSize = orthographicSize;
 
         if (newBounds.extents.y < orthoSize)
@@ -473,13 +513,13 @@ public class MainCamera : BaseCamera
         limitBottom = cameraPosition.y - halfHeight;
         var bottomEdge = limitBottom;
 
-		float halfWidth = this.halfWidth;
+		var halfWidth = this.halfWidth;
         limitRight = cameraPosition.x + halfWidth;
         var rightEdge = limitRight;
         limitLeft = cameraPosition.x - halfWidth;
         var leftEdge = limitLeft;
 
-        bool done = false;
+        var done = false;
 
         while (!done)
         {
@@ -493,7 +533,8 @@ public class MainCamera : BaseCamera
             {
                 speed = Mathf.Clamp(24 * Time.unscaledDeltaTime, 0, 24f / 30f);
             }
-            
+            speed *= tweenSpeedScale;
+
             if(_zooming)
             {
                 halfWidth = this.halfWidth;
@@ -720,7 +761,7 @@ public class MainCamera : BaseCamera
 
     private void OnDestroy()
     {
-        instance = null;
+        _all.Remove(this);
     }
 
     public void OnDrawGizmosSelected()

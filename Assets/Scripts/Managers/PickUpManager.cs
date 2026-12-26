@@ -1,12 +1,11 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 public class PickUpManager : MonoBehaviour
 {
     public static PickUpManager instance;
-    public List<PickUp> allDrops = new List<PickUp>();
-    public List<ScrapDrop> scrapDrops = new List<ScrapDrop>();
+    public List<PickUp> allDrops = new();
+    public List<ScrapDrop> scrapDrops = new();
 
     public BuffPickUp damageBuffPrefab;
     public BuffPickUp attackBuffPrefab;
@@ -15,10 +14,7 @@ public class PickUpManager : MonoBehaviour
     public EnergyDrop energyPrefab;
     public ScrapDrop scrapPrefab;
 
-    public bool pickUpsPresent
-    {
-        get { return allDrops.Count > 0; }
-    }
+    public bool pickUpsPresent => allDrops.Count > 0;
 
     private void Awake()
     {
@@ -60,7 +56,7 @@ public class PickUpManager : MonoBehaviour
         var lowestSqrMagnitude = float.MaxValue;
         ScrapDrop closest = null;
 
-        for (int i = 0; i < scrapDrops.Count; i++)
+        for (var i = 0; i < scrapDrops.Count; i++)
         {
             var drop = scrapDrops[i];
 
@@ -87,7 +83,7 @@ public class PickUpManager : MonoBehaviour
     {
         foreach (var item in allDrops)
         {
-            bool reroll = false;
+            var reroll = false;
 
             var buffDrop = item as BuffPickUp;
             switch(dropType)
@@ -126,7 +122,7 @@ public class PickUpManager : MonoBehaviour
         foreach (var item in allDrops)
         {
             if (FXManager.instance) { FXManager.instance.SpawnFX(FXType.AnimeSplode, item.transform.position); }
-            player.SpawnNanobot(item.transform.position, true);
+            player.GetComponent<PlayerFollowers>().SpawnNanobot(item.transform.position, true);
             Destroy(item.gameObject);
         }
     }
@@ -136,7 +132,7 @@ public class PickUpManager : MonoBehaviour
         var lowestSqrMagnitude = float.MaxValue;
         PickUp closest = null;
 
-        for (int i = 0; i < allDrops.Count; i++)
+        for (var i = 0; i < allDrops.Count; i++)
         {
             var drop = allDrops[i];
 
@@ -161,7 +157,7 @@ public class PickUpManager : MonoBehaviour
 
     public Sprite GetMinorItemSprite(MinorItemType type)
     {
-        string path = "Sprites/Pickups/" + type.ToString();
+        var path = "Sprites/Pickups/" + type;
         var sprite = Resources.Load<Sprite>(path);
         if (!sprite) { sprite = Resources.Load<Sprite>(path + "_0"); }
         return sprite;

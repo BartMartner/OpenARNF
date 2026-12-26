@@ -1,9 +1,6 @@
 ﻿using System;
-using System.Collections;
-using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using Random = UnityEngine.Random;
 
 [CreateAssetMenu(fileName = "StatusEffect", menuName = "New Status Effect", order = 1)]
 public class StatusEffect : ScriptableObject, IHasTeam
@@ -27,8 +24,8 @@ public class StatusEffect : ScriptableObject, IHasTeam
     private Team _team;
     public Team team
     {
-        get { return _team; }
-        set { _team = value; }
+        get => _team;
+        set => _team = value;
     }
 
     public StatusEffect() { _team = team; }
@@ -119,9 +116,9 @@ public class StatusEffect : ScriptableObject, IHasTeam
         _lastHealth = _damageable.health;
         _reacts = _damageable.gameObject.GetInterfacesInChildren<IReactsToStatusEffect>(true).ToArray();
 
-        _damageable.SetDefaultFlashColor(color, colorAmount);
+        _damageable.flasher.SetDefaultFlashColor(color, colorAmount);
 
-        for (int i = 0; i < _reacts.Length; i++)
+        for (var i = 0; i < _reacts.Length; i++)
         {
             if (_reacts[i] != null) { _reacts[i].OnAddEffect(this); }
         }
@@ -134,11 +131,11 @@ public class StatusEffect : ScriptableObject, IHasTeam
             throw new Exception("Trying to remove a status effect that has never been added!");
         }
 
-        _damageable.SetDefaultFlashColor(Color.white, 0);
+        _damageable.flasher.SetDefaultFlashColor(Color.white, 0);
 
         if(_reacts != null)
         {
-            for (int i = 0; i < _reacts.Length; i++)
+            for (var i = 0; i < _reacts.Length; i++)
             {
                 if (_reacts[i] != null) { _reacts[i].OnRemoveEffect(this); }
             }
@@ -156,7 +153,7 @@ public class StatusEffect : ScriptableObject, IHasTeam
 
         if (_reacts != null)
         {
-            for (int i = 0; i < _reacts.Length; i++)
+            for (var i = 0; i < _reacts.Length; i++)
             {
                 if (_reacts[i] != null) { _reacts[i].OnStackEffect(this); }
             }

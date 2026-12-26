@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class Mothorb : ObjectNabber
@@ -37,10 +36,10 @@ public class Mothorb : ObjectNabber
     {
         _animator.Play("Spawn");
         _noMove = true;
-        for (int i = 0; i < 3; i++)
+        for (var i = 0; i < 3; i++)
         {
             yield return new WaitForSeconds(2f / 12f);
-            player.SpawnNanobot(transform.position);
+            _followerGroup.SpawnNanobot(transform.position);
         }
         
         yield return new WaitForSeconds(2f/12f);

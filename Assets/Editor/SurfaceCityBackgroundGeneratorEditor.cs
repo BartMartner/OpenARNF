@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
-using System.Collections;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEngine.SceneManagement;
 
 [CustomEditor(typeof(CityBackgroundGenerator))]
 public class SurfaceCityBackgroundGeneratorEditor : Editor
@@ -15,7 +15,7 @@ public class SurfaceCityBackgroundGeneratorEditor : Editor
         if (GUILayout.Button("Generate Background"))
         {
             generator.GenerateBackground();
-            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
         }
     }
 }

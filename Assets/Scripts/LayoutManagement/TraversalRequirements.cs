@@ -1,7 +1,5 @@
 ﻿using Newtonsoft.Json;
 using System;
-using System.Collections;
-using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 
@@ -26,9 +24,6 @@ public class TraversalRequirements
     [JsonProperty(PropertyName = "reqGap")]
     public bool requiresGroundedSmallGaps;
 
-    /// <summary>
-    /// used by TraversalCapabilities.lastGainedAffordance
-    /// </summary>
     [JsonProperty(PropertyName = "supIgnT")]
     public bool supportsShotIgnoresTerrain;
 
@@ -61,22 +56,20 @@ public class TraversalRequirements
         requiresPhaseProof = requirements.requiresPhaseProof;
     }
 
-    public bool CapabilitesSufficient(TraversalCapabilities capabilites)
+    public bool CapabilitiesSufficient(TraversalCapabilities capabilities)
     {
-        //if this were a door, the player with the provided capabilites couldn't jump high enough to reach it
-        if (minEffectiveJumpHeight > capabilites.effectiveJumpHeight) return false;
+        if (minEffectiveJumpHeight > capabilities.effectiveJumpHeight) return false;
 
-        if (minWaterJumpHeight > capabilites.effectiveJumpHeight) return false;
+        if (minWaterJumpHeight > capabilities.waterJumpHeight) return false;
 
-        if (requiresGroundedSmallGaps && !capabilites.canTraverseGroundedSmallGaps) return false;
+        foreach (var ability in GatedAbilities.inRollOrder)
+        {
+            if (this.Requires(ability) && !capabilities.Has(ability)) return false;
+        }
 
-        if (requiresShotIgnoresTerrain && !capabilites.shotIgnoresTerrain) return false;
+        if (requiredDamageType != 0 && requiredDamageType != DamageType.Generic && !capabilities.damageTypes.HasFlag(requiredDamageType)) return false;
 
-        if (requiresPhaseThroughWalls && !capabilites.canPhaseThroughWalls) return false;
-
-        if (requiredDamageType != 0 && requiredDamageType != DamageType.Generic && !capabilites.damageTypes.HasFlag(requiredDamageType)) return false;
-
-        if (requiredEnvironmentalResistance != 0 && !capabilites.environmentalResistance.HasFlag(requiredEnvironmentalResistance)) return false;
+        if (requiredEnvironmentalResistance != 0 && !capabilities.environmentalResistance.HasFlag(requiredEnvironmentalResistance)) return false;
 
         return true;
     }
@@ -93,8 +86,8 @@ public class TraversalRequirements
         }
         else
         {
-            return (requiredDamageType == 0 || requiredDamageType == DamageType.Generic) &&
-                    minEffectiveJumpHeight == 0 && maxEffectiveJumpHeight == Constants.startingMaxJumpHeight &&
+            return requiredDamageType is 0 or DamageType.Generic &&
+                    minEffectiveJumpHeight == 0 && Mathf.Approximately(maxEffectiveJumpHeight, Constants.startingMaxJumpHeight) &&
                     requiredEnvironmentalResistance != EnvironmentalEffect.Underwater && //There might be a way to check min/max WaterJumpHeight but this seems safer
                     !requiresGroundedSmallGaps && !requiresShotIgnoresTerrain && !requiresPhaseThroughWalls;
         }
@@ -108,8 +101,11 @@ public class TraversalRequirements
         stringBuilder.AppendLine("maxEffectiveJumpHeight: " + maxEffectiveJumpHeight);
         if (requiresGroundedSmallGaps) { stringBuilder.AppendLine("requiresGroundedSmallGaps: " + requiresGroundedSmallGaps); }
         if (supportsShotIgnoresTerrain) { stringBuilder.AppendLine("supportsShotIgnoresTerrain: " + supportsShotIgnoresTerrain); }
-        if (requiresShotIgnoresTerrain) { stringBuilder.AppendLine("requiresShotIgnoresTerrain: " + requiresShotIgnoresTerrain); }        
+        if (requiresShotIgnoresTerrain) { stringBuilder.AppendLine("requiresShotIgnoresTerrain: " + requiresShotIgnoresTerrain); }
         if (requiresPhaseThroughWalls) { stringBuilder.AppendLine("requiresPhaseThroughWalls: " + requiresPhaseThroughWalls); }
+        /*Omitting this is what made "no room can carry this gate" unreadable: it silently halves the pool by
+         * excluding everything that is not phaseProof, and nothing in the printout said so.*/
+        if (requiresPhaseProof) { stringBuilder.AppendLine("requiresPhaseProof: " + requiresPhaseProof); }
         if (requiredEnvironmentalResistance != EnvironmentalEffect.None) { stringBuilder.AppendLine("requiredEnvironmentalResistance: " + requiredEnvironmentalResistance); }
         return stringBuilder.ToString();
     }

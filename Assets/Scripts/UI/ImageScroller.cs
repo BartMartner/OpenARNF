@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -23,7 +22,7 @@ public class ImageScroller : MonoBehaviour
         newMaterial.SetColor("_FlashColor", hazeColor);
         newMaterial.SetFloat("_FlashAmount", hazeDepth);
 
-        Vector3[] containerCorners = new Vector3[4];
+        var containerCorners = new Vector3[4];
         _rectTransform.GetWorldCorners(containerCorners);        
         _locationFloats = new List<float>();
 
@@ -45,13 +44,13 @@ public class ImageScroller : MonoBehaviour
         }
         _lastScreenSize = screenSize;
 
-        Vector3[] containerCorners = new Vector3[4];
+        var containerCorners = new Vector3[4];
         _rectTransform.GetWorldCorners(containerCorners);
         var size = containerCorners[2] - containerCorners[0];
 
         _scollMod += Time.deltaTime * (speed/size.x);
 
-        for (int i = 0; i < _images.Length; i++)
+        for (var i = 0; i < _images.Length; i++)
         {
             var image = _images[i];
             var p = image.transform.position;

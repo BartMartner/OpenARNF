@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [CreateAssetMenu(fileName = "HellfireCannon", menuName = "Player Energy Weapons/Hellfire Cannon", order = 3)]
 public class HellfireCannon : PlayerEnergyWeapon
@@ -13,7 +11,7 @@ public class HellfireCannon : PlayerEnergyWeapon
     public GameObject spawnOnDeath;
     private float _fireArc = 25f;
     private bool _firing;
-    private float _shotTimer = 0;
+    private float _shotTimer;
     private float _shotDelay;
     private float _minShotDelay = 0.125f;
     private float _maxShotDelay = 0.375f;
@@ -31,7 +29,7 @@ public class HellfireCannon : PlayerEnergyWeapon
         if (_player.energy > minEnergy)
         {
             _firing = true;
-            _player.attacking = true;
+            _attack.attacking = true;
             _shotDelay = _maxShotDelay;
         }
     }
@@ -96,32 +94,32 @@ public class HellfireCannon : PlayerEnergyWeapon
 
     public void Fire(float charge)
     {
-        if (shootSound) { _player.PlayOneShot(shootSound); }
-        var aimingInfo = _player.GetAimingInfo();
+        if (shootSound) { _animatorAudio.PlayOneShot(shootSound); }
+        var aimingInfo = _aiming.GetAimingInfo();
         var minShots = Mathf.RoundToInt(Mathf.Lerp(1, 3, charge));
-        var shots = _player.arcShots > 0 ? _player.arcShots + (minShots-1) : minShots;
+        var shots = _attack.arcShots > 0 ? _attack.arcShots + (minShots-1) : minShots;
 
-        for (int i = 0; i < shots; i++)
+        for (var i = 0; i < shots; i++)
         {
             var stats = new ProjectileStats();
             stats.projectileMotion = true;
             stats.team = _player.team;
             stats.type = ProjectileType.FireBolt;
-            stats.speed = Mathf.Lerp(minSpeed, maxSpeed, charge) + _player.shotSpeedModifier + Random.Range(-2, 2);
-            stats.damage = baseDamage * _player.damageMultiplier;
+            stats.speed = Mathf.Lerp(minSpeed, maxSpeed, charge) + _stats.shotSpeedModifier + Random.Range(-2, 2);
+            stats.damage = baseDamage * _stats.damageMultiplier;
             stats.damageType = DamageType.Fire;
             stats.gravity = Random.Range(_minGravity, _maxGravity);
             stats.lockRotation = false;
             stats.ignoreAegis = true;
             stats.canOpenDoors = true;
-            stats.homing = _player.projectileStats.homing;
-            stats.homingRadius = _player.projectileStats.homingRadius;
-            stats.size = _player.projectileStats.size > 1 ? 3 : 2;
+            stats.homing = _attack.projectileStats.homing;
+            stats.homingRadius = _attack.projectileStats.homingRadius;
+            stats.size = _attack.projectileStats.size > 1 ? 3 : 2;
             stats.spawnOnHit = spawnOnDeath;
             stats.spawnAtContact = true;
 
-            float angleMod = Random.Range(-0.75f, 1f);
-            Vector3 shotDirection = (Quaternion.AngleAxis(angleMod * _fireArc / 2, Vector3.forward) * aimingInfo.direction).normalized;
+            var angleMod = Random.Range(-0.75f, 1f);
+            var shotDirection = (Quaternion.AngleAxis(angleMod * _fireArc / 2, Vector3.forward) * aimingInfo.direction).normalized;
             ProjectileManager.instance.Shoot(stats, aimingInfo.origin, shotDirection);
         }
     }
@@ -129,7 +127,7 @@ public class HellfireCannon : PlayerEnergyWeapon
     public override void Stop()
     {
         _firing = false;
-        _player.attacking = false;
+        _attack.attacking = false;
     }
 
     public void OnDestroy()

@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [CreateAssetMenu(fileName = "ETHChip", menuName = "Player Activated Items/ETH Chip", order = 1)]
 public class ETHChip : PlayerActivatedItem
@@ -35,7 +33,7 @@ public class ETHChip : PlayerActivatedItem
             _player.GainHealth(1);
             if (sound)
             {
-                _player.PlayOneShot(sound);
+                _animatorAudio.PlayOneShot(sound);
             }
         }
     }

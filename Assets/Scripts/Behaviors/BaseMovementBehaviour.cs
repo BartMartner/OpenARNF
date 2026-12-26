@@ -1,6 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
-using System;
 
 public class BaseMovementBehaviour : MonoBehaviour, IPausable, IReactsToStatusEffect
 {
@@ -16,12 +14,10 @@ public class BaseMovementBehaviour : MonoBehaviour, IPausable, IReactsToStatusEf
         if (_damageable) { _damageable.onStartDeath.AddListener(EnableFalse); }
 
         _enemy = GetComponent<Enemy>();
-        if (_enemy)
-        {
-            _enemy.onSpawnStart.AddListener(EnableFalse);
-            //maybe this should be _startedEnabled? No, because if a scripts not enabled on start Start() won't get called before onSpawnEnd
-            _enemy.onSpawnEnd.AddListener(SpawnEnd);
-        }        
+        if (!_enemy) return;
+        _enemy.onSpawnStart.AddListener(EnableFalse);
+        //maybe this should be _startedEnabled? No, because if a scripts not enabled on start Start() won't get called before onSpawnEnd
+        _enemy.onSpawnEnd.AddListener(SpawnEnd);
     }
 
     public virtual void Pause()
@@ -53,7 +49,7 @@ public class BaseMovementBehaviour : MonoBehaviour, IPausable, IReactsToStatusEf
         if (_enemy)
         {
             _enemy.onSpawnStart.RemoveListener(EnableFalse);
-            //maybe this should be _startedEnabled? No, because if a scripts not enabled on start Start() won't get called before onSpawnEnd
+            //maybe this should be _startedEnabled? No, because if a script is not enabled on start Start() won't get called before onSpawnEnd
             _enemy.onSpawnEnd.RemoveListener(SpawnEnd);
         }
     }

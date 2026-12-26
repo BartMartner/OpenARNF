@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class TutorialSmithBossForm2 : TutorialSmithBossForm
@@ -49,11 +48,11 @@ public class TutorialSmithBossForm2 : TutorialSmithBossForm
         _acting = true;
         var timer = 0f;
         var time = 5f;
-        MainCamera.instance.Shake(time);
+        MainCamera.ShakeAt(transform.position, time);
 
         var explosions = 30f;
         var explosionInterval = time / explosions;
-        int currentExplosions = 0;
+        var currentExplosions = 0;
 
         while (timer < time)
         {
@@ -79,7 +78,7 @@ public class TutorialSmithBossForm2 : TutorialSmithBossForm
         var timer = 0f;
         var time = 3f;
         var originalPosition = transform.localPosition;
-        MainCamera.instance.Shake(time);
+        MainCamera.ShakeAt(transform.position, time);
 
         while(timer < time)
         {

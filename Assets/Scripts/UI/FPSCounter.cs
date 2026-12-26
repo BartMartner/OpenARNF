@@ -30,7 +30,7 @@ public class FPSCounter : MonoBehaviour
         while (true)
         {
             // Update the FPS
-            float fps = accum / frames;
+            var fps = accum / frames;
             _text.text = fps.ToString("f" + Mathf.Clamp(nbDecimal, 0, 10));            
 
             accum = 0.0F;

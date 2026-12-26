@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "BuzzsawShell", menuName = "Player Special Moves/Buzzsaw Shell", order = 1)]
@@ -14,11 +13,13 @@ public class PlayerBuzzsawShell : PlayerSpecialMovement
     private DamageCreatureTrigger _spinJumpFXInstance;
     private bool _paused;
     private DamageType? _previousResistances;
+    private PlayerAttack _attack;
 
     public override void Initialize(Player player)
     {
         _priority = 3;
         base.Initialize(player);
+        _attack = player.GetComponent<PlayerAttack>();
         _spinJumpFXInstance = Instantiate(spinJumpFXPrefab);
         _spinJumpFXInstance.transform.parent = _player.transform;
         _spinJumpFXInstance.transform.localScale = Vector3.one;
@@ -44,7 +45,7 @@ public class PlayerBuzzsawShell : PlayerSpecialMovement
     public override bool TryToActivate()
     {
         //if (_player.spiderForm) return false;
-        if(_player.itemsPossessed.Contains(MajorItem.Arachnomorph) && !_player.spiderForm)
+        if(_items.itemsPossessed.Contains(MajorItem.Arachnomorph) && !_player.spiderForm)
         {
             return false;
         }
@@ -59,10 +60,8 @@ public class PlayerBuzzsawShell : PlayerSpecialMovement
             _player.StartCoroutine(Roll());
             return true;
         }
-        else
-        {
-            return false;
-        }
+
+        return false;
     }
 
     public IEnumerator Roll()
@@ -70,7 +69,7 @@ public class PlayerBuzzsawShell : PlayerSpecialMovement
         _complete = false;
         _allowJumping = false;
 
-        _player.SetCollisionBounds(offset, size);
+        SetLowShape(offset, size);
 
         if(_player.spiderForm)
         {
@@ -80,15 +79,15 @@ public class PlayerBuzzsawShell : PlayerSpecialMovement
 
         _player.animator.SetTrigger("SpinDashCharge");
         _player.animator.SetBool("SpecialMovement", true);
-        _player.audioSource.PlayOneShot(rollChargeSound);
+        _animatorAudio.audioSource.PlayOneShot(rollChargeSound);
 
         FXManager.instance.SpawnFX(FXType.DashPush, _player.controller2D.bottomMiddle, false, false, _player.facing == Direction.Left, _player.gravityFlipped);
         var yAxis = _player.GetYAxis();
         var initialVelocity = 12f;
         var velocityMod = initialVelocity;
         var minVelocity = 4;
-        var minButtonVelocity = 6 * _player.speedRatio;
-        var maxVelocity = 48 * _player.speedRatio;
+        var minButtonVelocity = 6 * _stats.speedRatio;
+        var maxVelocity = 48 * _stats.speedRatio;
 
         while(yAxis < 0)
         {
@@ -98,10 +97,10 @@ public class PlayerBuzzsawShell : PlayerSpecialMovement
 
             if (_player.controller.GetButtonDown("SpecialMove"))
             {
-                velocityMod += 2 * _player.speedRatio;
+                velocityMod += 2 * _stats.speedRatio;
                 velocityMod = Mathf.Clamp(velocityMod, minButtonVelocity, maxVelocity);
-                _player.audioSource.pitch = velocityMod / initialVelocity;
-                _player.audioSource.PlayOneShot(rollChargeSound);
+                _animatorAudio.audioSource.pitch = velocityMod / initialVelocity;
+                _animatorAudio.audioSource.PlayOneShot(rollChargeSound);
                 FXManager.instance.SpawnFX(FXType.DashPush, _player.controller2D.bottomMiddle, false, false, _player.facing == Direction.Left, _player.gravityFlipped);
             }
             else
@@ -111,10 +110,10 @@ public class PlayerBuzzsawShell : PlayerSpecialMovement
             _player.animator.speed = velocityMod / initialVelocity;
         }
 
-        _player.audioSource.pitch = 1;
+        _animatorAudio.audioSource.pitch = 1;
         _player.animator.SetTrigger("SpinDash");
 
-        _player.audioSource.PlayOneShot(spinJumpSound);
+        _animatorAudio.audioSource.PlayOneShot(spinJumpSound);
 
         var canStand = _player.CanStand(Vector3.zero);
         _allowJumping = canStand;
@@ -123,7 +122,7 @@ public class PlayerBuzzsawShell : PlayerSpecialMovement
 
         _spinJumpFXInstance.transform.localPosition = offset;
         var damageMod = 1 + ((velocityMod - minVelocity) / maxVelocity) * 4;
-        _spinJumpFXInstance.damage = _player.projectileStats.damage * damageMultiplier * damageMod;
+        _spinJumpFXInstance.damage = _attack.projectileStats.damage * damageMultiplier * damageMod;
         _spinJumpFXInstance.perSecond = true;
         _spinJumpFXInstance.gameObject.SetActive(true);
 
@@ -146,9 +145,9 @@ public class PlayerBuzzsawShell : PlayerSpecialMovement
             }
 
             cameraTimer += Time.deltaTime;
-            MainCamera.instance.activeTracking = cameraTimer > 0.15f;
+            MainCamera.For(_player).activeTracking = cameraTimer > 0.15f;
             
-            if (!LayoutManager.instance || !LayoutManager.instance.transitioning)
+            if (!LayoutManager.Transitioning(_player))
             {
                 var velocity = new Vector2(_player.transform.right.x * velocityMod, 0);
                 _player.controller2D.Move(velocity * Time.deltaTime);
@@ -213,7 +212,7 @@ public class PlayerBuzzsawShell : PlayerSpecialMovement
             _previousResistances = null;
         }
 
-        MainCamera.instance.activeTracking = true;
+        MainCamera.For(_player).activeTracking = true;
 
         _allowSpinJumping = true;
 
@@ -225,11 +224,11 @@ public class PlayerBuzzsawShell : PlayerSpecialMovement
         {
             _player.animator.SetLayerWeight(2, 1);
             _player.animator.SetLayerWeight(1, 0);
-            _player.SetSpiderCollisionBounds();
+            _player.SetShape(_player.bodyShape);
         }
         else
         {
-            _player.ResetCollisionBounds(true);
+            StandUpFromLowShape();
         }
 
         //a way to deal with weird skipping when standing back up from a slope
@@ -241,10 +240,10 @@ public class PlayerBuzzsawShell : PlayerSpecialMovement
     public override void DeathStop()
     {
         _complete = true;
-        _player.audioSource.pitch = 1;
+        _animatorAudio.audioSource.pitch = 1;
         _player.loopingAudio.Stop();
         _player.animator.SetBool("SpecialMovement", false);
-        MainCamera.instance.activeTracking = true;
+        MainCamera.For(_player).activeTracking = true;
         _allowSpinJumping = true;
         _spinJumpFXInstance.gameObject.SetActive(false);
         _spinJumpFXInstance.transform.localPosition = Vector3.zero;
@@ -258,10 +257,10 @@ public class PlayerBuzzsawShell : PlayerSpecialMovement
         }
         _player.resistances = Constants.allDamageTypes;
         _spinJumpFXInstance.gameObject.SetActive(true);
-        _spinJumpFXInstance.damage = _player.projectileStats.damage * damageMultiplier;
+        _spinJumpFXInstance.damage = _attack.projectileStats.damage * damageMultiplier;
         _spinJumpFXInstance.perSecond = true;
         _player.DamageLatchers(1000, DamageType.Velocity);
-        _player.audioSource.PlayOneShot(spinJumpSound);
+        _animatorAudio.audioSource.PlayOneShot(spinJumpSound);
     }
 
     public void OnSpinJumpEnd()
@@ -278,7 +277,7 @@ public class PlayerBuzzsawShell : PlayerSpecialMovement
     {
         if (_player)
         {
-            _player.audioSource.pitch = 1;
+            _animatorAudio.audioSource.pitch = 1;
             _player.onSpinJumpStart -= OnSpinJumpStart;
             _player.onSpinJumpEnd -= OnSpinJumpEnd;
             _player.onResetAnimatorAndCollision -= OnSpinJumpEnd;

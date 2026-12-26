@@ -61,7 +61,7 @@ namespace CreativeSpore.SuperTilemapEditor
                 TilesetBrush brush = Tileset.FindBrush(Tileset.GetBrushIdFromTileData(TileIds[idx]));
                 if (brush && brush.IsAnimated())
                 {
-                    TilemapChunk.RegisterAnimatedBrush(brush);
+                    TilemapChunk.RegisterAnimatedBrush(brush, -1, tileData & Tileset.k_TileDataMask_Flags);
                 }
             }
             return null;

@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class LaserSpinner : MonoBehaviour, IHasOnDestroy
@@ -41,7 +40,7 @@ public class LaserSpinner : MonoBehaviour, IHasOnDestroy
 
         var totalTime = warmUp + spinTime + coolDown;
 
-        for (int i = 0; i < lasers; i++)
+        for (var i = 0; i < lasers; i++)
         {
             var angle = Quaternion.Euler(0,0,i * (360f/lasers));
             LaserManager.instance.AttachAndFireLaser(laserStats, Vector3.zero, angle, totalTime, this);

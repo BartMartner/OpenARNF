@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "PersonalTeleporter", menuName = "Player Activated Items/Personal Teleporter", order = 1)]
@@ -44,10 +43,10 @@ public class PersonalTeleporter : PlayerActivatedItem
                 }
                                 
                 var discovered = SaveGameManager.activeGame.discoveredTeleporters;
-                Int2D gridSpace = discovered[0];
-                var playerPos = _player.gridPosition.Int2D();
+                var gridSpace = discovered[0];
+                var playerPos = _mapTracker.gridPosition.Int2D();
                 var closestDistance = Int2D.Distance(playerPos, gridSpace);
-                for (int i = 1; i < discovered.Count; i++)
+                for (var i = 1; i < discovered.Count; i++)
                 {
                     var distance = Int2D.Distance(playerPos, discovered[i]);
                     if (distance < closestDistance)
@@ -63,9 +62,8 @@ public class PersonalTeleporter : PlayerActivatedItem
 
     public bool InSpecialArea()
     {
-        return LayoutManager.instance &&
-                (LayoutManager.instance.currentEnvironment == EnvironmentType.BeastGuts ||
-                LayoutManager.instance.currentEnvironment == EnvironmentType.Glitch);
+        var room = LayoutManager.instance ? LayoutManager.instance.RoomFor(_player) : null;
+        return room && room.roomInfo.environmentType is EnvironmentType.BeastGuts or EnvironmentType.Glitch;
     }
 
     public override void Update()
@@ -73,7 +71,7 @@ public class PersonalTeleporter : PlayerActivatedItem
         base.Update();
         if (_spent)
         {
-            _player.activatedItem = null;
+            _items.activatedItem = null;
             if (SaveGameManager.activeGame != null)
             {
                 SaveGameManager.activeGame.currentActivatedItem = MajorItem.None;
@@ -87,8 +85,8 @@ public class PersonalTeleporter : PlayerActivatedItem
         _player.ResetAnimatorAndCollision();
         _player.teleporting = true;
         _player.enabled = false;
-        yield return _player.StartCoroutine(_player.FadeColor(1, Constants.blasterGreen, 0.5f, true));
-        LayoutManager.instance.TeleportToPosition(gridSpace, TransitionFadeType.Teleporter);
+        yield return _player.StartCoroutine(_player.flasher.FadeColor(1, Constants.blasterGreen, 0.5f, true));
+        LayoutManager.instance.TeleportPlayer(_player, gridSpace);
     }
 
     public override bool Usable()

@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [CreateAssetMenu(fileName = "SpontaneousGenerator", menuName = "Player Activated Items/SpontaneousGenerator", order = 1)]
 public class SpontaneousGenerator : PlayerActivatedItem

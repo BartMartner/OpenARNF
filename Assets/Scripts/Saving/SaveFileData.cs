@@ -1,8 +1,6 @@
 ﻿using Newtonsoft.Json;
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using UnityEngine;
 
 [Serializable]
 public class SaveFileData
@@ -12,7 +10,7 @@ public class SaveFileData
     [JsonIgnore]
     public string lastVersion
     {
-        get { return _lastVersion; }
+        get => _lastVersion;
         set
         {
             _lastVersion = value;
@@ -25,7 +23,7 @@ public class SaveFileData
     [JsonIgnore]
     public float musicVolume
     {
-        get { return _musicVolume; }
+        get => _musicVolume;
         set
         {
             _musicVolume = value;
@@ -38,7 +36,7 @@ public class SaveFileData
     [JsonIgnore]
     public float soundVolume
     {
-        get { return _soundVolume; }
+        get => _soundVolume;
         set
         {
             _soundVolume = value;
@@ -51,7 +49,7 @@ public class SaveFileData
     [JsonIgnore]
     public bool fullScreen
     {
-        get { return _fullScreen; }
+        get => _fullScreen;
         set
         {
             _fullScreen = value;
@@ -64,7 +62,7 @@ public class SaveFileData
     [JsonIgnore]
     public bool vSync
     {
-        get { return _vSync; }
+        get => _vSync;
         set
         {
             _vSync = value;
@@ -73,11 +71,11 @@ public class SaveFileData
     }
 
     [JsonProperty(PropertyName = "res")]
-    private Int2D _resolution = new Int2D(768, 448);
+    private Int2D _resolution = new(768, 448);
     [JsonIgnore]
     public Int2D resolution
     {
-        get { return _resolution; }
+        get => _resolution;
         set
         {
             _resolution = resolution; //WHY THO?!
@@ -124,7 +122,7 @@ public class SaveFileData
     [JsonIgnore]
     public bool pixelPerfect
     {
-        get { return _pixelPefect; }
+        get => _pixelPefect;
         set
         {
             _pixelPefect = value;
@@ -133,7 +131,7 @@ public class SaveFileData
     }
 
     [JsonIgnore]
-    public Dictionary<int, SaveSlotData> saveSlots = new Dictionary<int, SaveSlotData>();
+    public Dictionary<int, SaveSlotData> saveSlots = new();
 
     [JsonIgnore]
     public bool dirty;

@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [RequireComponent(typeof(Damageable))]
 public class Egg : PermanentStateObject
@@ -22,13 +20,11 @@ public class Egg : PermanentStateObject
         {
             var slot = SaveGameManager.activeSlot;
             var game = SaveGameManager.activeGame;
-            if (game != null)
+            if (game == null) return;
+            if (slot.eggsDestroyed < long.MaxValue) { slot.eggsDestroyed++; }
+            if (game.gameMode == GameMode.Exterminator || game.gameMode == GameMode.BossRush)
             {
-                if (slot.eggsDestroyed < long.MaxValue) { slot.eggsDestroyed++; }
-                if (game.gameMode == GameMode.Exterminator || game.gameMode == GameMode.BossRush)
-                {
-                    SaveState(1);
-                }
+                SaveState(1);
             }
         });
     }

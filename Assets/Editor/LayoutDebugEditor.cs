@@ -1,11 +1,8 @@
 ﻿using UnityEngine;
 using UnityEditor;
-using System.Collections;
-using System.Linq;
 using System.IO;
 using Newtonsoft.Json;
 using System.Collections.Generic;
-using System;
 using Random = UnityEngine.Random;
 
 [CustomEditor(typeof(LayoutDebug))]
@@ -40,11 +37,6 @@ public class LayoutDebugEditor : Editor
             layoutDebug.GenerateLayout();
         }
 
-        if (GUILayout.Button("Test Room Count"))
-        {
-            layoutDebug.TestRoomCounts();
-        }
-
         if(GUILayout.Button("Random Seed"))
         {
             layoutDebug.seed = Random.Range(0, Constants.maxSeed);
@@ -52,7 +44,7 @@ public class LayoutDebugEditor : Editor
 
         if (GUILayout.Button("Load From Save"))
         {
-            string path = EditorUtility.OpenFilePanel("Load Save Slot", "C:\\Users\\MattBitner\\AppData\\LocalLow\\Matt Bitner\\A Robot Named Fight", "dat");
+            var path = EditorUtility.OpenFilePanel("Load Save Slot", "C:\\Users\\MattBitner\\AppData\\LocalLow\\Matt Bitner\\A Robot Named Fight", "dat");
             if (path.Length != 0 && File.Exists(path))
             {
                 var json = File.ReadAllText(path);
@@ -69,7 +61,7 @@ public class LayoutDebugEditor : Editor
 
         if (GUILayout.Button("Load Layout From Save"))
         {
-            string path = EditorUtility.OpenFilePanel("Load Save Slot", "C:\\Users\\MattBitner\\AppData\\LocalLow\\Matt Bitner\\A Robot Named Fight", "dat");
+            var path = EditorUtility.OpenFilePanel("Load Save Slot", "C:\\Users\\MattBitner\\AppData\\LocalLow\\Matt Bitner\\A Robot Named Fight", "dat");
             if (path.Length != 0 && File.Exists(path))
             {
                 var json = File.ReadAllText(path);
@@ -86,7 +78,7 @@ public class LayoutDebugEditor : Editor
             var xor = new XorShift(43243419);
             Debug.Log("ints 0 to 5");
             Debug.Log("===========");
-            for (int i = 0; i < 100; i++)
+            for (var i = 0; i < 100; i++)
             {
                 Debug.Log(xor.Range(0, 5));
             }
@@ -94,7 +86,7 @@ public class LayoutDebugEditor : Editor
             Debug.Log("===========");
             Debug.Log("floats 0 to 5");
             Debug.Log("===========");
-            for (int i = 0; i < 100; i++)
+            for (var i = 0; i < 100; i++)
             {
                 Debug.Log(xor.Range(0f, 5f));
             }

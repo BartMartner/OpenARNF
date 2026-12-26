@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [CreateAssetMenu(fileName = "ScatterGun", menuName = "Player Energy Weapons/ScatterGun", order = 0)]
 public class ScatterGun : PlayerEnergyWeapon
@@ -23,33 +21,33 @@ public class ScatterGun : PlayerEnergyWeapon
             _player.energy -= energyCost;
             if (shootSound)
             {
-                _player.PlayOneShot(shootSound);
+                _animatorAudio.PlayOneShot(shootSound);
             }
 
-            var modifiedAttackDelay = attackDelay * (_player.attackDelay / Constants.startingAttackDelay);
-            _player.StartCoroutine(_player.DummyAttack(modifiedAttackDelay));
+            var modifiedAttackDelay = attackDelay * (_attack.attackDelay / Constants.startingAttackDelay);
+            _attack.DummyAttack(modifiedAttackDelay);
 
-            var aimingInfo = _player.GetAimingInfo();
-            var actualArcShots = _player.arcShots > 0 ? arcShots * _player.arcShots : arcShots;
-            var actualFireArc = _player.arcShots > 0 ? fireArc * _player.arcShots * 0.75f : fireArc;
+            var aimingInfo = _aiming.GetAimingInfo();
+            var actualArcShots = _attack.arcShots > 0 ? arcShots * _attack.arcShots : arcShots;
+            var actualFireArc = _attack.arcShots > 0 ? fireArc * _attack.arcShots * 0.75f : fireArc;
 
-            for (int i = 0; i < actualArcShots; i++)
+            for (var i = 0; i < actualArcShots; i++)
             {
                 var stats = new ProjectileStats();
                 stats.team = _player.team;
                 stats.type = ProjectileType.Bullet;
-                stats.speed = Random.Range(minSpeed, maxSpeed) + _player.shotSpeedModifier;
-                stats.damage = baseDamage * _player.damageMultiplier;
+                stats.speed = Random.Range(minSpeed, maxSpeed) + _stats.shotSpeedModifier;
+                stats.damage = baseDamage * _stats.damageMultiplier;
                 stats.gravity = Random.Range(minGravity, maxGravity);
                 stats.lockRotation = true;
                 stats.ignoreAegis = true;
                 stats.canOpenDoors = true;
-                stats.homing = _player.projectileStats.homing;
-                stats.homingRadius = _player.projectileStats.homingRadius;
-                stats.size = _player.projectileStats.size > 1 ? 2 : 1;
+                stats.homing = _attack.projectileStats.homing;
+                stats.homingRadius = _attack.projectileStats.homingRadius;
+                stats.size = _attack.projectileStats.size > 1 ? 2 : 1;
 
-                float angleMod = (((float)i / (actualArcShots - 1f)) * 2f) - 1f;
-                Vector3 shotDirection = (Quaternion.AngleAxis(angleMod * actualFireArc / 2, Vector3.forward) * aimingInfo.direction).normalized;
+                var angleMod = (((float)i / (actualArcShots - 1f)) * 2f) - 1f;
+                var shotDirection = (Quaternion.AngleAxis(angleMod * actualFireArc / 2, Vector3.forward) * aimingInfo.direction).normalized;
                 ProjectileManager.instance.Shoot(stats, aimingInfo.origin, shotDirection);                
             }
         }

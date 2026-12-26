@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class Gravitator : BaseMovementBehaviour
 {
@@ -9,7 +7,7 @@ public class Gravitator : BaseMovementBehaviour
     public float directionCorrectTime = 3f;
     public float knockbackStrength = 1;
     public bool changeFacing;
-    public float targetDistance = 0;
+    public float targetDistance;
     private float _directionCorrectTimer;
     private Vector3 _direction;
     private Vector3 _velocity;
@@ -36,11 +34,11 @@ public class Gravitator : BaseMovementBehaviour
             SetDirection();            
         }
         
-        _velocity += _direction * acceleration * _slowMod * Time.deltaTime;
+        _velocity += _direction * (acceleration * _slowMod * Time.deltaTime);
 
         if (_velocity.magnitude > maxMagnitude * _slowMod)
         {
-            _velocity = _velocity.normalized * maxMagnitude * _slowMod;
+            _velocity = _velocity.normalized * (maxMagnitude * _slowMod);
         }
 
         if (_controller2D)

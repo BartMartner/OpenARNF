@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class SpawnAcidCloudOnDeath : MonoBehaviour
 {
@@ -19,7 +17,7 @@ public class SpawnAcidCloudOnDeath : MonoBehaviour
         }
     }
 
-    public void OnDeath()
+    private void OnDeath()
     {
         ProjectileManager.instance.SpawnDamageCloud(statusEffect, transform.position, size, team, lifespan);
     }

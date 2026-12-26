@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
@@ -14,7 +13,7 @@ public class MinorItemSpawnInfo
     public Int2D localGridPosition;
 
     [JsonProperty(PropertyName = "conExt")]
-    public List<Int2DDirection> conflictingExits = new List<Int2DDirection>();
+    public List<Int2DDirection> conflictingExits = new();
 }
 
 public class MinorItemSpawnPoint : MonoBehaviour, IAbstractDependantObject
@@ -22,11 +21,11 @@ public class MinorItemSpawnPoint : MonoBehaviour, IAbstractDependantObject
     public int priority;
     public int m_priority
     {
-        get { return priority; }
-        set { priority = value; }
+        get => priority;
+        set => priority = value;
     }
 
-    public MinorItemSpawnInfo info = new MinorItemSpawnInfo();
+    public MinorItemSpawnInfo info = new();
     public DestructibleTileBounds linkedDestructable;
 
     public void CompareWithAbstract(RoomAbstract roomAbstract)
@@ -44,8 +43,8 @@ public class MinorItemSpawnPoint : MonoBehaviour, IAbstractDependantObject
             return;
         }
 
-        MinorItemPickUp prefab = ResourcePrefabManager.instance.LoadGameObject("PickUps/" + data.type.ToString()).GetComponent<MinorItemPickUp>(); ;
-        MinorItemPickUp item = Instantiate(prefab, transform.position, Quaternion.identity, transform.parent) as MinorItemPickUp;
+        var prefab = ResourcePrefabManager.instance.LoadGameObject("PickUps/" + data.type).GetComponent<MinorItemPickUp>();
+        var item = Instantiate(prefab, transform.position, Quaternion.identity, transform.parent) as MinorItemPickUp;
 
         if (item != null)
         {

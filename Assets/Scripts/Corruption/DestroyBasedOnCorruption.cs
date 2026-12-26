@@ -1,7 +1,4 @@
-﻿using UnityEngine;
-using System.Collections;
-
-public class DestroyBasedOnCorruption : SetBasedOnCorruption
+﻿public class DestroyBasedOnCorruption : SetBasedOnCorruption
 {
     public override void SetCorruption()
     {

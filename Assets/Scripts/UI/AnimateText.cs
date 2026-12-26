@@ -1,7 +1,5 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.UI;
 
 [RequireComponent(typeof(Text), typeof(AudioSource))]
@@ -69,11 +67,11 @@ public class AnimateText : MonoBehaviour
         else
         {
             var chars = textToType.ToCharArray();
-            float charsPerSecond = chars.Length / time;
-            float delay = 1 / charsPerSecond;
-            string currentText = string.Empty;
+            var charsPerSecond = chars.Length / time;
+            var delay = 1 / charsPerSecond;
+            var currentText = string.Empty;
 
-            for (int i = 0; i < chars.Length; i++)
+            for (var i = 0; i < chars.Length; i++)
             {
                 currentText = textToType.Insert(i, "<color=#00000000>");
                 currentText = currentText.Insert(currentText.Length, "</color>");

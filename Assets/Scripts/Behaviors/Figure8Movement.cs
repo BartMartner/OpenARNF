@@ -1,13 +1,12 @@
 ﻿using UnityEngine;
-using System.Collections;
 
-public class Figure8Movement : BaseMovementBehaviour
+public class Figure8Movement : BaseMovementBehaviour, IPlacementGizmos
 {
     public float cycleTime = 2;
     public float perpindicularScale = 2;
     public float parallelScale = 3;
     public float pivotAngle;
-    public float pivotRotateSpeed = 0f;
+    public float pivotRotateSpeed;
     public bool randomPhase = true;
          
     public float phase;
@@ -17,7 +16,7 @@ public class Figure8Movement : BaseMovementBehaviour
     private Vector3 _pivotOffset;
     private Vector3 _parallelDirection;
     private Vector3 _perpindicularDirection;
-    private bool _isInverted = false;    
+    private bool _isInverted;    
     private bool _isRunning;
 
     private void Awake()
@@ -71,27 +70,27 @@ public class Figure8Movement : BaseMovementBehaviour
 
         if (phase < 0) { phase += _2PI; }
 
-        Vector3 nextPosition = _pivot + (_isInverted ? _pivotOffset : -_pivotOffset);
-        nextPosition += _parallelDirection * Mathf.Cos(phase) * (_isInverted ? -1 : 1) * parallelScale;
-        nextPosition += _perpindicularDirection * Mathf.Sin(phase) * perpindicularScale;
+        var nextPosition = _pivot + (_isInverted ? _pivotOffset : -_pivotOffset);
+        nextPosition += _parallelDirection * (Mathf.Cos(phase) * (_isInverted ? -1 : 1) * parallelScale);
+        nextPosition += _perpindicularDirection * (Mathf.Sin(phase) * perpindicularScale);
         transform.position = nextPosition;
     }
 
     private void OnDrawGizmosSelected()
     {
-        _parallelDirection = Quaternion.Euler(0, 0, pivotAngle) * Vector3.up;
-        _perpindicularDirection = Vector3.Cross(_parallelDirection, Vector3.forward);
-        _pivotOffset = _parallelDirection * parallelScale;
+        DrawFigure8(_isRunning ? _pivot : transform.position);
+    }
 
-        Vector3 pivot;
-        if(_isRunning)
-        {
-            pivot = _pivot;
-        }
-        else
-        {
-            pivot = transform.position;
-        }
+    public void DrawPlacementGizmos(Vector3 origin, Quaternion rotation)
+    {
+        DrawFigure8(origin);
+    }
+
+    private void DrawFigure8(Vector3 pivot)
+    {
+        var parallelDirection = Quaternion.Euler(0, 0, pivotAngle) * Vector3.up;
+        var perpindicularDirection = Vector3.Cross(parallelDirection, Vector3.forward);
+        var pivotOffset = parallelDirection * parallelScale;
 
         var frame = 1 / 30f;
         var timer = 0f;
@@ -112,9 +111,9 @@ public class Figure8Movement : BaseMovementBehaviour
 
             if (phase < 0) { phase += _2PI; }
 
-            Vector3 nextPosition = pivot + (isInverted ? _pivotOffset : -_pivotOffset);
-            nextPosition += _parallelDirection * Mathf.Cos(phase) * (isInverted ? -1 : 1) * parallelScale;
-            nextPosition += _perpindicularDirection * Mathf.Sin(phase) * perpindicularScale;
+            var nextPosition = pivot + (isInverted ? pivotOffset : -pivotOffset);
+            nextPosition += parallelDirection * Mathf.Cos(phase) * (isInverted ? -1 : 1) * parallelScale;
+            nextPosition += perpindicularDirection * Mathf.Sin(phase) * perpindicularScale;
             Debug.DrawLine(start, nextPosition);
             start = nextPosition;
         }

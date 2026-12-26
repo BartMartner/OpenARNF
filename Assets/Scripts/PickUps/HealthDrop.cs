@@ -1,7 +1,4 @@
-﻿using UnityEngine;
-using System.Collections;
-
-public class HealthDrop : Drop
+﻿public class HealthDrop : Drop
 {
     public float amount;
 

@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 #if UNITY_EDITOR
 using UnityEditor;
@@ -33,7 +32,7 @@ public class LayoutPatternVisualizer : MonoBehaviour
         mbrect.position += offset;
         Handles.DrawSolidRectangleWithOutline(mbrect, Color.clear, Color.red);
 
-        Vector2 lastEnd = Vector2.zero;
+        var lastEnd = Vector2.zero;
         var pointsToConnect = new List<Vector2[]>();
 
         foreach (var segment in pattern.segments)
@@ -41,7 +40,7 @@ public class LayoutPatternVisualizer : MonoBehaviour
             var envColor = Color.Lerp(GetEnvironmentColor(segment.environmentType), Color.white, 0.33f);
 
             //Draw segment start position
-            Vector2 start = segment.sourcePosition != Int2D.negOne ? segment.sourcePosition.Vector2() + offset : lastEnd;
+            var start = segment.sourcePosition != Int2D.negOne ? segment.sourcePosition.Vector2() + offset : lastEnd;
 
             if(segment.sourcePosition == Int2D.negOne && segment.environmentType == EnvironmentType.Cave && segment.finalTraversalStart)
             {
@@ -52,7 +51,7 @@ public class LayoutPatternVisualizer : MonoBehaviour
             Handles.DrawSolidDisc(start, new Vector3(0, 0, 1), 0.5f);
 
             //draw predicted segment end and a line between it and start
-            Vector2 end = start + segment.hubDirection.normalized * segment.hubPathLength;
+            var end = start + segment.hubDirection.normalized * segment.hubPathLength;
             Handles.color = Color.red;
             Handles.DrawSolidDisc(end, Vector3.forward, 0.5f);
 
@@ -66,7 +65,7 @@ public class LayoutPatternVisualizer : MonoBehaviour
 
             var midPoint = Vector2.Lerp(start, end, 0.5f);
 
-            for (int i = 0; i < pattern.segmentsToConnect.Count; i++)
+            for (var i = 0; i < pattern.segmentsToConnect.Count; i++)
             {
                 var pair = pattern.segmentsToConnect[i];
 
@@ -92,8 +91,8 @@ public class LayoutPatternVisualizer : MonoBehaviour
         foreach (var pair in pointsToConnect)
         {
             Handles.color = Color.yellow;
-            Vector2 start = pair[0];
-            Vector2 end = pair[1];
+            var start = pair[0];
+            var end = pair[1];
             Handles.DrawDottedLine(start, end, 3);
             Handles.ArrowHandleCap(0, start, Quaternion.LookRotation((end-start).normalized, Vector3.up), 3, EventType.Repaint);            
         }

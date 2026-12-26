@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using CreativeSpore.SuperTilemapEditor;
 using System;
 using System.Collections.Generic;
@@ -10,7 +9,7 @@ public class BoundsCheck : MonoBehaviour
 
     public LayerMask collisionMask = 1;
     public bool autoTestEdges = true;
-    public bool checkAll = false;
+    public bool checkAll;
 
     public float horizontalCheckDistance = 1f;
     public float verticalCheckDistance = 1f;
@@ -35,7 +34,7 @@ public class BoundsCheck : MonoBehaviour
     [HideInInspector]
     public float verticalRaySpacing;
 
-    new public Collider2D collider2D;
+    public Collider2D collider2D;
     private BoxCollider2D _boxCollider2D;
     private CircleCollider2D _circleCollider2D;
 
@@ -43,11 +42,10 @@ public class BoundsCheck : MonoBehaviour
     public Vector2 topLeft, topRight, bottomLeft, bottomMiddle, bottomRight;
 
     private RaycastHit2D _hit;
+    private Collider2D _lastTilemapCollider;
+    private STETilemap _lastTilemap;
 
-    public Vector3 extents
-    {
-        get { return collider2D.bounds.extents; }
-    }
+    public Vector3 extents => collider2D.bounds.extents;
 
     protected virtual void Awake()
     {
@@ -71,18 +69,18 @@ public class BoundsCheck : MonoBehaviour
 
     public void UpdateRaycastOrigins()
     {
-        var origin = (Vector2)(transform.position + transform.TransformDirection(collider2D.offset));
-        float halfHeight, halfWidth;
+        transform.GetPositionAndRotation(out var position, out var rotation);
+        var origin = (Vector2)(position + rotation * collider2D.offset);
 
         var sizeX = _boxCollider2D ? _boxCollider2D.size.x : _circleCollider2D ? _circleCollider2D.radius * 2 : collider2D.bounds.size.x;
         var sizeY = _boxCollider2D ? _boxCollider2D.size.y : _circleCollider2D ? _circleCollider2D.radius * 2 : collider2D.bounds.size.y;
 
-        halfHeight = (sizeY - skinWidth) * 0.5f;
-        halfWidth = (sizeX - skinWidth) * 0.5f;
+        var halfHeight = (sizeY - skinWidth) * 0.5f;
+        var halfWidth = (sizeX - skinWidth) * 0.5f;
 
-        _up = transform.up;
+        _up = rotation * Vector3.up;
         _down = -_up;
-        _right = transform.right;
+        _right = rotation * Vector3.right;
         _left = -_right;
 
         var top = origin + _up * halfHeight;
@@ -92,8 +90,8 @@ public class BoundsCheck : MonoBehaviour
         bottomLeft = bottomMiddle + _left * halfWidth;
         bottomRight = bottomMiddle + _right * halfWidth;
 
-        float boundsWidth = halfWidth * 2;
-        float boundsHeight = halfHeight * 2;
+        var boundsWidth = halfWidth * 2;
+        var boundsHeight = halfHeight * 2;
 
         verticalRayCount = Mathf.RoundToInt(Mathf.Clamp(boundsWidth / _raySpacing, 2, int.MaxValue));
         horizontalRayCount = Mathf.RoundToInt(Mathf.Clamp(boundsHeight / _raySpacing, 2, int.MaxValue));
@@ -112,10 +110,10 @@ public class BoundsCheck : MonoBehaviour
         TestLeft();
     }
 
-    public void TestTop()
+    protected void TestTop()
     {
         topEdge.PrepareForTest();
-        for (int i = 0; i < verticalRayCount; i++)
+        for (var i = 0; i < verticalRayCount; i++)
         {
             var rayOrigin = Vector2.Lerp(topLeft, topRight, (float)i / (verticalRayCount - 1));
             _hit = Physics2D.Raycast(rayOrigin, _up, verticalCheckDistance + skinWidth, collisionMask);
@@ -124,7 +122,7 @@ public class BoundsCheck : MonoBehaviour
             {
                 topEdge.near = true;
                 topEdge.nearAngle = Vector2.Angle(_hit.normal, Vector2.up);
-                if (topEdge.distance == -1 || _hit.distance < topEdge.distance)
+                if (Mathf.Approximately(topEdge.distance, -1) || _hit.distance < topEdge.distance)
                 {
                     topEdge.distance = _hit.distance;
                 }
@@ -140,46 +138,41 @@ public class BoundsCheck : MonoBehaviour
         }
     }
 
-    public void TestBottom()
+    private void TestBottom()
     {
         bottomEdge.PrepareForTest();
-        for (int i = 0; i < verticalRayCount; i++)
+        for (var i = 0; i < verticalRayCount; i++)
         {
             var rayOrigin = Vector2.Lerp(bottomLeft, bottomRight, (float)i / (verticalRayCount - 1));
             _hit = Physics2D.Raycast(rayOrigin, _down, verticalCheckDistance + skinWidth, collisionMask);
 
-            if (_hit.collider)
+            if (!_hit.collider) continue;
+            bottomEdge.near = true;
+            bottomEdge.nearAngle = Vector2.Angle(_hit.normal, Vector2.up);
+            if (Mathf.Approximately(bottomEdge.distance, -1) || _hit.distance < bottomEdge.distance)
             {
-                bottomEdge.near = true;
-                bottomEdge.nearAngle = Vector2.Angle(_hit.normal, Vector2.up);
-                if (bottomEdge.distance == -1 || _hit.distance < bottomEdge.distance)
-                {
-                    bottomEdge.distance = _hit.distance;
-                }
+                bottomEdge.distance = _hit.distance;
+            }
 
-                if (_hit.distance <= verticalTouchingDistance + skinWidth)
-                {
-                    OnTouch(_hit, Direction.Down);
-                    bottomEdge.touching = true;
-                    bottomEdge.angle = bottomEdge.nearAngle;
-                    if (!checkAll) { break; }
+            if (!(_hit.distance <= verticalTouchingDistance + skinWidth)) continue;
+            OnTouch(_hit, Direction.Down);
+            bottomEdge.touching = true;
+            bottomEdge.angle = bottomEdge.nearAngle;
+            if (!checkAll) { break; }
 
-                    if (belowTileParameters.Length > 0)
-                    {
-                        var tmap = _hit.transform.GetComponentInParent<STETilemap>();
-                        if (tmap)
-                        {
-                            var tile = tmap.GetTile(tmap.transform.InverseTransformPoint(_hit.point + _down * skinWidth));
-                            if (tile != null)
-                            {
-                                foreach (var param in belowTileParameters)
-                                {
-                                    if (tile.paramContainer.GetBoolParam(param)) { bottomEdge.tileParams.Add(param); }
-                                }
-                            }
-                        }
-                    }
-                }
+            if (belowTileParameters.Length <= 0) continue;
+            if (_hit.collider != _lastTilemapCollider)
+            {
+                _lastTilemapCollider = _hit.collider;
+                _lastTilemap = _hit.transform.GetComponentInParent<STETilemap>();
+            }
+            var tmap = _lastTilemap;
+            if (!tmap) continue;
+            var tile = tmap.GetTile(tmap.transform.InverseTransformPoint(_hit.point + _down * skinWidth));
+            if (tile == null) continue;
+            foreach (var param in belowTileParameters)
+            {
+                if (tile.paramContainer.GetBoolParam(param)) { bottomEdge.tileParams.Add(param); }
             }
         }
     }
@@ -187,7 +180,7 @@ public class BoundsCheck : MonoBehaviour
     public void TestRight()
     {
         rightEdge.PrepareForTest();
-        for (int i = 0; i < horizontalRayCount; i++)
+        for (var i = 0; i < horizontalRayCount; i++)
         {
             var rayOrigin = Vector2.Lerp(topRight, bottomRight, (float)i / (horizontalRayCount - 1));
             _hit = Physics2D.Raycast(rayOrigin, _right, horizontalCheckDistance + skinWidth, collisionMask);
@@ -196,7 +189,7 @@ public class BoundsCheck : MonoBehaviour
             {
                 rightEdge.near = true;
                 rightEdge.nearAngle = Vector2.Angle(_hit.normal, Vector2.up);
-                if (rightEdge.distance == -1 || _hit.distance < rightEdge.distance)
+                if (Mathf.Approximately(rightEdge.distance, -1) || _hit.distance < rightEdge.distance)
                 {
                     rightEdge.distance = _hit.distance;
                 }
@@ -212,38 +205,34 @@ public class BoundsCheck : MonoBehaviour
         }
     }
 
-    public void TestLeft()
+    private void TestLeft()
     {
         leftEdge.PrepareForTest();
-        for (int i = 0; i < horizontalRayCount; i++)
+        for (var i = 0; i < horizontalRayCount; i++)
         {
             var rayOrigin = Vector2.Lerp(topLeft, bottomLeft, (float)i / (horizontalRayCount - 1));
             _hit = Physics2D.Raycast(rayOrigin, _left, horizontalCheckDistance + skinWidth, collisionMask);
 
-            if (_hit.collider)
+            if (!_hit.collider) continue;
+            leftEdge.near = true;
+            leftEdge.nearAngle = Vector2.Angle(_hit.normal, Vector2.up);
+            if (Mathf.Approximately(leftEdge.distance, -1) || _hit.distance < leftEdge.distance)
             {
-                leftEdge.near = true;
-                leftEdge.nearAngle = Vector2.Angle(_hit.normal, Vector2.up);
-                if (leftEdge.distance == -1 || _hit.distance < leftEdge.distance)
-                {
-                    leftEdge.distance = _hit.distance;
-                }
-
-                if (_hit.distance <= horizontalTouchingDistance + skinWidth)
-                {
-                    OnTouch(_hit, Direction.Left);
-                    leftEdge.touching = true;
-                    leftEdge.angle = leftEdge.nearAngle;
-                    if (!checkAll) { break; }
-                }
+                leftEdge.distance = _hit.distance;
             }
+
+            if (!(_hit.distance <= horizontalTouchingDistance + skinWidth)) continue;
+            OnTouch(_hit, Direction.Left);
+            leftEdge.touching = true;
+            leftEdge.angle = leftEdge.nearAngle;
+            if (!checkAll) { break; }
         }
     }
 
-    public float topDistance()
+    public float TopDistance()
     {
         var shortestDistance = float.MaxValue;
-        for (int i = 0; i < verticalRayCount; i++)
+        for (var i = 0; i < verticalRayCount; i++)
         {
             var rayOrigin = Vector2.Lerp(topLeft, topRight, (float)i / (verticalRayCount - 1));
             var hit = Physics2D.Raycast(rayOrigin, _up, float.MaxValue, collisionMask);
@@ -260,7 +249,7 @@ public class BoundsCheck : MonoBehaviour
     public float bottomDistance()
     {
         var shortestDistance = float.MaxValue;
-        for (int i = 0; i < verticalRayCount; i++)
+        for (var i = 0; i < verticalRayCount; i++)
         {
             var rayOrigin = Vector2.Lerp(bottomLeft, bottomRight, (float)i / (verticalRayCount - 1));
             var hit = Physics2D.Raycast(rayOrigin, _down, float.MaxValue, collisionMask);
@@ -274,7 +263,7 @@ public class BoundsCheck : MonoBehaviour
         return shortestDistance;
     }
 
-    public virtual void OnTouch(RaycastHit2D hit, Direction direction) { }
+    protected virtual void OnTouch(RaycastHit2D hit, Direction direction) { }
 
     public bool CheckForGroundBehind(float offsetX = 0, float offsetY = 0)
     {
@@ -301,7 +290,7 @@ public class BoundsCheck : MonoBehaviour
         {
             var start = bottomRight;
             var end = start + (Vector2)transform.right * -2;
-            for (int i = 0; i < 8; i++)
+            for (var i = 0; i < 8; i++)
             {
                 var rayOrigin = Vector2.Lerp(start, end, i / 7f);
                 raycast = Physics2D.Raycast(rayOrigin, _down, 1 + skinWidth, collisionMask);
@@ -329,14 +318,14 @@ public class BoundsCheck : MonoBehaviour
     {
         var hit = Physics2D.Raycast(bottomLeft, _down, verticalCheckDistance + skinWidth, collisionMask);
 
-        if (!hit.collider || hit.distance > verticalCheckDistance + skinWidth || (ignoreSpecialPlatforms && hit.collider.gameObject.GetComponent<ISpecialPlatform>() != null))
+        if (!hit.collider || hit.distance > verticalCheckDistance + skinWidth || (ignoreSpecialPlatforms && hit.collider.TryGetComponent<ISpecialPlatform>(out _)))
         {
             return false;
         }
 
         hit = Physics2D.Raycast(bottomRight, _down, verticalCheckDistance + skinWidth, collisionMask);
 
-        if (!hit.collider || hit.distance > verticalCheckDistance + skinWidth || (ignoreSpecialPlatforms && hit.collider.gameObject.GetComponent<ISpecialPlatform>() != null))
+        if (!hit.collider || hit.distance > verticalCheckDistance + skinWidth || (ignoreSpecialPlatforms && hit.collider.TryGetComponent<ISpecialPlatform>(out _)))
         {
             return false;
         }
@@ -350,7 +339,7 @@ public class BoundsCheck : MonoBehaviour
 
         var origin = bottomRight;
         origin.x += offsetX * Mathf.Sign(transform.right.x);
-        origin.y += offsetY * Mathf.Sign(transform.up.y); ;
+        origin.y += offsetY * Mathf.Sign(transform.up.y);
 
         var distance = 1 + offsetY + verticalTouchingDistance; 
 
@@ -366,10 +355,9 @@ public class BoundsCheck : MonoBehaviour
         {
             var start = bottomLeft;
             var end = start + (Vector2)transform.right * 2;
-            Vector2 rayOrigin;
-            for (int i = 0; i < 8; i++)
+            for (var i = 0; i < 8; i++)
             {                
-                rayOrigin = Vector2.Lerp(start, end, i /7f);
+                var rayOrigin = Vector2.Lerp(start, end, i /7f);
                 raycast = Physics2D.Raycast(rayOrigin, _down, 1 + skinWidth, collisionMask);
 
                 if (raycast.collider)
@@ -412,28 +400,28 @@ public class BoundsCheck : MonoBehaviour
 
         UpdateRaycastOrigins();
         
-        for (int i = 0; i < verticalRayCount; i++)
+        for (var i = 0; i < verticalRayCount; i++)
         {
             var rayOrigin = Vector2.Lerp(topLeft, topRight, (float)i / (verticalRayCount - 1));
             Debug.DrawLine(rayOrigin, rayOrigin + _up * (verticalCheckDistance + skinWidth), Color.yellow);
             Debug.DrawLine(rayOrigin, rayOrigin + _up * (verticalTouchingDistance + skinWidth), Color.white);
         }
 
-        for (int i = 0; i < verticalRayCount; i++)
+        for (var i = 0; i < verticalRayCount; i++)
         {
             var rayOrigin = Vector2.Lerp(bottomLeft, bottomRight, (float)i / (verticalRayCount - 1));
             Debug.DrawLine(rayOrigin, rayOrigin + _down * (verticalCheckDistance + skinWidth), Color.green);
             Debug.DrawLine(rayOrigin, rayOrigin + _down * (verticalTouchingDistance + skinWidth), Color.white);
         }
 
-        for (int i = 0; i < horizontalRayCount; i++)
+        for (var i = 0; i < horizontalRayCount; i++)
         {
             var rayOrigin = Vector2.Lerp(topLeft, bottomLeft, (float)i / (horizontalRayCount - 1));
             Debug.DrawLine(rayOrigin, rayOrigin + _left * (horizontalCheckDistance + skinWidth), Color.blue);
             Debug.DrawLine(rayOrigin, rayOrigin + _left * (horizontalTouchingDistance + skinWidth), Color.white);
         }
 
-        for (int i = 0; i < horizontalRayCount; i++)
+        for (var i = 0; i < horizontalRayCount; i++)
         {
             var rayOrigin = Vector2.Lerp(topRight, bottomRight, (float)i / (horizontalRayCount - 1));
             Debug.DrawLine(rayOrigin, rayOrigin + _right * (horizontalCheckDistance + skinWidth), Color.red);
@@ -451,16 +439,14 @@ public class EdgeCheck
     public float angle;
     public float distance;
     public float nearAngle;
-    public bool justTouched
-    {
-        get { return touching && !lastTouching; }
-    }
+    public bool justTouched => touching && !lastTouching;
 
     public HashSet<string> tileParams;
 
     public void PrepareForTest()
     {
-        tileParams = new HashSet<string>();
+        if (tileParams == null) tileParams = new HashSet<string>();
+        else tileParams.Clear();
         lastTouching = touching;
         near = touching = false;
         angle = 0;

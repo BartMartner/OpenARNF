@@ -1,17 +1,16 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
 public class ResourcePrefabManager : MonoBehaviour
 {
     public static ResourcePrefabManager instance;
-    public Dictionary<string, GameObject> gameObjects = new Dictionary<string, GameObject>();
-    public Dictionary<string, PaletteCycle> paletteCylces = new Dictionary<string, PaletteCycle>();
-    public Dictionary<string, Texture2D> texture2Ds = new Dictionary<string, Texture2D>();
-    public Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
-    public Dictionary<string, Material> materials = new Dictionary<string, Material>();
-    public Dictionary<string, StatusEffect> statusEffects = new Dictionary<string, StatusEffect>();
+    public Dictionary<string, GameObject> gameObjects = new();
+    public Dictionary<string, PaletteCycle> paletteCylces = new();
+    public Dictionary<string, Texture2D> texture2Ds = new();
+    public Dictionary<string, Sprite> sprites = new();
+    public Dictionary<string, Material> materials = new();
+    public Dictionary<string, StatusEffect> statusEffects = new();
 
     private void Awake()
     {

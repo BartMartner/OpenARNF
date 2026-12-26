@@ -1,6 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
-using System;
 using System.Linq;
 using System.Collections.Generic;
 
@@ -10,7 +8,7 @@ public static partial class Extensions
     {
         if (!typeof(T).IsInterface)
         {
-            Debug.LogError(typeof(T).ToString() + ": is not an actual interface!");
+            Debug.LogError(typeof(T) + ": is not an actual interface!");
             return Enumerable.Empty<T>();
         }
 
@@ -21,7 +19,7 @@ public static partial class Extensions
     {
         if (!typeof(T).IsInterface)
         {
-            Debug.LogError(typeof(T).ToString() + ": is not an actual interface!");
+            Debug.LogError(typeof(T) + ": is not an actual interface!");
             return Enumerable.Empty<T>();
         }
 

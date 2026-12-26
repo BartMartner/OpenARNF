@@ -1,17 +1,13 @@
 ﻿using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
-using System;
 
 public class Laser : MonoBehaviour, IHasTeam, ILaser
 {
     private Team _team;
     public Team team
     {
-        get
-        {
-            return _team;
-        }
+        get => _team;
 
         set
         {
@@ -95,7 +91,7 @@ public class Laser : MonoBehaviour, IHasTeam, ILaser
         lazerEnd.sortingOrder = lazerStart.sortingOrder + 1;
 
         var raycast = Physics2D.Raycast(transform.position, transform.right, range, layerMask);
-        Vector3 endPoint = raycast.collider ? (Vector3)raycast.point : transform.position + transform.right * range;
+        var endPoint = raycast.collider ? (Vector3)raycast.point : transform.position + transform.right * range;
         lazerEnd.transform.localPosition = transform.InverseTransformPoint(endPoint);
 
         if (endEndsAtRightBounds)
@@ -109,7 +105,7 @@ public class Laser : MonoBehaviour, IHasTeam, ILaser
         startWidth = Mathf.Clamp(Vector2.Distance(transform.position, endPoint), 0.1f, lazerStart.sprite.bounds.size.x);
         lazerStart.transform.localPosition = Vector3.right * (startWidth / 2);
 
-        var distance = Vector2.Distance(lazerStart.transform.position, endPoint); ;
+        var distance = Vector2.Distance(lazerStart.transform.position, endPoint);
 
         var startOffset = 0f;
         startOffset = lazerStart.sprite.bounds.extents.x;

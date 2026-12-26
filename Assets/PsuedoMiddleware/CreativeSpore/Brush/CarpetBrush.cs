@@ -122,12 +122,36 @@ namespace CreativeSpore.SuperTilemapEditor
                 {
                     aSubTileData = new uint[] { TileIds[9], TileIds[9], TileIds[12], TileIds[12] };
                 }
+                else if (s_neighIdx == 7)//╠
+                {
+                    aSubTileData = new uint[] { TileIds[7], TileIds[6], TileIds[7], TileIds[3] };
+                }
+                else if (s_neighIdx == 13)//╣
+                {
+                    aSubTileData = new uint[] { TileIds[12], TileIds[13], TileIds[9], TileIds[13] };
+                }
+                else if (s_neighIdx == 11)//╩
+                {
+                    aSubTileData = new uint[] { TileIds[11], TileIds[11], TileIds[9], TileIds[3] };
+                }
+                else if (s_neighIdx == 14)//╦
+                {
+                    aSubTileData = new uint[] { TileIds[12], TileIds[6], TileIds[14], TileIds[14] };
+                }
                 // NOTE: this case '╬' cut the tiles different (using corner tiles). 
                 // If it is commented, and default case is used, instead or corner tiles, it will use the center tile '╬'
                 // Depending on the graphics it could be interesting add a check box to choose between using this or not.
                 else if (s_neighIdx == 15)// ╬
                 {
-                    aSubTileData = new uint[] { InteriorCornerTileIds[0], InteriorCornerTileIds[1], InteriorCornerTileIds[2], InteriorCornerTileIds[3] };
+                    int diagonals = 0;
+                    for (int i = 0; i < 4; ++i)
+                        if (s_showDiagonal[i]) diagonals |= 1 << i;
+                    // The quadrants without a corner match the side they are on
+                    if (diagonals == 3) aSubTileData = new uint[] { TileIds[12], TileIds[6], TileIds[11], TileIds[11] };
+                    else if (diagonals == 12) aSubTileData = new uint[] { TileIds[14], TileIds[14], TileIds[9], TileIds[3] };
+                    else if (diagonals == 5) aSubTileData = new uint[] { TileIds[12], TileIds[7], TileIds[9], TileIds[7] };
+                    else if (diagonals == 10) aSubTileData = new uint[] { TileIds[13], TileIds[6], TileIds[13], TileIds[3] };
+                    else aSubTileData = new uint[] { TileIds[12], TileIds[6], TileIds[9], TileIds[3] };
                 }
                 else
                 {
@@ -146,7 +170,7 @@ namespace CreativeSpore.SuperTilemapEditor
                         TilesetBrush brush = Tileset.FindBrush(Tileset.GetBrushIdFromTileData(aSubTileData[i]));
                         if (brush && brush.IsAnimated())
                         {
-                            TilemapChunk.RegisterAnimatedBrush(brush, i);
+                            TilemapChunk.RegisterAnimatedBrush(brush, i, tileData & Tileset.k_TileDataMask_Flags);
                         }
                     }
                 }
@@ -159,118 +183,8 @@ namespace CreativeSpore.SuperTilemapEditor
                 TilesetBrush brush = Tileset.FindBrush(Tileset.GetBrushIdFromTileData(s_tileData));
                 if (brush && brush.IsAnimated())
                 {
-                    TilemapChunk.RegisterAnimatedBrush(brush);
+                    TilemapChunk.RegisterAnimatedBrush(brush, -1, tileData & Tileset.k_TileDataMask_Flags);
                 }
-            }
-            return null;
-        }
-
-        //TODO: add cache for each subTile combination?
-        static List<Vector2> s_mergedColliderVertexList = new List<Vector2>();
-        public override Vector2[] GetMergedSubtileColliderVertices(STETilemap tilemap, int gridX, int gridY, uint tileData)
-        {
-            uint[] subTiles = GetSubtiles(tilemap, gridX, gridY, tileData);
-            if (subTiles != null)
-            {
-                s_mergedColliderVertexList.Clear();
-                for(int i = 0; i < subTiles.Length; ++i)
-                {
-                    uint subTileData = subTiles[i];
-                    Tile tile = tilemap.Tileset.GetTile(Tileset.GetTileIdFromTileData(subTiles[i]));
-                    if(tile != null && tile.collData.type != eTileCollider.None)
-                    {
-                        TileColliderData tileCollData = tile.collData;
-                        if ((subTileData & (Tileset.k_TileFlag_FlipH | Tileset.k_TileFlag_FlipV | Tileset.k_TileFlag_Rot90)) != 0)
-                        {
-                            tileCollData = tileCollData.Clone();
-                            tileCollData.ApplyFlippingFlags(subTileData);
-                        }
-                        Vector2[] vertices = tile.collData.GetVertices();
-                        if (vertices != null)
-                        {
-                            for (int v = 0; v < vertices.Length; ++v)
-                            {
-                                Vector2 v0, v1;
-                                if (v < vertices.Length - 1)
-                                {
-                                    v0 = vertices[v];
-                                    v1 = vertices[v + 1];
-                                }
-                                else
-                                {
-                                    v0 = vertices[v];
-                                    v1 = vertices[0];
-                                }
-
-                                if(i == 0 || i == 2) //left side
-                                {
-                                    if (v0.x >= .5f && v1.x >= .5f) continue;
-                                    float newY = v0.y + (.5f - v0.x) * (v1.y - v0.y) / (v1.x - v0.x);
-                                    if (v0.x > .5f)
-                                    {
-                                        v0.y = newY;
-                                        v0.x = .5f;
-                                    }
-                                    else if(v1.x > .5f)
-                                    {
-                                        v1.y = newY;
-                                        v1.x = .5f;
-                                    }
-                                }
-                                else // right side
-                                {
-                                    if (v0.x <= .5f && v1.x <= .5f) continue;
-                                    float newY = v0.y + (.5f - v0.x) * (v1.y - v0.y) / (v1.x - v0.x);
-                                    if (v0.x < .5f)
-                                    {
-                                        v0.y = newY;
-                                        v0.x = .5f;
-                                    }
-                                    else if (v1.x < .5f)
-                                    {
-                                        v1.y = newY;
-                                        v1.x = .5f;
-                                    }
-                                }
-
-                                if (i == 0 || i == 1) //bottom side
-                                {
-                                    if (v0.y >= .5f && v1.y >= .5f) continue;
-                                    float newX = v0.x + (.5f - v0.y) * (v1.x - v0.x) / (v1.y - v0.y);
-                                    if (v0.y > .5f)
-                                    {
-                                        v0.x = newX;
-                                        v0.y = .5f;
-                                    }
-                                    else if (v1.y > .5f)
-                                    {
-                                        v1.x = newX;
-                                        v1.y = .5f;
-                                    }
-                                }
-                                else // top side
-                                {
-                                    if (v0.y <= .5f && v1.y <= .5f) continue;
-                                    float newX = v0.x + (.5f - v0.y) * (v1.x - v0.x) / (v1.y - v0.y);
-                                    if (v0.y < .5f)
-                                    {
-                                        v0.x = newX;
-                                        v0.y = .5f;
-                                    }
-                                    else if (v1.y < .5f)
-                                    {
-                                        v1.x = newX;
-                                        v1.y = .5f;
-                                    }
-                                }
-                                
-                                s_mergedColliderVertexList.Add(v0);
-                                s_mergedColliderVertexList.Add(v1);
-                            }
-                        }
-                    }
-                }
-                return s_mergedColliderVertexList.ToArray();
             }
             return null;
         }

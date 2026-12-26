@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class Kaboomerang : TrailFollower
@@ -27,15 +26,9 @@ public class Kaboomerang : TrailFollower
     private Team _team;
     public override Team team
     {
-        get
-        {
-            return _team;
-        }
+        get => _team;
 
-        set
-        {
-            Debug.LogWarning("Trying to set team on a Follower. This is not supported");
-        }
+        set => Debug.LogWarning("Trying to set team on a Follower. This is not supported");
     }
 
     private void Awake()
@@ -127,7 +120,7 @@ public class Kaboomerang : TrailFollower
 
             if (_velocityFactor < 1) { _velocityFactor += Time.deltaTime * 0.33f; }
 
-            var aimingInfo = player.GetAimingInfo();
+            var aimingInfo = _aiming.GetAimingInfo();
             var direction = aimingInfo.direction.normalized;
             var v = _initialVelocity * _velocityFactor;
             var distance = (v * v) / (2 * _acceleration);
@@ -136,7 +129,7 @@ public class Kaboomerang : TrailFollower
         }
         else if (player.controller.GetButtonUp(player.attackString))
         {
-            Shoot(player.GetAimingInfo());
+            Shoot(_aiming.GetAimingInfo());
         }
     }
 
@@ -165,13 +158,13 @@ public class Kaboomerang : TrailFollower
             if (damageable != null && damageable.enabled && damageable.state == DamageableState.Alive)
             {
                 var rDamage = damage;
-                rDamage *= player.damageMultiplier;
+                rDamage *= _stats.damageMultiplier;
                 if (_team == Team.Player && PlayerManager.instance)
                 {
                     rDamage *= PlayerManager.instance.coOpMod;
                 }
                 damageable.Hurt(rDamage, gameObject, damageType, true);
-                ProjectileManager.instance.SpawnExplosion(transform.position, Explosion.E48x48, _team, 2 * player.damageMultiplier, false, DamageType.Explosive);
+                ProjectileManager.instance.SpawnExplosion(transform.position, Explosion.E48x48, _team, 2 * _stats.damageMultiplier, false, DamageType.Explosive);
                 StartCoroutine(OnHit());
             }
         }
@@ -186,7 +179,7 @@ public class Kaboomerang : TrailFollower
         _simpleAnimator.fps = 0;
         _simpleAnimator.ResetAndSetFrame();
         yield return new WaitForSeconds(1f);
-        for (int i = 0; i < 18; i++)
+        for (var i = 0; i < 18; i++)
         {
             transform.position = _targetPosition;
             _spriteRenderer.enabled = !_spriteRenderer.enabled;

@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class ShrineTriggerBounds : ButtonTriggerBounds, IRepairable
@@ -7,8 +6,8 @@ public class ShrineTriggerBounds : ButtonTriggerBounds, IRepairable
     public int priority;
     public int m_priority
     {
-        get { return priority; }
-        set { priority = value; }
+        get => priority;
+        set => priority = value;
     }
 
     public ShrineInfo shrineInfo;
@@ -26,7 +25,7 @@ public class ShrineTriggerBounds : ButtonTriggerBounds, IRepairable
         if(SaveGameManager.activeGame != null && SaveGameManager.activeGame.shrinesUsed.ContainsKey(shrineInfo.type))
         {
             var timesUsed = SaveGameManager.activeGame.shrinesUsed[shrineInfo.type];
-            for (int i = 0; i < timesUsed; i++)
+            for (var i = 0; i < timesUsed; i++)
             {
                 if (i < shrineInfo.lightAnimators.Length)
                 {
@@ -51,7 +50,7 @@ public class ShrineTriggerBounds : ButtonTriggerBounds, IRepairable
         if (!_repairing)
         {
             UISounds.instance.Confirm();
-            NPCDialogueManager.instance.ShowShrineScreen(shrineInfo);
+            NPCDialogueManager.instance.ShowShrineScreen(shrineInfo, player);
             base.OnSubmit();
         }
     }
@@ -80,14 +79,15 @@ public class ShrineTriggerBounds : ButtonTriggerBounds, IRepairable
     private IEnumerator RepairRoutine()
     {
         _repairing = true;
-        TransitionFade.instance.FadeOut(0.25f, Color.white);
+        var fades = TransitionFade.At(transform.position);
+        foreach (var fade in fades) { fade.FadeOut(0.25f, Color.white); }
         yield return new WaitForSeconds(0.25f);
-        for (int i = 0; i < shrineInfo.lightAnimators.Length; i++)
+        for (var i = 0; i < shrineInfo.lightAnimators.Length; i++)
         {
             shrineInfo.lightAnimators[i].Play("Default");
         }
         shrineInfo.animator.Play("Default");
-        TransitionFade.instance.FadeIn(2, Color.white);
+        foreach (var fade in fades) { fade.FadeIn(2, Color.white); }
         yield return new WaitForSeconds(2f);
         _repairing = false;
     }

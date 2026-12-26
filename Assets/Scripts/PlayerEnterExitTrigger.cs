@@ -15,11 +15,11 @@ public class PlayerEnterExitTrigger : TriggerableEvent, IPausable
     private Collider2D _collider2D;
     private bool _ready;
     private bool _paused;
-    private List<Player> _presentPlayers = new List<Player>();
+    private List<Player> _presentPlayers = new();
 
     private IEnumerator _eventCycle;
     protected bool _eventCycleActive;
-    public bool eventCycleAtive { get { return _eventCycleActive; } }
+    public bool eventCycleAtive => _eventCycleActive;
 
     private void Awake()
     {

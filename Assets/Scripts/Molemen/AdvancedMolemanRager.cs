@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class AdvancedMolemanRager : AdvancedAI
@@ -16,7 +15,7 @@ public class AdvancedMolemanRager : AdvancedAI
     protected override bool CheckForTarget(Vector3 fromPos, float facing, bool setAim = true)
     {
         var result = false;
-        for (int i = -4; i <= 4; i++)
+        for (var i = -4; i <= 4; i++)
         {
             var direction = Quaternion.Euler(0,0,i*7.5f) * (Vector3.right * facing);
             var raycast = Physics2D.Raycast(fromPos, direction, maxRange, _lineOfSight);
@@ -68,7 +67,7 @@ public class AdvancedMolemanRager : AdvancedAI
             var timer = 0f;
 
             var lastPosition = transform.position;
-            bool hasCollided = false;
+            var hasCollided = false;
             while (!hasCollided)
             {
                 timer += Time.fixedDeltaTime;

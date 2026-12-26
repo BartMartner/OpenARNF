@@ -25,17 +25,16 @@ public class ExitAbstract
     public bool toBossRoom;
 
     //In the abstract, these limitations act more as requirements
-    public TraversalRequirements toExit = new TraversalRequirements();
+    public TraversalRequirements toExit = new();
 
     public ExitAbstract() { }
 
-    public ExitAbstract(ExitLimitations limitations, RoomAbstract parent, TraversalRequirements traversalRequirements)
+    public ExitAbstract(ExitLimitations limitations, RoomAbstract parent, TraversalRequirements traversalRequirements, string password)
     {
         globalGridPosition = parent.GetGridPosition(limitations.localGridPosition);
         if (!parent.ContainsGridPosition(globalGridPosition))
         {
-            var password = parent.layout != null ? parent.layout.password : string.Empty;
-            throw new Exception("Exit Abstact in room " + parent.assignedRoomInfo.sceneName + " added at invalid space! password: " + password);
+            throw new Exception("Exit Abstract in room " + parent.assignedRoomInfo.sceneName + " added at invalid space! password: " + password);
         }
 
         localGridPosition = limitations.localGridPosition;
@@ -46,8 +45,7 @@ public class ExitAbstract
         }
         else
         {
-            var password = parent.layout != null ? parent.layout.password : string.Empty;
-            throw new Exception("Exit Abstact in room " + parent.assignedRoomInfo.sceneName + " passed null traversalRequirements! password: " + password);
+            throw new Exception("Exit Abstract in room " + parent.assignedRoomInfo.sceneName + " passed null traversalRequirements! password: " + password);
         }
     }
 

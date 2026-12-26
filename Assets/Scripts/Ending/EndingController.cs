@@ -1,6 +1,4 @@
-﻿using Rewired;
-using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -13,13 +11,13 @@ public class EndingController : MonoBehaviour
     private bool _finished;
     private bool _ready;
     // Use this for initialization
-    protected Rewired.Player _controller;
+    protected IPlayerInput _controller;
     private AudioSource _audioSource;
 
     public IEnumerator Start()
     {
         yield return new WaitForSeconds(1f);
-        _controller = ReInput.players.SystemPlayer;        
+        _controller = GameInput.systemPlayer;        
         _audioSource = GetComponent<AudioSource>();
         _ready = true;
     }
@@ -77,7 +75,7 @@ public class EndingController : MonoBehaviour
         {
             SaveGameManager.instance.ClearActiveGame();
         }
-        SceneManager.LoadScene("StartScreen");
+        MapMakerPlaytest.LeaveRun();
     }
 
     public IEnumerator WaitTitleScreen()
@@ -98,6 +96,6 @@ public class EndingController : MonoBehaviour
         {
             SaveGameManager.instance.ClearActiveGame();
         }
-        SceneManager.LoadScene("StartScreen");
+        MapMakerPlaytest.LeaveRun();
     }
 }

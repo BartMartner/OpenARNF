@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class StrobeEffect : MonoBehaviour
@@ -35,7 +34,7 @@ public class StrobeEffect : MonoBehaviour
         {
             _audioSource.Play();
             var count = Random.Range(15, 20);
-            for (int i = 0; i < count; i++)
+            for (var i = 0; i < count; i++)
             {
                 var color = new Color(Random.Range(0.6f, 0.8f), Random.Range(0.8f, 1), Random.Range(0.8f, 1f));
                 _spriteRenderer.color = color;

@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using System.Collections.Generic;
 using Newtonsoft.Json;
 using System;
 
@@ -12,6 +10,27 @@ public class SaveSlotData
         started = DateTime.Now;
     }
 
+    private static readonly JsonSerializerSettings CopySettings = new()
+    {
+        Converters = JsonSettings.converters,
+        ObjectCreationHandling = ObjectCreationHandling.Replace,
+    };
+
+    /// <summary>A deep copy of this slot under another slot number, with no run in progress.</summary>
+    public SaveSlotData CopyWithoutRun(int newSlotNumber)
+    {
+        string json;
+        lock (this)
+        {
+            json = JsonConvert.SerializeObject(this, JsonSettings.write);
+        }
+
+        var copy = JsonConvert.DeserializeObject<SaveSlotData>(json, CopySettings);
+        copy.slotNumber = newSlotNumber;
+        copy.activeGameData = null;
+        return copy;
+    }
+
     [JsonProperty(PropertyName = "slot")]
     public int slotNumber;
     [JsonProperty(PropertyName = "strt")]
@@ -19,11 +38,11 @@ public class SaveSlotData
     [JsonProperty(PropertyName = "agd")]
     public SaveGameData activeGameData;
     [JsonProperty(PropertyName = "achv")]
-    public List<AchievementID> achievements = new List<AchievementID>();
+    public List<AchievementID> achievements = new();
     [JsonProperty(PropertyName = "envDisc")]
-    public List<EnvironmentType> environmentsDiscovered = new List<EnvironmentType>();
-    [JsonProperty(PropertyName = "rewiredCfg")]
-    public Dictionary<string, string> rewiredConfig = new Dictionary<string, string>();
+    public List<EnvironmentType> environmentsDiscovered = new();
+    [JsonProperty(PropertyName = "inputBind")]
+    public Dictionary<string, string> inputBindings = new();
     [JsonProperty(PropertyName = "tVis")]
     public bool timeAlwaysVisible = true;
     [JsonProperty(PropertyName = "sVis")]
@@ -47,7 +66,7 @@ public class SaveSlotData
     [JsonProperty(PropertyName = "mbk")]
     public int megaBeastKills;
     [JsonProperty(PropertyName = "bskils")]
-    public Dictionary<BossName, ushort> bossKills = new Dictionary<BossName, ushort>();
+    public Dictionary<BossName, ushort> bossKills = new();
     [JsonProperty(PropertyName = "totRuns")]
     public uint totalRuns;
     [JsonProperty(PropertyName = "hCmpRt")]
@@ -57,7 +76,7 @@ public class SaveSlotData
     [JsonProperty(PropertyName = "chmpKld")]
     public ushort championsKilled;
     [JsonProperty(PropertyName = "scrpClctd")]
-    public Dictionary<CurrencyType, long> scrapCollected = new Dictionary<CurrencyType, long>();
+    public Dictionary<CurrencyType, long> scrapCollected = new();
     [JsonProperty(PropertyName = "mpScsUnc")]
     public long mapSpacesUncovered;
     [JsonProperty(PropertyName = "totItmPur")]
@@ -67,11 +86,11 @@ public class SaveSlotData
     [JsonProperty(PropertyName = "totBlkD")]
     public long totalBlocksDestroyed;
     [JsonProperty(PropertyName = "itmsCol")]
-    public HashSet<MajorItem> itemsCollected = new HashSet<MajorItem>();
+    public HashSet<MajorItem> itemsCollected = new();
     [JsonProperty(PropertyName = "scrpSpnt")]
-    public Dictionary<CurrencyType, long> scrapSpent = new Dictionary<CurrencyType, long>();
+    public Dictionary<CurrencyType, long> scrapSpent = new();
     [JsonProperty(PropertyName = "scrpDonated")]
-    public Dictionary<CurrencyType, long> scrapDonated = new Dictionary<CurrencyType, long>();
+    public Dictionary<CurrencyType, long> scrapDonated = new();
     [JsonProperty(PropertyName = "eggsDst")]
     public long eggsDestroyed;
     [JsonProperty(PropertyName = "vict")]
@@ -85,12 +104,12 @@ public class SaveSlotData
     [JsonProperty(PropertyName = "tSmthV")]
     public bool tutorialSmithVisted;
     [JsonProperty(PropertyName = "pstSds")]
-    public List<string> pastSeeds = new List<string>();
+    public List<string> pastSeeds = new();
     [JsonProperty(PropertyName = "scrtSds")]
-    public List<string> secretSeeds = new List<string>();
+    public List<string> secretSeeds = new();
 
     [JsonProperty(PropertyName = "dmStng")]
-    public DeathmatchSettings deathmatchSettings = new DeathmatchSettings();
+    public DeathmatchSettings deathmatchSettings = new();
 
     [JsonProperty(PropertyName = "sk")]
     public bool spookyFinished;
@@ -108,7 +127,7 @@ public class SaveSlotData
 
     //1.5.0.30
     [JsonProperty(PropertyName = "chlngCmplt")]
-    public List<GameMode> challengesCompleted = new List<GameMode>();
+    public List<GameMode> challengesCompleted = new();
     [JsonProperty(PropertyName = "stsAVis")]
     public bool statsAlwaysVisible = true;
     [JsonProperty(PropertyName = "bsRBstTm")]

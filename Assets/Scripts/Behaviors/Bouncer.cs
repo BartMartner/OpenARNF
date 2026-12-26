@@ -56,7 +56,7 @@ public class Bouncer : BaseMovementBehaviour
         }
     }
 
-    public IEnumerator Bounce()
+    private IEnumerator Bounce()
     {
         _justBounced = true;
         velocity.y = _jumpVelocity * _bounceMod * _slowMod;
@@ -68,7 +68,7 @@ public class Bouncer : BaseMovementBehaviour
         _justBounced = false;
     }
 
-    public void CalculateJump()
+    private void CalculateJump()
     {
         _gravity = -(2 * hopHeight) / Mathf.Pow(timeToHopApex, 2);
         _jumpVelocity = Mathf.Abs(_gravity) * timeToHopApex;

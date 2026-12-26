@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class AngleDasher : BaseMovementBehaviour 
@@ -25,7 +24,7 @@ public class AngleDasher : BaseMovementBehaviour
         StartCoroutine(InitialWait());
     }
 
-    public IEnumerator InitialWait()
+    private IEnumerator InitialWait()
     {
         _waiting = true;
         yield return new WaitForSeconds(initialWait);
@@ -61,10 +60,10 @@ public class AngleDasher : BaseMovementBehaviour
         }
 
         _velocity += (_accelerating ? acceleration : -acceleration) * Time.deltaTime;
-        transform.position += _velocity * _direction * Time.deltaTime;
+        transform.position += _direction * (_velocity * Time.deltaTime);
     }
 
-    public void PickDirection()
+    private void PickDirection()
     {
         var target = PlayerManager.instance.GetClosestPlayerDamageable(transform.position);
 
@@ -82,16 +81,16 @@ public class AngleDasher : BaseMovementBehaviour
         _direction.Normalize();
     }
 
-    public void SetDirectionAnimation()
+    private void SetDirectionAnimation()
     {
-        string animState = string.Empty;
+        var animState = string.Empty;
         animState += _direction.y > 0 ? "Up" : "Down";
         animState += _direction.x > 0 ? "Right" : "Left";
 
         _animator.Play(animState);
     }
 
-    public IEnumerator Wait()
+    private IEnumerator Wait()
     {
         _waiting = true;
 

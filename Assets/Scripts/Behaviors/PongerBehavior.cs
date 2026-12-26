@@ -1,12 +1,12 @@
-﻿using UnityEngine;
-using System.Collections;
+﻿using System.Collections.Generic;
+using UnityEngine;
 
 [RequireComponent(typeof(BoundsCheck))]
-public class PongerBehavior : BaseMovementBehaviour
+public class PongerBehavior : BaseMovementBehaviour, IEntryThreat
 {
     public bool justSwitchedDirections;
     public float speed = 5f;
-    public Vector3 startingDirection = new Vector3(1,1,0);
+    public Vector3 startingDirection = new(1,1,0);
     public bool randomStartingDirection = true;
     private Vector3 _direction;
     private BoundsCheck _boundsCheck;
@@ -17,9 +17,11 @@ public class PongerBehavior : BaseMovementBehaviour
         _boundsCheck = GetComponent<BoundsCheck>();
         if (randomStartingDirection)
         {
-            _direction = new Vector3();
-            _direction.x = Random.value > 0.5f ? 1 : -1;
-            _direction.y = Random.value > 0.5f ? 1 : -1;
+            _direction = new Vector3
+            {
+                x = Random.value > 0.5f ? 1 : -1,
+                y = Random.value > 0.5f ? 1 : -1
+            };
         }
         else
         {
@@ -69,6 +71,11 @@ public class PongerBehavior : BaseMovementBehaviour
         }        
 
         _direction.Normalize();
-        transform.position += transform.rotation * _direction * Time.deltaTime * speed * _slowMod;
+        transform.position += transform.rotation * _direction * (Time.deltaTime * speed * _slowMod);
+    }
+
+    public void DescribeEntryThreats(in EntryThreatContext context, List<EntryThreat> threats)
+    {
+        EntryThreat.Pong(threats, this, context, randomStartingDirection, startingDirection);
     }
 }

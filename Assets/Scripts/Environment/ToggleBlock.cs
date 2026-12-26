@@ -10,10 +10,7 @@ public class ToggleBlock : MonoBehaviour, ISpecialPlatform
     private Animator _animator;    
     private BoxCollider2D _collider;    
     private bool _visible = true;
-    public bool visible
-    {
-        get { return _visible; }
-    }
+    public bool visible => _visible;
 
 
     public void Awake()
@@ -62,7 +59,7 @@ public class ToggleBlock : MonoBehaviour, ISpecialPlatform
     {
         var bounds = _collider.bounds;
         bounds.size = new Vector2(1.125f, 1.125f);        
-        while (bounds.Intersects(Player.instance.controller2D.collider2D.bounds))
+        while (PlayerManager.instance && PlayerManager.instance.IntersectsAnyPlayerBounds(bounds))
         {
             yield return new WaitForSeconds(0.25f);
         }

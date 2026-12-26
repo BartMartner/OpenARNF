@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -9,22 +7,25 @@ public class ContinueScreen : MonoBehaviour
     public static ContinueScreen instance;
     public Text continueText;
     public Text coinsText;
-    public bool visible { get { return _visible; } }
+    public bool visible => _visible;
     private bool _visible;
     public float timer = 9;
+    private Player _player;
 
     public void Awake()
     {
 #if !ARCADE
         Destroy(gameObject);
         return;
-#endif
+#else
         instance = this;
         gameObject.SetActive(false);
+#endif
     }
 
-    public void Show()
+    public void Show(Player player)
     {
+        _player = player;
         _visible = true;
         Time.timeScale = 0;
         gameObject.SetActive(true);
@@ -43,9 +44,9 @@ public class ContinueScreen : MonoBehaviour
     {
         if (_visible)
         {
-            if (Player.instance)
+            if (_player)
             {
-                coinsText.text = "Coins: " + Player.instance.extraLives;
+                coinsText.text = "Coins: " + _player.extraLives;
             }
             else
             {
@@ -60,10 +61,10 @@ public class ContinueScreen : MonoBehaviour
 
     public void Continue()
     {
-        if (Player.instance.extraLives > 0)
+        if (_player && _player.extraLives > 0)
         {
             Hide();
-            Player.instance.UseExtraLife();
+            _player.UseExtraLife();
         }
         else
         {

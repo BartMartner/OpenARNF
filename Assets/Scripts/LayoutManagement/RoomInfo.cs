@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -28,16 +27,16 @@ public class RoomInfo
     public float baseWeight = 1f;
 
     [JsonProperty(PropertyName = "reqEx")]
-    public List<ExitLimitations> requiredExits = new List<ExitLimitations>();
+    public List<ExitLimitations> requiredExits = new();
 
     [JsonProperty(PropertyName = "posEx")]
-    public List<ExitLimitations> possibleExits = new List<ExitLimitations>();
+    public List<ExitLimitations> possibleExits = new();
 
     [JsonProperty(PropertyName = "travPths")]
-    public List<TraversalPath> traversalPaths = new List<TraversalPath>();
+    public List<TraversalPath> traversalPaths = new();
 
     [JsonProperty(PropertyName = "minItLoc")]
-    public List<MinorItemSpawnInfo> minorItemLocations = new List<MinorItemSpawnInfo>();
+    public List<MinorItemSpawnInfo> minorItemLocations = new();
 
     [JsonProperty(PropertyName = "prmObjCnt")]
     public int permanentStateObjectCount;
@@ -71,7 +70,16 @@ public class RoomInfo
     public Int2D majorItemLocalPosition;
 
     [JsonProperty(PropertyName = "itmRmLim")]
-    public List<MajorItem> itemRoomLimitations = new List<MajorItem>();
+    public List<MajorItem> itemRoomLimitations = new();
+
+    [Tooltip("Item rooms only. What it takes to get from the doors to the item. Anything a new player can't do makes this a gated item room, which only ever holds bonus items.")]
+    [JsonProperty(PropertyName = "itmGt")]
+    public TraversalLimitations itemGate;
+
+    [JsonIgnore]
+    public bool hasItemGate => roomType == RoomType.ItemRoom && ItemGates.IsGate(itemGate);
+
+    public bool ShouldSerializeitemGate() => hasItemGate;
 
     [JsonProperty(PropertyName = "tsDir")]
     public Direction transitionStartDirection;
@@ -83,31 +91,19 @@ public class RoomInfo
     [JsonProperty(PropertyName = "rqAch")]
     public List<AchievementID> requiredAchievements;
 
+    /// <summary>
+    /// This room at one byte per tile, looked up by scene name, or null when it has not been exported.
+    /// </summary>
+    public RoomTileMap GetTileMap() => RoomTileMaps.Get(sceneName);
+
     public int CountRequiredExitsInDirection(Direction direction)
     {
-        int exitCount = 0;
-        foreach (var exit in requiredExits)
-        {
-            if (exit.direction == direction)
-            {
-                exitCount++;
-            }
-        }
-
-        return exitCount;
+        return requiredExits.Count(exit => exit.direction == direction);
     }
 
     public bool HasPossibleExitAtLocalPosition(Int2D localPosition, Direction direction)
     {
-        foreach (var exit in possibleExits)
-        {
-            if (exit.direction == direction && exit.localGridPosition == localPosition)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return possibleExits.Any(exit => exit.direction == direction && exit.localGridPosition == localPosition);
     }
 
     /// <summary>
@@ -115,17 +111,19 @@ public class RoomInfo
     /// </summary>
     public Rect GetRectAtGridPosition(Int2D gridPosition)
     {
-        var rect = new Rect();
-        rect.xMin = gridPosition.x;
-        rect.xMax = gridPosition.x + size.x;
-        rect.yMax = gridPosition.y + 1;
-        rect.yMin = gridPosition.y + 1 - size.y;
+        var rect = new Rect
+        {
+            xMin = gridPosition.x,
+            xMax = gridPosition.x + size.x,
+            yMax = gridPosition.y + 1,
+            yMin = gridPosition.y + 1 - size.y
+        };
         return rect;
     }
 
     public bool SuitableBranchingRoom(TraversalCapabilities currentCapabilities, EnvironmentalEffect environmentalEffect = EnvironmentalEffect.None)
     {
-        return requiredExits.Count == 0 && HasAllPossibleExitsForSize() && !traversalPaths.Any(p => !p.limitations.CapabilitesSufficient(currentCapabilities, environmentalEffect)) &&
+        return requiredExits.Count == 0 && HasAllPossibleExitsForSize() && traversalPaths.All(p => p.limitations.CapabilitesSufficient(currentCapabilities, environmentalEffect)) &&
             (traversalLimitations == null || traversalLimitations.CapabilitesSufficient(currentCapabilities, environmentalEffect));
     }
 
@@ -202,7 +200,7 @@ public class RoomInfo
         return false;
     }
 
-    public RoomMatchResult MatchesAbstract(RoomAbstract roomAbstract)
+    public RoomMatchResult MatchesAbstract(RoomLayout layout, RoomAbstract roomAbstract)
     {
         //check size
         if (size.x != roomAbstract.width || size.y != roomAbstract.height)
@@ -225,7 +223,7 @@ public class RoomInfo
             return RoomMatchResult.TooManyMinorItems;
         }
 
-        if(!traversalLimitations.CapabilitesSufficient(roomAbstract.expectedCapabilities))
+        if(!traversalLimitations.CapabilitesSufficient(roomAbstract.ExpectedCapabilities(layout.traversalCapabilities)))
         {
             return RoomMatchResult.RoomLimitationMismatch;
         }
@@ -233,6 +231,12 @@ public class RoomInfo
         if (itemRoomLimitations.Count > 0 && !itemRoomLimitations.Contains(roomAbstract.majorItem))
         {
             return RoomMatchResult.ItemNotSupported;
+        }
+
+        if (hasItemGate && (roomAbstract.itemGateRequirements == null ||
+                            !itemGate.CanSatisfyRequirements(roomAbstract.itemGateRequirements)))
+        {
+            return RoomMatchResult.ItemGateMismatch;
         }
 
         if (possibleExits.Count < roomAbstract.exits.Count)
@@ -282,37 +286,5 @@ public class RoomInfo
         }
 
         return RoomMatchResult.Success;
-    }
-}
-
-[Serializable]
-public class TraversalPath
-{
-    public TraversalPathPoint from;
-    public TraversalPathPoint to;
-    [JsonProperty(PropertyName = "lim")]
-    public TraversalLimitations limitations;
-    [JsonProperty(PropertyName = "recip")]
-    public bool reciprocal;
-
-    public bool FitsDirection(Vector2 direction, bool tightFit)
-    {
-        var toMid = to.GetMidPoint();
-        var fromMid = from.GetMidPoint();
-        var pathDirection = new Vector2(Extensions.SignOrZero(toMid.x - fromMid.x), Extensions.SignOrZero(toMid.y - fromMid.y));
-
-        if (((!tightFit && pathDirection.x == 0) || pathDirection.x == Extensions.SignOrZero(direction.x)) && ((!tightFit && pathDirection.y == 0) || pathDirection.y == Extensions.SignOrZero(direction.y)))
-        {
-            return true;
-        }
-        else if (reciprocal)
-        {
-            pathDirection = new Vector2(Extensions.SignOrZero(fromMid.x - toMid.x), Extensions.SignOrZero(fromMid.y - toMid.y));
-            return ((!tightFit && pathDirection.x == 0) || pathDirection.x == Extensions.SignOrZero(direction.x)) && ((!tightFit && pathDirection.y == 0) || pathDirection.y == Extensions.SignOrZero(direction.y));
-        }
-        else
-        {
-            return false;
-        }
     }
 }

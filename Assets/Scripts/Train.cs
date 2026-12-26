@@ -6,7 +6,7 @@ public class Train : MonoBehaviour
 {
     public SpriteRenderer[] parts;
     public float spacingMod = 1;
-    public List<Vector3> positions = new List<Vector3>();
+    public List<Vector3> positions = new();
     public bool lookAt;
     public bool flip;
     public bool spaceBySpriteSize;
@@ -43,11 +43,11 @@ public class Train : MonoBehaviour
             }
 
             //perform same logic we'll use in update to establish spacing
-            for (int i = 0; i < parts.Length; i++)
+            for (var i = 0; i < parts.Length; i++)
             {
                 var part = parts[i];
-                float trueIndex = _positionCount * (1 - _spacingLerp[i]);
-                float remainder = trueIndex % 1;
+                var trueIndex = _positionCount * (1 - _spacingLerp[i]);
+                var remainder = trueIndex % 1;
                 var minPosition = positions[Mathf.FloorToInt(trueIndex)];
                 var maxPosition = positions[Mathf.CeilToInt(trueIndex)];
                 var truePosition = Vector3.Lerp(minPosition, maxPosition, remainder);
@@ -90,7 +90,7 @@ public class Train : MonoBehaviour
         _spacingLerp = new float[parts.Length];
         _totalWidth = 0f;
         
-        for (int i = 0; i < parts.Length; i++)
+        for (var i = 0; i < parts.Length; i++)
         {
             var part = parts[i];
             var spacing = part.bounds.size.x + spacingMod;
@@ -101,25 +101,25 @@ public class Train : MonoBehaviour
         _moveTheshhold = _totalWidth / parts.Length;
 
         //Normalize values
-        for (int i = 0; i < _spacingLerp.Length; i++)
+        for (var i = 0; i < _spacingLerp.Length; i++)
         {
             _spacingLerp[i] = _spacingLerp[i] / _totalWidth;
         }
 
         //populate initial positions
         _positionCount = (int)(_totalWidth / _moveTheshhold);
-        for (int i = 0; i < _positionCount; i++)
+        for (var i = 0; i < _positionCount; i++)
         {
             positions.Add(transform.localPosition + Vector3.left * i * _moveTheshhold);
         }
         positions.Reverse();
 
         //perform same logic we'll use in update to establish spacing
-        for (int i = 0; i < parts.Length; i++)
+        for (var i = 0; i < parts.Length; i++)
         {
             var part = parts[i];
-            float trueIndex = _positionCount * (1-_spacingLerp[i]);
-            float remainder = trueIndex % 1;
+            var trueIndex = _positionCount * (1-_spacingLerp[i]);
+            var remainder = trueIndex % 1;
             var minPosition = positions[Mathf.FloorToInt(trueIndex)];
             var maxPosition = positions[Mathf.CeilToInt(trueIndex)];
             var truePosition = Vector3.Lerp(minPosition, maxPosition, remainder);
@@ -149,7 +149,7 @@ public class Train : MonoBehaviour
     {
         _dying = true;
         var interval = deathTime / parts.Length;
-        for (int i = 0; i < parts.Length; i++)
+        for (var i = 0; i < parts.Length; i++)
         {
             var sprite = parts[i];
             Destroy(sprite.gameObject);
@@ -167,7 +167,7 @@ public class Train : MonoBehaviour
     {
         _dying = true;
         var interval = deathTime / parts.Length;
-        for (int i = parts.Length - 1; i >= 0; i--)
+        for (var i = parts.Length - 1; i >= 0; i--)
         {
             var sprite = parts[i];
             Destroy(sprite.gameObject);

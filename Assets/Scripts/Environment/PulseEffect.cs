@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class PulseEffect : MonoBehaviour
 {
@@ -11,7 +9,7 @@ public class PulseEffect : MonoBehaviour
     private float timer = 0f;
     private float time = 2f;
     private bool dark = true;
-    public Color brightColor = new Color(0.8f, 1, 1);
+    public Color brightColor = new(0.8f, 1, 1);
 
     private void Start()
     {

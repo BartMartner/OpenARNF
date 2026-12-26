@@ -15,6 +15,7 @@ public class ShopWindow : MonoBehaviour
     public Text forgeText;
 
     private Player _activePlayer;
+    private PlayerItems _activeItems;
     private int _selectedOption;
     private ShopInfo _shopInfo;
     private int _activeShopOptions;
@@ -74,7 +75,7 @@ public class ShopWindow : MonoBehaviour
         "I see you're a robot of taste!",
     };
 
-    private static readonly Dictionary<ShopType, string[]> dialogue = new Dictionary<ShopType, string[]>()
+    private static readonly Dictionary<ShopType, string[]> dialogue = new()
     {
         {ShopType.Artificer, new string[]
             {
@@ -155,18 +156,15 @@ public class ShopWindow : MonoBehaviour
         },
     };
 
-    private List<string> chosenTraitorSlang = new List<string>();
+    private List<string> chosenTraitorSlang = new();
 
-    public bool purchasingItem
-    {
-        get { return _purchasingItem; }
-    }
+    public bool purchasingItem => _purchasingItem;
 
     public void Awake()
     {
         var options = new List<string>(_traitorSlang);
 
-        for (int i = 0; i < 3; i++)
+        for (var i = 0; i < 3; i++)
         {
             var pick = options[Random.Range(0, options.Count)];
             options.Remove(pick);
@@ -252,7 +250,7 @@ public class ShopWindow : MonoBehaviour
 
         UISounds.instance.Purchase();
 
-        var halfOff = _activePlayer.itemsPossessed.Contains(MajorItem.ChromeDome);
+        var halfOff = _activeItems.itemsPossessed.Contains(MajorItem.ChromeDome);
         var itemPrice = new ItemPrice(itemInfo, _shopInfo, halfOff);
         itemPrice.chargePlayer(_activePlayer);
 
@@ -284,9 +282,9 @@ public class ShopWindow : MonoBehaviour
 
         yield return new WaitForSeconds(1f);
 
-        if (itemInfo.isActivatedItem && _activePlayer.activatedItem)
+        if (itemInfo.isActivatedItem && _activeItems.activatedItem)
         {
-            Vector3 openSpot = _activePlayer.transform.position;
+            var openSpot = _activePlayer.transform.position;
             var activeItems = FindObjectsOfType<ActivatedItemPickUp>().ToList();
             foreach (var t in _shopInfo.activatedItemSpots)
             {
@@ -296,12 +294,12 @@ public class ShopWindow : MonoBehaviour
                     break;
                 }
             }
-            var currentRoom = LayoutManager.CurrentRoom ?? FindObjectOfType<Room>();
-            _activePlayer.DropEquippedActiveItem(openSpot, currentRoom, false);
+            var currentRoom = LayoutManager.instance.RoomFor(_activePlayer) ?? FindObjectOfType<Room>();
+            _activeItems.DropEquippedActiveItem(openSpot, currentRoom, false);
         }
 
-        ItemCollectScreen.instance.Show(itemInfo);
-        _activePlayer.CollectMajorItem(itemInfo.type);
+        ItemCollectScreen.instance.Show(itemInfo, _activePlayer);
+        _activeItems.CollectMajorItem(itemInfo.type);
 
         while(ItemCollectScreen.instance.visible)
         {
@@ -315,7 +313,7 @@ public class ShopWindow : MonoBehaviour
 
         yield return new WaitForSeconds(0.5f); //to avoid input to close the ItemCollectScreen from buying items or closing the dialogue
 
-        bool achievement = false;
+        var achievement = false;
         long red, green, blue;
         if (slot != null && slot.scrapSpent.TryGetValue(CurrencyType.Red, out red) && red >= 3 && slot.scrapSpent.TryGetValue(CurrencyType.Green, out green) && green >= 3 &&
             slot.scrapSpent.TryGetValue(CurrencyType.Blue, out blue) && blue >= 3 && AchievementManager.instance.TryEarnAchievement(AchievementID.TheTraitor))
@@ -356,7 +354,7 @@ public class ShopWindow : MonoBehaviour
     public bool CanAfford(Player player, MajorItemInfo item)
     {
         if (!player) return false;
-        var halfOff = player.itemsPossessed.Contains(MajorItem.ChromeDome);
+        var halfOff = player.GetComponent<PlayerItems>().itemsPossessed.Contains(MajorItem.ChromeDome);
         var itemPrice = new ItemPrice(item, _shopInfo, halfOff);
         return itemPrice.CanAfford(player);
     }
@@ -365,6 +363,8 @@ public class ShopWindow : MonoBehaviour
     {
         _purchasingItem = false;
         _activePlayer = player;
+        _activeItems = player.GetComponent<PlayerItems>();
+        currencyTracker.GetComponent<CurrencyTracker>().player = player;
         _shopInfo = shopInfo;
         _selectedOption = 0;
         _expandedDialogue = dialogue[_shopInfo.shopType].ToList();
@@ -385,7 +385,7 @@ public class ShopWindow : MonoBehaviour
 
         _activeShopOptions = 0;
 
-        for (int i = 0; i < shopOptions.Length; i++)
+        for (var i = 0; i < shopOptions.Length; i++)
         {
             var shopItem = shopOptions[i] as ShopItem;
             if(!shopItem) 
@@ -400,7 +400,7 @@ public class ShopWindow : MonoBehaviour
                 {
                     _activeShopOptions++;
                     var info = itemInfos[index];
-                    shopItem.AssignItem(info, _shopInfo);
+                    shopItem.AssignItem(info, _shopInfo, _activePlayer);
                     shopItem.gameObject.SetActive(true);
                 }
                 else
@@ -422,9 +422,9 @@ public class ShopWindow : MonoBehaviour
             window.gameObject.SetActive(false);
 
             var activeGame = SaveGameManager.activeGame;
-            if (activeGame != null && !activeGame.shopsEmptied.Contains(LayoutManager.instance.currentRoom.roomAbstract.roomID))
+            if (activeGame != null && !activeGame.shopsEmptied.Contains(LayoutManager.instance.RoomFor(_activePlayer).roomAbstract.roomID))
             {
-                activeGame.shopsEmptied.Add(LayoutManager.instance.currentRoom.roomAbstract.roomID);
+                activeGame.shopsEmptied.Add(LayoutManager.instance.RoomFor(_activePlayer).roomAbstract.roomID);
             }
         }
 
@@ -440,7 +440,7 @@ public class ShopWindow : MonoBehaviour
 
     public void RefreshSelected()
     {
-        for (int i = 0; i < shopOptions.Length; i++)
+        for (var i = 0; i < shopOptions.Length; i++)
         {
             if (shopOptions[i].isActiveAndEnabled)
             {

@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 public class AnimatorReskin : MonoBehaviour
@@ -19,7 +18,7 @@ public class AnimatorReskin : MonoBehaviour
         var source = !string.IsNullOrEmpty(sourcePath) ? Resources.LoadAll<Sprite>(sourcePath) : sourceSprites;
 
         var length = alts.Length < source.Length ? alts.Length : source.Length;
-        for (int i = 0; i < length; i++)
+        for (var i = 0; i < length; i++)
         {
             _alternateSprites.Add(source[i].name, alts[i]);
         }

@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
@@ -43,10 +42,10 @@ public class CorruptedMinerBot : MonoBehaviour, IHasOnDestroy, IPausable
             switch (pick)
             {
                 case 0:
-                    StartCoroutine(FireAtPlayer(player.position));
+                    if (player) { StartCoroutine(FireAtPlayer(player.position)); }
                     break;
                 case 1:
-                    StartCoroutine(FireLaserAtCeiling(player));
+                    if (player) { StartCoroutine(FireLaserAtCeiling(player)); }
                     break;
                 case 2:
                 case 3:
@@ -106,7 +105,7 @@ public class CorruptedMinerBot : MonoBehaviour, IHasOnDestroy, IPausable
         pacer.enabled = false;
         _animator.SetTrigger("Shoot");
         yield return new WaitForSeconds(0.5f);
-        Vector3 target = player.position;
+        var target = player.position;
         var y = _room.worldBounds.max.y;
         target.y = y - 1;
         var rotation = Quaternion.FromToRotation(Vector3.right, (target - transform.position).normalized);

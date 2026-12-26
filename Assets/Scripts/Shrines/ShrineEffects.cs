@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -13,9 +12,9 @@ public class ShrineEffects
     public List<MajorItem> possibleItemRewards;
     public Action<Player> teleportationEffect; //for teleporting and such
 
-    public static ShrineEffects fullEnergy = new ShrineEffects
+    public static ShrineEffects fullEnergy = new()
     {
-        outcome = (p) => { return Outcome.Positive; },
+        outcome = (p) => Outcome.Positive,
         immediateEffect = (p) =>
         {
             p.GainEnergy(p.maxEnergy);
@@ -23,9 +22,9 @@ public class ShrineEffects
         },
     };
 
-    public static ShrineEffects fullHealth = new ShrineEffects
+    public static ShrineEffects fullHealth = new()
     {
-        outcome = (p) => { return Outcome.Positive; },
+        outcome = (p) => Outcome.Positive,
         immediateEffect = (p) =>
         {
             p.health = p.maxHealth;
@@ -33,14 +32,11 @@ public class ShrineEffects
         },
     };
 
-    public static ShrineEffects glitchWorld = new ShrineEffects
+    public static ShrineEffects glitchWorld = new()
     {
         outcome = (p) => { return Outcome.Negative; },
 
-        immediateEffect = (p) =>
-        {
-            return "Followers of the forbidden are banished to a forbidden place!";
-        },
+        immediateEffect = (p) => "Followers of the forbidden are banished to a forbidden place!",
 
         teleportationEffect = (p) =>
         {
@@ -60,10 +56,10 @@ public class ShrineEffects
     {
         var shrineEffect = new ShrineEffects()
         {
-            outcome = (p) => { return amount > 0 ? Outcome.Positive : Outcome.Negative; },
+            outcome = (p) => amount > 0 ? Outcome.Positive : Outcome.Negative,
             immediateEffect = (p) =>
             {
-                p.ModifyMinorItemCollection(type, amount, true);
+                p.GetComponent<PlayerItems>().ModifyMinorItemCollection(type, amount, true);
                 var amountString = AmountString(amount);
                 return (string.IsNullOrEmpty(amountString) ? "" : amountString + " ") + (amount > 0 ? StatBlessingText(type) : StatCurseText(type));
             }
@@ -79,7 +75,7 @@ public class ShrineEffects
             immediateEffect = (player) =>
             {
                 var type = Constants.allStatModules[Random.Range(0, Constants.allStatModules.Length)];
-                player.ModifyMinorItemCollection(type, amount, true);
+                player.GetComponent<PlayerItems>().ModifyMinorItemCollection(type, amount, true);
                 var amountString = AmountString(amount);
                 return (string.IsNullOrEmpty(amountString) ? "" : amountString + " ") + (amount > 0 ? StatBlessingText(type) : StatCurseText(type));
             }
@@ -91,10 +87,10 @@ public class ShrineEffects
     {
         var shrineEffect = new ShrineEffects()
         {
-            outcome = (p)=> { return rank > 0 ? Outcome.Positive : Outcome.Negative; },
+            outcome = (p)=> rank > 0 ? Outcome.Positive : Outcome.Negative,
             immediateEffect = (p) =>
             {
-                p.AddTempStatMod(statType, rank);
+                p.GetComponent<PlayerPowers>().AddTempStatMod(statType, rank);
                 return "A temporary " + (rank > 0 ? "boon to " : "curse upon ") + StatNames(statType);
             }
         };
@@ -105,11 +101,11 @@ public class ShrineEffects
     {
         var shrineEffect = new ShrineEffects()
         {
-            outcome = (p) => { return Outcome.Positive; },
+            outcome = (p) => Outcome.Positive,
             immediateEffect = (p) =>
             {
                 var statMod = p.gameObject.AddComponent<TemporaryRegeneration>();
-                statMod.Equip(p, duration * p.blessingTimeMod, rate);
+                statMod.Equip(duration * p.GetComponent<PlayerStats>().blessingTimeMod, rate);
                 return "May your health return to you quickly";
             }
         };
@@ -124,7 +120,7 @@ public class ShrineEffects
             immediateEffect = (p) =>
             {
                 var statMod = p.gameObject.AddComponent<TemporaryEnergyRegen>();
-                statMod.Equip(p, duration * p.blessingTimeMod, rate);
+                statMod.Equip(duration * p.GetComponent<PlayerStats>().blessingTimeMod, rate);
                 return "May your energy return to you quickly";
             }
         };
@@ -139,7 +135,7 @@ public class ShrineEffects
             immediateEffect = (p) =>
             {
                 var statMod = p.gameObject.AddComponent<TemporaryShield>();
-                statMod.Equip(p, duration * p.blessingTimeMod);
+                statMod.Equip(duration * p.GetComponent<PlayerStats>().blessingTimeMod);
                 return "Go forth impenetrable.";
             }
         };
@@ -154,7 +150,7 @@ public class ShrineEffects
             immediateEffect = (p) =>
             {
                 var statMod = p.gameObject.AddComponent<TemporaryShieldOrbs>();
-                statMod.Equip(p, duration * p.blessingTimeMod);
+                statMod.Equip(duration * p.GetComponent<PlayerStats>().blessingTimeMod);
                 return "My children will protect you for a while.";
             }
         };
@@ -170,7 +166,7 @@ public class ShrineEffects
             immediateEffect = (p) =>
             {
                 var statMod = p.gameObject.AddComponent<TemporaryCelestialCharge>();
-                statMod.Equip(p, duration * p.blessingTimeMod);
+                statMod.Equip(duration * p.GetComponent<PlayerStats>().blessingTimeMod);
                 return "Go forth unstoppable.";
             }
         };
@@ -184,9 +180,10 @@ public class ShrineEffects
             outcome = (p) => { return Outcome.Positive; },
             immediateEffect = (p) =>
             {
-                for (int i = 0; i < amount; i++)
+                var followerGroup = p.GetComponent<PlayerFollowers>();
+                for (var i = 0; i < amount; i++)
                 {
-                    p.SpawnNanobot(p.position);
+                    followerGroup.SpawnNanobot(p.position);
                 }
                 return "My children will protect you.";
             }
@@ -194,46 +191,48 @@ public class ShrineEffects
         return shrineEffect;
     }
 
-    public static ShrineEffects increaseAllStats = new ShrineEffects
+    public static ShrineEffects increaseAllStats = new()
     {
         outcome = (p) => { return Outcome.Positive; },
         immediateEffect = (player) =>
         {
+            var items = player.GetComponent<PlayerItems>();
             var colors = new List<Color32>();
             foreach (var stat in Constants.allStatModules)
             {
-                player.ModifyMinorItemCollection(stat, 1, false, false);
+                items.ModifyMinorItemCollection(stat, 1, false, false);
                 colors.Add(Constants.moduleColors[stat]);
             }
 
-            player.StartMultiColorFlash(0.2f, colors.ToArray(), 0.7f, true);
+            player.flasher.StartMultiColorFlash(0.2f, colors.ToArray(), 0.7f, true);
 
-            if (player.onCollectItem != null) { player.onCollectItem(); }
+            if (items.onCollectItem != null) { items.onCollectItem(); }
             return "I bless you with strength in all ways Fight Smith " + SaveGameManager.fightNumber + ".";
         },
     };
 
     #region Neutral Effects
-    public static ShrineEffects shuffleStats = new ShrineEffects()
+    public static ShrineEffects shuffleStats = new()
     {
         outcome = (p) => { return Outcome.Neutral; },
-        immediateEffect = (player) => { player.ShuffleStats(); return "I shall remake you!"; }
+        immediateEffect = (player) => { player.GetComponent<PlayerStats>().ShuffleStats(); return "I shall remake you!"; }
     };
 
-    public static ShrineEffects redistributeArchaicScrap = new ShrineEffects()
+    public static ShrineEffects redistributeArchaicScrap = new()
     {
         outcome = (p) => { return Outcome.Neutral; },
         immediateEffect = (player) =>
         {
-            var total = player.totalSpecialScrap;
+            var wallet = player.GetComponent<PlayerWallet>();
+            var total = wallet.totalSpecialScrap;
             if (total > 0)
             {
                 var values = Constants.UnevenSplit(total, 3, new MicrosoftRandom()).ToList();
-                player.redScrap = values[Random.Range(0, values.Count)];
-                values.Remove(player.redScrap);
-                player.blueScrap = values[Random.Range(0, values.Count)];
-                values.Remove(player.blueScrap);
-                player.greenScrap = values[0];
+                wallet.redScrap = values[Random.Range(0, values.Count)];
+                values.Remove(wallet.redScrap);
+                wallet.blueScrap = values[Random.Range(0, values.Count)];
+                values.Remove(wallet.blueScrap);
+                wallet.greenScrap = values[0];
                 return "Perhaps this array of scrap will be more useful to you.";
             }
             else
@@ -243,59 +242,61 @@ public class ShrineEffects
         }
     };
 
-    public static ShrineEffects statsToScap = new ShrineEffects()
+    public static ShrineEffects statsToScap = new()
     {
         outcome = (p) => { return Outcome.Neutral; },
         immediateEffect = (player) =>
         {
+            var stats = player.GetComponent<PlayerStats>();
+            var wallet = player.GetComponent<PlayerWallet>();
             var total = 0;
             var scrapType = new CurrencyType[] { CurrencyType.Blue, CurrencyType.Green, CurrencyType.Red };
 
-            if(player.damageUps > 0 && Random.value > 0.5f)
+            if(stats.damageUps > 0 && Random.value > 0.5f)
             {
-                player.damageUps--;
-                player.GainScrap(scrapType[Random.Range(0, scrapType.Length)], 1);
+                stats.damageUps--;
+                wallet.GainScrap(scrapType[Random.Range(0, scrapType.Length)], 1);
                 total++;
             }
 
-            if (player.attackUps > 0 && Random.value > 0.5f)
+            if (stats.attackUps > 0 && Random.value > 0.5f)
             {
-                player.attackUps--;
-                player.GainScrap(scrapType[Random.Range(0, scrapType.Length)], 1);
+                stats.attackUps--;
+                wallet.GainScrap(scrapType[Random.Range(0, scrapType.Length)], 1);
                 total++;
             }
 
-            if (player.energyUps > 0 && Random.value > 0.5f)
+            if (stats.energyUps > 0 && Random.value > 0.5f)
             {
-                player.energyUps--;
-                player.GainScrap(scrapType[Random.Range(0, scrapType.Length)], 1);
+                stats.energyUps--;
+                wallet.GainScrap(scrapType[Random.Range(0, scrapType.Length)], 1);
                 total++;
             }
 
-            if (player.healthUps > 0 && Random.value > 0.5f)
+            if (stats.healthUps > 0 && Random.value > 0.5f)
             {
-                player.healthUps--;
-                player.GainScrap(scrapType[Random.Range(0, scrapType.Length)], 1);
+                stats.healthUps--;
+                wallet.GainScrap(scrapType[Random.Range(0, scrapType.Length)], 1);
                 total++;
             }
 
-            if (player.speedUps > 0 && Random.value > 0.5f)
+            if (stats.speedUps > 0 && Random.value > 0.5f)
             {
-                player.speedUps--;
-                player.GainScrap(scrapType[Random.Range(0, scrapType.Length)], 1);
+                stats.speedUps--;
+                wallet.GainScrap(scrapType[Random.Range(0, scrapType.Length)], 1);
                 total++;
             }
 
-            if (player.shotSpeedUps > 0 && Random.value > 0.5f)
+            if (stats.shotSpeedUps > 0 && Random.value > 0.5f)
             {
-                player.shotSpeedUps--;
-                player.GainScrap(scrapType[Random.Range(0, scrapType.Length)], 1);
+                stats.shotSpeedUps--;
+                wallet.GainScrap(scrapType[Random.Range(0, scrapType.Length)], 1);
                 total++;
             }
 
             if (total > 0)
             {
-                player.CalculateAllStats();
+                stats.CalculateAll();
                 return "All creation requires destruction.";
             }
             else
@@ -305,26 +306,26 @@ public class ShrineEffects
         }
     };
 
-    public static ShrineEffects rerollNonTraversalArtifact = new ShrineEffects()
+    public static ShrineEffects rerollNonTraversalArtifact = new()
     {
         outcome = (p) => { return Outcome.Neutral; },
         immediateEffect = (player) =>
         {
-            if (player.RerollNontraversalArtifact()) { return "A few alterations to your equipment."; }
+            if (player.GetComponent<PlayerItems>().RerollNontraversalArtifact()) { return "A few alterations to your equipment."; }
             else { return "There is nothing I can do for you"; }
         }
     };
     #endregion
 
     #region Negative Effects
-    public static ShrineEffects healthToOne = new ShrineEffects ///Reduce health to 1
+    public static ShrineEffects healthToOne = new() ///Reduce health to 1
     {
         outcome = (p) => { return Outcome.Negative; },
         immediateEffect = (player) =>
         {
-            if (player.artificeMode)
+            if (player.GetComponent<PlayerItems>().artificeMode)
             {
-                player.grayScrap = 1;
+                player.GetComponent<PlayerWallet>().grayScrap = 1;
             }
             else
             {
@@ -334,7 +335,7 @@ public class ShrineEffects
         },
     };
 
-    public static ShrineEffects energyToOne = new ShrineEffects ///Reduce energy to 1
+    public static ShrineEffects energyToOne = new() ///Reduce energy to 1
     {
         outcome = (p) => { return Outcome.Negative; },
         immediateEffect = (player) =>
@@ -345,7 +346,7 @@ public class ShrineEffects
     };
     #endregion
 
-    public static ShrineEffects nothing = new ShrineEffects ///Reduce energy to 1
+    public static ShrineEffects nothing = new() ///Reduce energy to 1
     {
         outcome = (p) => { return Outcome.Negative; },
         immediateEffect = (player) =>

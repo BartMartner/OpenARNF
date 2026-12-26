@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 
 [RequireComponent(typeof(SpriteRenderer))]
 public class SetSpriteBasedOnTimeSinceCollect : MonoBehaviour
@@ -40,8 +39,7 @@ public class SetSpriteBasedOnTimeSinceCollect : MonoBehaviour
             index < SaveGameManager.activeGame.traversalItemCollectTimes.Count &&
             SaveGameManager.activeGame.traversalItemCollectTimes[index] > 0)
         {
-            var playTime = PlayerManager.instance.player1.playTime;
-            _actualTimeSince = playTime - SaveGameManager.activeGame.traversalItemCollectTimes[index];
+            _actualTimeSince = PlayClock.time - SaveGameManager.activeGame.traversalItemCollectTimes[index];
         }
         else
         {

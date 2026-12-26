@@ -1,6 +1,4 @@
-﻿using Rewired;
-using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections;
 using UnityEngine;
 
 public class CoOpControlsHint : MonoBehaviour
@@ -25,19 +23,12 @@ public class CoOpControlsHint : MonoBehaviour
     {
         _followTransform = followTransform;
 
-        var p = ReInput.players.GetPlayer(id);
+        var p = GameInput.GetPlayer(id);
 
-        Controller activeController = p.controllers.GetLastActiveController();
-        if (activeController == null)
+        var activeDevice = p.lastActiveDeviceKind;
+        if (activeDevice == InputDeviceKind.None)
         {
-            if (p.controllers.joystickCount > 0)
-            { 
-                activeController = p.controllers.Joysticks[0];
-            }
-            else
-            { 
-                activeController = p.controllers.Keyboard;
-            }
+            activeDevice = p.gamepadCount > 0 ? InputDeviceKind.Gamepad : InputDeviceKind.Keyboard;
         }
 
         var glyphs = GetComponentsInChildren<SetSpriteForControl>();
@@ -47,10 +38,10 @@ public class CoOpControlsHint : MonoBehaviour
             g.SetSprite();
         }
 
-        keyboardMove.SetActive(activeController.type == ControllerType.Keyboard);
-        keyboardShoot.SetActive(activeController.type == ControllerType.Keyboard);
-        joystickMove.SetActive(activeController.type == ControllerType.Joystick);
-        joystickShoot.SetActive(activeController.type == ControllerType.Joystick);
+        keyboardMove.SetActive(activeDevice == InputDeviceKind.Keyboard);
+        keyboardShoot.SetActive(activeDevice == InputDeviceKind.Keyboard);
+        joystickMove.SetActive(activeDevice == InputDeviceKind.Gamepad);
+        joystickShoot.SetActive(activeDevice == InputDeviceKind.Gamepad);
 
         gameObject.SetActive(true);
         StartCoroutine(Fade());
@@ -77,7 +68,7 @@ public class CoOpControlsHint : MonoBehaviour
 
         yield return new WaitForSeconds(1.5f);
 
-        float timer = 0f;
+        var timer = 0f;
         while (timer < 1)
         {
             timer += Time.deltaTime;

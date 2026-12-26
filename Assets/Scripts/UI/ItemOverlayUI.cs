@@ -19,9 +19,19 @@ public class ItemOverlayUI : MonoBehaviour
     public CanvasGroup minorItems;
     public RectTransform healthBar;
     public RectTransform energyBar;
+    public CanvasGroup toast;
+    public Text toastText;
 
+    private static readonly List<ItemOverlayUI> _all = new();
+    private IEnumerator _toastRoutine;
     private bool _expanded;
+    /// <summary>Whose items and stats to show.</summary>
+    public Player player;
     private Player _player;
+    private PlayerItems _items;
+    private PlayerStats _stats;
+    private PlayerAttack _attack;
+    private PlayerPowers _powers;
     private RectTransform _minorItemsRect;
     private float _defaultAlpha = 0.33f;
     private IEnumerator _statFlash;
@@ -29,6 +39,38 @@ public class ItemOverlayUI : MonoBehaviour
     private void OnEnable()
     {
         overlay.gameObject.SetActive(false);
+        _all.Add(this);
+    }
+
+    private void OnDisable()
+    {
+        _all.Remove(this);
+    }
+
+    /// <summary>Tells one player they got an item, on their screen only, without stopping play.</summary>
+    public static void ShowToast(ItemInfo itemInfo, Player collector)
+    {
+        UISounds.instance.ItemCollect();
+        var view = _all.Find(o => o.player == collector);
+        if (!view) { return; }
+        if (view._toastRoutine != null) { view.StopCoroutine(view._toastRoutine); }
+        view._toastRoutine = view.Toast(itemInfo);
+        view.StartCoroutine(view._toastRoutine);
+    }
+
+    private IEnumerator Toast(ItemInfo itemInfo)
+    {
+        const float fadeTime = 0.25f;
+        toastText.text = "You Got " + itemInfo.fullName + "\n" + itemInfo.description;
+        toast.gameObject.SetActive(true);
+        toast.alpha = 1;
+        yield return new WaitForSeconds(3);
+        for (var timer = 0f; timer < fadeTime; timer += Time.deltaTime)
+        {
+            toast.alpha = 1 - timer / fadeTime;
+            yield return null;
+        }
+        toast.gameObject.SetActive(false);
     }
 
     public IEnumerator Start()
@@ -38,8 +80,18 @@ public class ItemOverlayUI : MonoBehaviour
             yield return null;
         }
 
-        _player = PlayerManager.instance.player1;
-        _player.onSetStats += SetItems;
+        _player = player;
+        if (!_player)
+        {
+            Debug.LogError($"{name} has no player.");
+            yield break;
+        }
+
+        _stats = _player.GetComponent<PlayerStats>();
+        _attack = _player.GetComponent<PlayerAttack>();
+        _powers = _player.GetComponent<PlayerPowers>();
+        _items = _player.GetComponent<PlayerItems>();
+        _stats.onSetStats += SetItems;
         _minorItemsRect = minorItems.GetComponent<RectTransform>();
         if (SaveGameManager.activeSlot != null) { minorItems.alpha = SaveGameManager.activeSlot.statsAlwaysVisible ? _defaultAlpha : 0; }
     }
@@ -50,8 +102,8 @@ public class ItemOverlayUI : MonoBehaviour
 
         if (_player)
         {
-            var items = _player.itemsPossessed;
-            for (int i = 0; i < itemIcons.Length; i++)
+            var items = _items.itemsPossessed;
+            for (var i = 0; i < itemIcons.Length; i++)
             {
                 if (i < items.Count)
                 {
@@ -64,33 +116,31 @@ public class ItemOverlayUI : MonoBehaviour
                 }
             }
 
-            health.text = _player.healthUps.ToString() + " (" + _player.maxHealth.ToString("0") + ")";
-            energy.text = _player.energyUps.ToString() + " (" + _player.maxEnergy.ToString("0") + ")";
+            health.text = _stats.healthUps + " (" + _player.maxHealth.ToString("0") + ")";
+            energy.text = _stats.energyUps + " (" + _player.maxEnergy.ToString("0") + ")";
 
-            damage.text = _player.damageUps.ToString() + " (" + _player.projectileStats.damage.ToString("0.0") + ")";
-            damage.color = _player.bonusDamage == 0 ? Color.white : _player.bonusDamage > 0 ? Color.green : Color.red;
+            damage.text = _stats.damageUps + " (" + _attack.projectileStats.damage.ToString("0.0") + ")";
+            damage.color = _stats.bonusDamage == 0 ? Color.white : _stats.bonusDamage > 0 ? Color.green : Color.red;
 
-            if (_player.attackDelay < 1)
+            if (_attack.attackDelay < 1)
             {
-                attack.text = _player.attackUps.ToString() + " (" + _player.attackDelay.ToString(".00") + ")";
+                attack.text = _stats.attackUps + " (" + _attack.attackDelay.ToString(".00") + ")";
             }
             else
             {
-                attack.text = _player.attackUps.ToString() + " (" + _player.attackDelay.ToString("0.0") + ")";
+                attack.text = _stats.attackUps + " (" + _attack.attackDelay.ToString("0.0") + ")";
             }
-            attack.color = _player.bonusAttack == 0 ? Color.white : _player.bonusAttack > 0 ? Color.green : Color.red;
+            attack.color = _stats.bonusAttack == 0 ? Color.white : _stats.bonusAttack > 0 ? Color.green : Color.red;
 
-            speed.text = _player.speedUps.ToString() + " (" + _player.maxSpeed.ToString("0.0") + ")";
-            speed.color = _player.bonusSpeed == 0 ? Color.white : _player.bonusSpeed > 0 ? Color.green : Color.red;
+            speed.text = _stats.speedUps + " (" + _player.maxSpeed.ToString("0.0") + ")";
+            speed.color = _stats.bonusSpeed == 0 ? Color.white : _stats.bonusSpeed > 0 ? Color.green : Color.red;
 
-            shotSpeed.text = _player.shotSpeedUps.ToString() + " (" + _player.projectileStats.speed.ToString("0.0") + ")";
-            shotSpeed.color = _player.bonusShotSpeed == 0 ? Color.white : _player.bonusShotSpeed > 0 ? Color.green : Color.red;
+            shotSpeed.text = _stats.shotSpeedUps + " (" + _attack.projectileStats.speed.ToString("0.0") + ")";
+            shotSpeed.color = _stats.bonusShotSpeed == 0 ? Color.white : _stats.bonusShotSpeed > 0 ? Color.green : Color.red;
 
-            if (SaveGameManager.activeGame != null)
-            {
-                var collectRate = (int)(SaveGameManager.activeGame.collectRate * 100);
-                collectionRate.text = collectRate + "%";
-            }
+            if (SaveGameManager.activeGame == null) return;
+            var collectRate = (int)(SaveGameManager.activeGame.collectRate * 100);
+            collectionRate.text = collectRate + "%";
         }
         else
         {
@@ -108,7 +158,7 @@ public class ItemOverlayUI : MonoBehaviour
 
     public void Update()
     {
-        bool numeric = false;
+        var numeric = false;
         _defaultAlpha = 0.33f;
 
         if (SaveGameManager.activeSlot != null)
@@ -117,7 +167,7 @@ public class ItemOverlayUI : MonoBehaviour
             if(!SaveGameManager.activeSlot.statsAlwaysVisible) { _defaultAlpha = 0; }
         }
 
-        if (numeric)
+        if (numeric && healthBar)
         {
             _minorItemsRect.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Top, 36, 72);
         }
@@ -154,7 +204,7 @@ public class ItemOverlayUI : MonoBehaviour
             bar.negBar.fillAmount = 0;
             bar.posBar.fillAmount = 0;
 
-            var bonuses = _player.tempStatMods.Where(t => t.statType == bar.statType);
+            var bonuses = _powers.tempStatMods.Where(t => t.statType == bar.statType);
             foreach (var bonus in bonuses)
             {
                 bar.gameObject.SetActive(true);
@@ -188,7 +238,7 @@ public class ItemOverlayUI : MonoBehaviour
     {
         if(_player)
         {
-            _player.onSetStats -= SetItems;
+            _stats.onSetStats -= SetItems;
         }
     }
 }

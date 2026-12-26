@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -8,21 +7,15 @@ public class SaveStation : MonoBehaviour, IAbstractDependantObject, IRepairable
     public int priority;
     public int m_priority
     {
-        get { return priority; }
-        set { priority = value; }
+        get => priority;
+        set => priority = value;
     }
 
     private Int2D _gridPosition;
-    public Int2D gridPosition
-    {
-        get { return _gridPosition; }
-    }
+    public Int2D gridPosition => _gridPosition;
 
     private bool _ready;
-    public bool ready
-    {
-        get { return _ready; }
-    }
+    public bool ready => _ready;
 
     public bool unusable;
     public Transform playerPosition;
@@ -41,7 +34,7 @@ public class SaveStation : MonoBehaviour, IAbstractDependantObject, IRepairable
     public IEnumerator Start()
     {
         yield return new WaitForSeconds(0.1f);
-        if(!_ready && !FindObjectOfType<LayoutManager>())
+        if(!_ready && !FindAnyObjectByType<LayoutManager>())
         {
             _ready = true;
         }
@@ -114,10 +107,11 @@ public class SaveStation : MonoBehaviour, IAbstractDependantObject, IRepairable
         var player = collision.GetComponent<Player>();
         if (player && _ready && !unusable)
         {
-            var slide = player.activeSpecialMove as PlayerSlide;
-            if (LayoutManager.instance && (player.activeSpecialMove is PlayerDash || player.activeSpecialMove is PlayerBuzzsawShell || (slide && slide.playerDash)))
+            var specialMoves = player.GetComponent<PlayerSpecialMoves>();
+            var slide = specialMoves.active as PlayerSlide;
+            if (LayoutManager.instance && (specialMoves.active is PlayerDash || specialMoves.active is PlayerBuzzsawShell || (slide && slide.playerDash)))
             {
-                player.activeSpecialMove.DeathStop();
+                specialMoves.active.DeathStop();
                 Debug.Log("Dashed into save station");
                 LayoutManager.instance.GlitchToEnvironmentStart(EnvironmentType.Glitch);
             }
@@ -185,10 +179,11 @@ public class SaveStation : MonoBehaviour, IAbstractDependantObject, IRepairable
     private IEnumerator RepairRoutine()
     {
         unusable = true;
-        TransitionFade.instance.FadeOut(0.25f, Color.white);
+        var fades = TransitionFade.At(transform.position);
+        foreach (var fade in fades) { fade.FadeOut(0.25f, Color.white); }
         yield return new WaitForSeconds(0.25f);
         _animator.Play("Default");
-        TransitionFade.instance.FadeIn(2, Color.white);
+        foreach (var fade in fades) { fade.FadeIn(2, Color.white); }
         yield return new WaitForSeconds(2f);
         unusable = false;
         _trigger.enabled = !unusable;

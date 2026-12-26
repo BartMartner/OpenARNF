@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -14,7 +13,7 @@ public static class ItemManager
             if (_items == null)
             {
                 _items = new Dictionary<MajorItem, MajorItemInfo>();
-                List<MajorItemInfo> loadedItemInfos = new List<MajorItemInfo>();
+                var loadedItemInfos = new List<MajorItemInfo>();
 
                 try
                 {
@@ -44,32 +43,42 @@ public static class ItemManager
         }
     }
 
+    //Minor items have no asset of their own - a name and a blurb for the collect screen is all
+    //anything reads. Cached because the screen asks for one on every pickup, and unlike a plain
+    //object a ScriptableObject has a native counterpart behind it.
+    private static readonly Dictionary<MinorItemType, ItemInfo> _minorItems = new();
+
     public static ItemInfo GetMinorItemInfo(MinorItemType item)
     {
-        switch (item)
+        //the cached entry can outlive its native object across a play session without a domain reload
+        if (_minorItems.TryGetValue(item, out var cached) && cached) { return cached; }
+
+        var info = item switch
         {
-            case MinorItemType.DamageModule:
-                return new ItemInfo() { fullName = "Damage Module", description = "Damage Up!" };
-            case MinorItemType.HealthTank:
-                return new ItemInfo() { fullName = "Health Tank", description = "Health Up!" };
-            case MinorItemType.EnergyModule:
-                return new ItemInfo() { fullName = "Energy Module", description = "Energy Up!" };
-            case MinorItemType.RedScrap:
-                return new ItemInfo() { fullName = "Red Archaic Scrap", description = "Can be donated to shrines and forged by allies." };
-            case MinorItemType.GreenScrap:
-                return new ItemInfo() { fullName = "Green Archaic Scrap", description = "Can be donated to shrines and forged by allies." };
-            case MinorItemType.BlueScrap:
-                return new ItemInfo() { fullName = "Blue Archaic Scrap", description = "Can be donated to shrines and forged by allies." };
-            case MinorItemType.AttackModule:
-                return new ItemInfo() { fullName = "Attack Module", description = "Rate of Fire Up!" };
-            case MinorItemType.SpeedModule:
-                return new ItemInfo() { fullName = "Speed Module", description = "Speed Up!" };
-            case MinorItemType.ShotSpeedModule:
-                return new ItemInfo() { fullName = "Shot Speed Module", description = "Shot Speed Up!" };
-            case MinorItemType.GlitchModule:
-                return new ItemInfo() { fullName = "Glitch Module", description = "-1 to a random stat, +1 to two others" };
-            default:
-                return new ItemInfo() { fullName = "Error", description = "Error" };
-        }
+            MinorItemType.DamageModule => MinorItem("Damage Module", "Damage Up!"),
+            MinorItemType.HealthTank => MinorItem("Health Tank", "Health Up!"),
+            MinorItemType.EnergyModule => MinorItem("Energy Module", "Energy Up!"),
+            MinorItemType.RedScrap => MinorItem("Red Archaic Scrap", "Can be donated to shrines and forged by allies."),
+            MinorItemType.GreenScrap => MinorItem("Green Archaic Scrap", "Can be donated to shrines and forged by allies."),
+            MinorItemType.BlueScrap => MinorItem("Blue Archaic Scrap", "Can be donated to shrines and forged by allies."),
+            MinorItemType.AttackModule => MinorItem("Attack Module", "Rate of Fire Up!"),
+            MinorItemType.SpeedModule => MinorItem("Speed Module", "Speed Up!"),
+            MinorItemType.ShotSpeedModule => MinorItem("Shot Speed Module", "Shot Speed Up!"),
+            MinorItemType.GlitchModule => MinorItem("Glitch Module", "-1 to a random stat, +1 to two others"),
+            _ => MinorItem("Error", "Error"),
+        };
+
+        _minorItems[item] = info;
+        return info;
+    }
+
+    private static ItemInfo MinorItem(string fullName, string description)
+    {
+        var info = ScriptableObject.CreateInstance<ItemInfo>();
+        info.fullName = fullName;
+        info.description = description;
+        //it is not an asset and must not be swept up by an unused-asset unload
+        info.hideFlags = HideFlags.HideAndDontSave;
+        return info;
     }
 }

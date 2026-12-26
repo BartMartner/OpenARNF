@@ -52,7 +52,7 @@ namespace CreativeSpore.SuperTilemapEditor
         /// Returns the tile UV for the current frame with flaps applied
         /// </summary>
         /// <returns></returns>
-        Vector2[] GetAnimUVWithFlags(float innerPadding = 0f);
+        Vector2[] GetAnimUVWithFlags(float innerPadding = 0f, int index = 0, uint flags = 0);
         /// <summary>
         /// Gets the current animation index
         /// </summary>

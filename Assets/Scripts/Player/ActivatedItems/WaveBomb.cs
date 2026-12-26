@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "WaveBomb", menuName = "Player Activated Items/Wave Bomb", order = 1)]
@@ -30,14 +29,14 @@ public class WaveBomb : PlayerActivatedItem
 
         if (shootSound)
         {
-            _player.PlayOneShot(shootSound);
+            _animatorAudio.PlayOneShot(shootSound);
         }
 
         var useStats = new ProjectileStats(stats);
         useStats.team = _player.team;
-        useStats.damage = useStats.damage * _player.damageMultiplier;
+        useStats.damage = useStats.damage * _stats.damageMultiplier;
         ProjectileManager.instance.Shoot(useStats, _player.transform.position, direction);
-        yield return new WaitForSeconds(_player.attackDelay * 0.5f);
+        yield return new WaitForSeconds(_attack.attackDelay * 0.5f);
 
         _coroutine = null;
         _active = false;

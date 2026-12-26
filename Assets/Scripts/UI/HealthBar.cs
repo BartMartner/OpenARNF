@@ -1,14 +1,14 @@
 ﻿using UnityEngine;
-using System.Collections;
-using UnityEngine.UI;
 
 public class HealthBar : ValueBar
 {
     public Player player;
     private Damageable _damageable;
+    private PlayerItems _items;
+    private PlayerRegen _regen;
     private bool _playerSetup;
     private bool _started;
-    public bool started { get { return _started; } }
+    public bool started => _started;
 
     public void Start()
     {
@@ -21,7 +21,9 @@ public class HealthBar : ValueBar
         if (!_playerSetup && player)
         {             
             _playerSetup = true;
-            player.onCollectItem += OnCollectItem;
+            _items = player.GetComponent<PlayerItems>();
+            _regen = player.GetComponent<PlayerRegen>();
+            _items.onCollectItem += OnCollectItem;
             _damageable = player;
             _value = GetValue();
             _maxValue = GetMaxValue();
@@ -35,17 +37,19 @@ public class HealthBar : ValueBar
     public void UnassignPlayer()
     {
         player = null;
+        _items = null;
+        _regen = null;
         _playerSetup = false;
     }
 
     public void OnCollectItem()
     {
-        gameObject.SetActive(!player.artificeMode);
+        gameObject.SetActive(!_items.artificeMode);
     }
 
     protected override void Update()
     {
-        if (player.artificeMode)
+        if (_items.artificeMode)
         {
             gameObject.SetActive(false);
         }
@@ -59,7 +63,7 @@ public class HealthBar : ValueBar
                 bar.material.SetColor("_FlashColor", Constants.damageFlashColor);
                 bar.material.SetFloat("_FlashAmount", Mathf.PingPong(Time.time, 0.5f));
             }
-            else if (player.bonusRegenerationRate > 0 || player.regenerationRate > 0)
+            else if (_regen.bonusRegenerationRate > 0 || _regen.regenerationRate > 0)
             {
                 bar.material.SetColor("_FlashColor", Constants.blasterGreen);
                 bar.material.SetFloat("_FlashAmount", Mathf.PingPong(Time.time * 0.5f, 0.5f));
@@ -97,9 +101,9 @@ public class HealthBar : ValueBar
 
     private void OnDestroy()
     {
-        if (player)
+        if (player && _items)
         {
-            player.onCollectItem -= OnCollectItem;
+            _items.onCollectItem -= OnCollectItem;
         }
     }
 }

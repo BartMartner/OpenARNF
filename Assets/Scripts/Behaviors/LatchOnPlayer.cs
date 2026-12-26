@@ -1,8 +1,5 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.Events;
-using System.Linq;
 
 public class LatchOnPlayer : MonoBehaviour
 {
@@ -21,7 +18,7 @@ public class LatchOnPlayer : MonoBehaviour
 
     public Vector3 targetLocalPosition;
     public float tlpSpeed = 1;
-    public float tlpDistanceTolerance = 0;
+    public float tlpDistanceTolerance;
     public bool snapToLocal;
 
     private void Awake()
@@ -61,7 +58,7 @@ public class LatchOnPlayer : MonoBehaviour
             var delta = targetLocalPosition - latchingTransform.localPosition;
             if (delta.magnitude > tlpDistanceTolerance)
             {
-                latchingTransform.localPosition += delta.normalized * tlpSpeed * Time.deltaTime;
+                latchingTransform.localPosition += delta.normalized * (tlpSpeed * Time.deltaTime);
             }
         }
     }
@@ -106,19 +103,17 @@ public class LatchOnPlayer : MonoBehaviour
 
     private void OnDestroy()
     {
-        if(_player)
-        {
-            if (slowPlayer) { _player.slowed = false; }
-            if (confusePlayer && _player.confused) { _player.confused = false; }
-            _player.attachedLatchers.Remove(this);
-        }
+        if (!_player) return;
+        if (slowPlayer) { _player.slowed = false; }
+        if (confusePlayer && _player.confused) { _player.confused = false; }
+        _player.attachedLatchers.Remove(this);
     }
 
-    public void Hurt(float damage, GameObject source, DamageType damageType)
+    public void Hurt(float damage, GameObject source, DamageType latchDamageType)
     {
         if (_enemy)
         {
-            _enemy.Hurt(damage, source, damageType, true);
+            _enemy.Hurt(damage, source, latchDamageType, true);
         }
     }
 }

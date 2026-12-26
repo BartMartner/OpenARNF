@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class OrbitPoint : BaseMovementBehaviour
 {
@@ -38,22 +36,20 @@ public class OrbitPoint : BaseMovementBehaviour
         if (transform.position != _targetPosition)
         {
             var direction = (_targetPosition - transform.position).normalized;
-            var distance = Vector3.Distance(_targetPosition, transform.position);
+            var oDistance = Vector3.Distance(_targetPosition, transform.position);
 
-            if (distance > 0.25f)
+            if (oDistance > 0.25f)
             {
-                if (_velocity == 0)
-                {
-                    _velocity = Player.instance.maxSpeed * 0.8f;
-                }
+                var player = _velocity == 0 && PlayerManager.instance ? PlayerManager.instance.GetClosestPlayer(transform.position, false) : null;
+                if (player) { _velocity = player.maxSpeed * 0.8f; }
 
-                _velocity += distance * Time.deltaTime;
+                _velocity += oDistance * Time.deltaTime;
                 _velocity = Mathf.Clamp(_velocity, 0, maxVelocity);
-                transform.position += direction * _velocity * Time.deltaTime;
+                transform.position += direction * (_velocity * Time.deltaTime);
             }
             else
             {
-                _velocity -= distance * Time.deltaTime;
+                _velocity -= oDistance * Time.deltaTime;
 
                 if (_velocity < 1)
                 {

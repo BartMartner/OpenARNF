@@ -1,8 +1,9 @@
 ﻿using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine.Events;
 
-public class Swooper : BaseMovementBehaviour
+public class Swooper : BaseMovementBehaviour, IPlacementGizmos, IEntryThreat
 {    
     public float swoopSpeed;
     public int rays = 3;
@@ -26,11 +27,11 @@ public class Swooper : BaseMovementBehaviour
     {
         if (!_swooping)
         {
-            var rayDirection = Quaternion.Euler(0, 0, swoopAngle) * transform.right; ;
-            for (int i = 0; i < rays; i++)
+            var rayDirection = Quaternion.Euler(0, 0, swoopAngle) * transform.right;
+            for (var i = 0; i < rays; i++)
             {
-                float angleMod = ((i / (rays - 1f)) * 2f) - 1f;
-                Vector3 direction = (Quaternion.AngleAxis(angleMod * rayArc / 2, Vector3.forward) * rayDirection).normalized;
+                var angleMod = ((i / (rays - 1f)) * 2f) - 1f;
+                var direction = (Quaternion.AngleAxis(angleMod * rayArc / 2, Vector3.forward) * rayDirection).normalized;
                 var hit = Physics2D.Raycast(transform.position, direction.normalized, checkDistance, LayerMask.GetMask("Player"));
                 if (hit)
                 {
@@ -59,7 +60,7 @@ public class Swooper : BaseMovementBehaviour
             while (timer < preSwoopDelay)
             {
                 var direction = -(targetPosition - transform.position).normalized;
-                var movement = direction * preSwoopSpeed * _slowMod * Time.deltaTime;
+                var movement = direction * (preSwoopSpeed * _slowMod * Time.deltaTime);
                 if (_controller2D)
                 {
                     _controller2D.Move(movement);
@@ -85,7 +86,7 @@ public class Swooper : BaseMovementBehaviour
 
         while (timer < time)
         {
-            var newPosition = origin + (transform.right * timer * swoopSpeed * _slowMod) + (Vector3.up * deltaY * Mathf.Sin(timer / time * Mathf.PI));
+            var newPosition = origin + transform.right * (timer * swoopSpeed * _slowMod) + (Vector3.up * (deltaY * Mathf.Sin(timer / time * Mathf.PI)));
             if (_controller2D)
             {
                 _controller2D.Move(newPosition - transform.position);
@@ -98,7 +99,7 @@ public class Swooper : BaseMovementBehaviour
             timer += Time.deltaTime;
             yield return null;
 
-            origin += transform.position - newPosition; //if colliison has thrown the swooper off course
+            origin += transform.position - newPosition; //if collision has thrown the swooper off course
         }
 
         if (onSwoopEnd != null)
@@ -111,13 +112,24 @@ public class Swooper : BaseMovementBehaviour
 
     public void OnDrawGizmosSelected()
     {
-        var rayDirection = Quaternion.Euler(0, 0, swoopAngle) * transform.right;
+        DrawPlacementGizmos(transform.position, transform.rotation);
+    }
 
-        for (int i = 0; i < rays; i++)
+    public void DescribeEntryThreats(in EntryThreatContext context, List<EntryThreat> threats)
+    {
+        var centre = Quaternion.Euler(0, 0, swoopAngle) * (context.rotation * Vector3.right);
+        EntryThreat.Fan(threats, context.origin, centre, rays, rayArc, checkDistance);
+    }
+
+    public void DrawPlacementGizmos(Vector3 origin, Quaternion rotation)
+    {
+        var rayDirection = Quaternion.Euler(0, 0, swoopAngle) * (rotation * Vector3.right);
+
+        for (var i = 0; i < rays; i++)
         {
-            float angleMod = ((i / (rays - 1f)) * 2f) - 1f;
-            Vector3 direction = (Quaternion.AngleAxis(angleMod * rayArc / 2, Vector3.forward) * rayDirection).normalized;
-            Debug.DrawLine(transform.position, transform.position + direction * checkDistance, Color.green);
+            var angleMod = ((i / (rays - 1f)) * 2f) - 1f;
+            var direction = (Quaternion.AngleAxis(angleMod * rayArc / 2, Vector3.forward) * rayDirection).normalized;
+            Debug.DrawLine(origin, origin + direction * checkDistance, Color.green);
         }
     }
 }

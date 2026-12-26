@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [CreateAssetMenu(fileName = "CloakingDevice", menuName = "Player Activated Items/Cloaking Device", order = 1)]
 public class CloakingDevice : PlayerActivatedItem
@@ -56,16 +54,16 @@ public class CloakingDevice : PlayerActivatedItem
 
     public void Activate()
     {
-        if (_player && !_player.cloaked)
+        if (_player && !_powers.cloaked)
         {
             _active = true;
-            _player.Cloak();
+            _powers.Cloak();
         }
     }
 
     public void Deactivate()
     {
-        if (_player) { _player.Decloak(_active); }
+        if (_player) { _powers.Decloak(_active); }
         _active = false;
     }
 
@@ -73,6 +71,6 @@ public class CloakingDevice : PlayerActivatedItem
 
     public override bool Usable()
     {
-        return base.Usable() && _player && !_player.cloaked;
+        return base.Usable() && _player && !_powers.cloaked;
     }
 }

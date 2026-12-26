@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [CreateAssetMenu(fileName = "NanoswarmGenerator", menuName = "Player Activated Items/Nanoswarm Generator", order = 1)]
 public class NanoswarmGenerator : PlayerActivatedItem
@@ -14,11 +12,11 @@ public class NanoswarmGenerator : PlayerActivatedItem
         if (Usable())
         {
             _player.energy -= energyCost;
-            _player.SpawnNanobot(_player.transform.position);
+            _followerGroup.SpawnNanobot(_player.transform.position);
 
             if (spawnSound)
             {
-                _player.PlayOneShot(spawnSound);
+                _animatorAudio.PlayOneShot(spawnSound);
             }
         }
     }

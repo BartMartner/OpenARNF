@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class ToggleBasedOnEnvEffect : MonoBehaviour, IAbstractDependantObject
 {
@@ -8,8 +6,8 @@ public class ToggleBasedOnEnvEffect : MonoBehaviour, IAbstractDependantObject
     public int priority;
     public int m_priority
     {
-        get { return priority; }
-        set { priority = value; }
+        get => priority;
+        set => priority = value;
     }
 
     public GameObject effectPresent;

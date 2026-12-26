@@ -6,6 +6,13 @@ using System.Collections.Generic;
 
 public static partial class Extensions
 {
+    /// <summary>Whether <paramref name="position"/> lies inside <paramref name="bounds"/> on x and y, ignoring z.</summary>
+    public static bool Contains2D(this Bounds bounds, Vector3 position)
+    {
+        return position.x >= bounds.min.x && position.x <= bounds.max.x &&
+               position.y >= bounds.min.y && position.y <= bounds.max.y;
+    }
+
     public static bool HasFlag(this Direction keys, Direction flag)
     {
         return (keys & flag) == flag;
@@ -89,7 +96,7 @@ public static partial class Extensions
 
     public static void AddRange<T>(this HashSet<T> hashSet, IEnumerable<T> range)
     {
-        foreach (T item in range)
+        foreach (var item in range)
         {
             hashSet.Add(item);
         }
@@ -97,12 +104,12 @@ public static partial class Extensions
 
     public static void Shuffle<T>(this IList<T> list)
     {
-        int n = list.Count;
+        var n = list.Count;
         while(n > 1)
         {
             n--;
-            int k = UnityEngine.Random.Range(0, n + 1);
-            T value = list[k];
+            var k = UnityEngine.Random.Range(0, n + 1);
+            var value = list[k];
             list[k] = list[n];
             list[n] = value;
         }
@@ -110,12 +117,12 @@ public static partial class Extensions
 
     public static void Shuffle<T>(this IList<T> list, MicrosoftRandom random)
     {
-        int n = list.Count;
+        var n = list.Count;
         while (n > 1)
         {
             n--;
-            int k = random.Range(0, n + 1);
-            T value = list[k];
+            var k = random.Range(0, n + 1);
+            var value = list[k];
             list[k] = list[n];
             list[n] = value;
         }
@@ -386,6 +393,17 @@ public static partial class Extensions
         return true;
     }
 
+    /// <summary>
+    /// Runs an iterator method to completion, discarding the yielded steps. Needed because iterator
+    /// methods do nothing until enumerated, so callers that don't care about stepping still have to drain them.
+    /// </summary>
+    public static void RunToCompletion(this IEnumerable routine)
+    {
+        foreach (var _ in routine)
+        {
+        }
+    }
+
     public static Vector2 randomInsideBounds(Bounds bounds)
     {
         var position = bounds.center;
@@ -471,9 +489,9 @@ public static partial class Extensions
         var pixelMatrix = new Color32[texture.width, texture.height];
         var i = 0;
 
-        for (int y = 0; y < texture.height; y++)
+        for (var y = 0; y < texture.height; y++)
         {
-            for (int x = 0; x < texture.width; x++)
+            for (var x = 0; x < texture.width; x++)
             {
                 pixelMatrix[x, y] = pixels[i];
                 i++;
@@ -489,9 +507,9 @@ public static partial class Extensions
         var pixelMatrix = new Color[texture.width, texture.height];
         var i = 0;
 
-        for (int y = 0; y < texture.height; y++)
+        for (var y = 0; y < texture.height; y++)
         {
-            for (int x = 0; x < texture.width; x++)
+            for (var x = 0; x < texture.width; x++)
             {
                 pixelMatrix[x, y] = pixels[i];
                 i++;

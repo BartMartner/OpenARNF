@@ -31,7 +31,7 @@ public static class PrefabLoader
             }
         }
 
-        DirectoryInfo dirInfo = new DirectoryInfo(path);
+        var dirInfo = new DirectoryInfo(path);
         FileInfo[] fileInf;
         if (includeSubDirectories)
         {
@@ -43,16 +43,16 @@ public static class PrefabLoader
         }
 
         //loop through directory loading the game object and checking if it has the component you want
-        List<T> prefabComponents = new List<T>();
-        foreach (FileInfo fileInfo in fileInf)
+        var prefabComponents = new List<T>();
+        foreach (var fileInfo in fileInf)
         {
-            string fullPath = fileInfo.FullName.Replace(@"\", "/");
-            string assetPath = "Assets" + fullPath.Replace(Application.dataPath, "");
-            GameObject prefab = AssetDatabase.LoadAssetAtPath(assetPath, typeof(GameObject)) as GameObject;
+            var fullPath = fileInfo.FullName.Replace(@"\", "/");
+            var assetPath = "Assets" + fullPath.Replace(Application.dataPath, "");
+            var prefab = AssetDatabase.LoadAssetAtPath(assetPath, typeof(GameObject)) as GameObject;
 
             if (prefab != null)
             {
-                T hasT = prefab.GetComponent<T>();
+                var hasT = prefab.GetComponent<T>();
                 if (hasT != null)
                 {
                     prefabComponents.Add(hasT);

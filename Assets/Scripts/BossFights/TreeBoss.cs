@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class TreeBoss : MonoBehaviour, IPausable
@@ -150,16 +149,18 @@ public class TreeBoss : MonoBehaviour, IPausable
     public IEnumerator FistPound()
     {
         _bottomActing = true;
-        var player = PlayerManager.instance.player1;
         _animator.Play("FistPound",0);
         yield return new WaitForSeconds(43f / 36f);
-        MainCamera.instance.Shake(cameraShakeTime, cameraShakeMagnitude, cameraShakeSpeed);
+        MainCamera.ShakeAt(transform.position, cameraShakeTime, cameraShakeMagnitude, cameraShakeSpeed);
 
         var counter = 7f / 36f;
         while (counter > 0)
         {
             counter -= Time.deltaTime;
-            if (player.controller2D.bottomEdge.touching) player.fatigued = true;
+            foreach (var player in PlayerManager.instance.players)
+            {
+                if (player.controller2D.bottomEdge.touching) player.SetFatigued();
+            }
             yield return null;
         }
         _bottomActing = false;
@@ -181,8 +182,8 @@ public class TreeBoss : MonoBehaviour, IPausable
         _animator.SetTrigger("TongueStart");
         yield return new WaitForSeconds(6f/18f);
 
-        var player = PlayerManager.instance.player1;
-        var tonguePos = new Vector2(player.position.x, transform.position.y + tongueYOffset);
+        var player = PlayerManager.instance.GetClosestPlayer(transform.position, false);
+        var tonguePos = new Vector2(player ? player.position.x : transform.position.x, transform.position.y + tongueYOffset);
         var rayCastResult = Physics2D.Raycast(tonguePos, Vector3.down, 2, LayerMask.GetMask("Door", "Default"));
         var spawnPoint = rayCastResult.point;
         
@@ -200,7 +201,7 @@ public class TreeBoss : MonoBehaviour, IPausable
             }
 
             tongueInstance = Instantiate(tongueTentaclePrefab, spawnPoint, Quaternion.identity);
-            var d = tongueInstance.GetComponent<ChildDamagable>();
+            var d = tongueInstance.GetComponent<ChildDamageable>();
             d.parent = _enemy;
         }
 

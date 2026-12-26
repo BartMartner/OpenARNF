@@ -8,22 +8,27 @@ using UnityEngine.SceneManagement;
 using Newtonsoft.Json;
 using CreativeSpore.SuperTilemapEditor;
 
-public class Room : MonoBehaviour
+public class Room : MonoBehaviour, IWfcSource
 {
-    public static Dictionary<string, Tileset> altSets = new Dictionary<string, Tileset>();
+    public static Dictionary<string, Tileset> altSets = new();
     public RoomInfo roomInfo;
     public XorShift random;
     public bool lockDownRoom;
     public bool showBounds;
 
+    public string sceneName => string.IsNullOrEmpty(roomInfo.sceneName) ? name : roomInfo.sceneName;
+    public EnvironmentType environmentType => roomInfo.environmentType;
+    public bool ignoreForWfc => roomInfo.roomType == RoomType.TransitionRoom;
+    public Int2D size => roomInfo.size;
+
     private bool _hasFadeAways;
-    public bool hasFadeAways { get { return _hasFadeAways; } }
+    public bool hasFadeAways => _hasFadeAways;
 
     public Bounds worldBounds
     {
         get
         {
-            Bounds wb = new Bounds();
+            var wb = new Bounds();
             var min = transform.position;
             min.x -= Constants.roomWidth * 0.5f;
             min.y -= Constants.roomHeight * 0.5f + (roomInfo.size.y - 1) * Constants.roomHeight;
@@ -37,13 +42,7 @@ public class Room : MonoBehaviour
     }
 
     private RoomAbstract _roomAbstract;
-    public RoomAbstract roomAbstract
-    {
-        get
-        {
-            return _roomAbstract;
-        }
-    }
+    public RoomAbstract roomAbstract => _roomAbstract;
 
     [HideInInspector]
     public RoomTransitionTrigger[] transitionTriggers;
@@ -101,16 +100,19 @@ public class Room : MonoBehaviour
             var playerStart = GameObject.FindGameObjectWithTag("PlayerStart");
             if (playerStart)
             {
-                Player.instance.transform.position = playerStart.transform.position;
+                foreach (var player in PlayerManager.instance.players)
+                {
+                   player.transform.position = playerStart.transform.position;
+                }
             }
         }
 
         var activeGame = SaveGameManager.activeGame;
-        var exterminator = (activeGame != null && activeGame.gameMode == GameMode.Exterminator);
-        var bossRush = (activeGame != null && activeGame.gameMode == GameMode.BossRush);
+        var exterminator = activeGame is { gameMode: GameMode.Exterminator };
+        var bossRush = activeGame is { gameMode: GameMode.BossRush };
         if (exterminator || bossRush)
         {
-            for (int i = 0; i < 2; i++) { yield return null; }
+            for (var i = 0; i < 2; i++) { yield return null; }
             //Give flesh lumps and other enemies a chance to be destroyed
 
             if (roomInfo.roomType == RoomType.StartingRoom || 
@@ -179,7 +181,7 @@ public class Room : MonoBehaviour
             }
         }
 
-        bool modifyTilemaps = _roomAbstract.useAltTileset || _roomAbstract.environmentalEffect != 0 || _roomAbstract.altPalette > 0;
+        var modifyTilemaps = _roomAbstract.useAltTileset || _roomAbstract.environmentalEffect != 0 || _roomAbstract.altPalette > 0;
 
         var envEffectName = _roomAbstract.environmentalEffect.ToString();
 
@@ -192,7 +194,7 @@ public class Room : MonoBehaviour
             }
 
             var underwater = Instantiate(Resources.Load<Water>("EnvironmentalEffects/UnderwaterEffect"), transform, false);
-            Vector2 size = roomAbstract.assignedRoomInfo.size.Vector2();
+            var size = roomAbstract.assignedRoomInfo.size.Vector2();
             underwater.transform.localScale = Vector3.one;
             var position = Vector2.zero;
             position.x += (size.x-1) * 12;
@@ -264,7 +266,7 @@ public class Room : MonoBehaviour
             {
                 foreach (var item in looseItems)
                 {
-                    Instantiate(Resources.Load<ActivatedItemPickUp>("MajorItemPickUps/" + item.item.ToString()), item.position, Quaternion.identity, transform);
+                    Instantiate(Resources.Load<ActivatedItemPickUp>("MajorItemPickUps/" + item.item), item.position, Quaternion.identity, transform);
                 }
             }
 
@@ -323,7 +325,7 @@ public class Room : MonoBehaviour
 
                 if (altPalette > 0 && environmentalEffect != EnvironmentalEffect.Heat)
                 {
-                    tilemap.Material = ResourcePrefabManager.instance.LoadMaterial("Materials/" + setName + "Alt" + altPalette); ;
+                    tilemap.Material = ResourcePrefabManager.instance.LoadMaterial("Materials/" + setName + "Alt" + altPalette);
                 }
 
                 if (!isBackground && environmentalEffect != 0)
@@ -364,7 +366,7 @@ public class Room : MonoBehaviour
             roomInfo.playerStartFacing = playerStart.transform.rotation == Quaternion.identity ? Direction.Right : Direction.Left;
         }
 
-        var data = JsonConvert.SerializeObject(roomInfo, Formatting.None, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
+        var data = JsonConvert.SerializeObject(roomInfo, Formatting.None, JsonSettings.write);
         var path = Constants.roomDataPath + roomInfo.sceneName + ".txt";
         File.WriteAllText(path, data);
         Debug.Log(roomInfo.sceneName + " data saved!");
@@ -374,7 +376,7 @@ public class Room : MonoBehaviour
     public void SetPermanentStateObjects()
     {
         var permanentStateObjects = GetComponentsInChildren<PermanentStateObject>(true);
-        int i = 0;
+        var i = 0;
         roomInfo.permanentStateObjectCount = permanentStateObjects.Length;
 
         foreach (var obj in permanentStateObjects)

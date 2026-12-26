@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using System.Collections.Generic;
 
 [RequireComponent(typeof(BoxCollider2D))]
@@ -7,7 +6,7 @@ public class CameraBoundsTrigger : MonoBehaviour
 {
     public bool transition = true;
     private BoxCollider2D _boxCollider2D;
-    private HashSet<Player> _playersPresent = new HashSet<Player>();
+    private HashSet<Player> _playersPresent = new();
     public CameraBoundsTrigger[] canExpand;
     public Vector2 windowOffset;
     public float zoom = 1;
@@ -109,10 +108,10 @@ public class CameraBoundsTrigger : MonoBehaviour
         bounds.size += boundSizeOffset;
         bounds.center += boundsPositionOffset;
 
-        Vector3 bottomLeft = new Vector3(bounds.min.x, bounds.min.y, 0);
-        Vector3 bottomRight = new Vector3(bounds.max.x, bounds.min.y, 0);
-        Vector3 topRight = new Vector3(bounds.max.x, bounds.max.y, 0);
-        Vector3 topLeft = new Vector3(bounds.min.x, bounds.max.y, 0);
+        var bottomLeft = new Vector3(bounds.min.x, bounds.min.y, 0);
+        var bottomRight = new Vector3(bounds.max.x, bounds.min.y, 0);
+        var topRight = new Vector3(bounds.max.x, bounds.max.y, 0);
+        var topLeft = new Vector3(bounds.min.x, bounds.max.y, 0);
 
         var color = Color.yellow * 0.5f;
         Debug.DrawLine(bottomLeft, bottomRight, color);
@@ -131,10 +130,10 @@ public class CameraBoundsTrigger : MonoBehaviour
         bounds.size += boundSizeOffset;
         bounds.center += boundsPositionOffset;
 
-        Vector3 bottomLeft = new Vector3(bounds.min.x, bounds.min.y, 0);
-        Vector3 bottomRight = new Vector3(bounds.max.x, bounds.min.y, 0);
-        Vector3 topRight = new Vector3(bounds.max.x, bounds.max.y, 0);
-        Vector3 topLeft = new Vector3(bounds.min.x, bounds.max.y, 0);
+        var bottomLeft = new Vector3(bounds.min.x, bounds.min.y, 0);
+        var bottomRight = new Vector3(bounds.max.x, bounds.min.y, 0);
+        var topRight = new Vector3(bounds.max.x, bounds.max.y, 0);
+        var topLeft = new Vector3(bounds.min.x, bounds.max.y, 0);
 
         var color = Color.yellow;
         Debug.DrawLine(bottomLeft, bottomRight, color);

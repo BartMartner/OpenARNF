@@ -1,13 +1,13 @@
-﻿using System;
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using Rewired;
 
-public class CoOpPlayer : MonoBehaviour, IDamageable, IPausable, IHasTeam
+public class CoOpPlayer : MonoBehaviour, IDamageable, IPausable, IHasTeam, IReceivesStatusEffects
 {
     public Player owner { get; private set; }
-    public Vector3 spawnOffset
+    private PlayerAttack _ownerAttack;
+
+    private Vector3 spawnOffset
     {
         get
         {
@@ -30,12 +30,12 @@ public class CoOpPlayer : MonoBehaviour, IDamageable, IPausable, IHasTeam
         }
     }
 
-    public Rewired.Player controller { get; set; }
+    public IPlayerInput controller { get; set; }
 
     private LineRenderer _teleportTrail;
     private bool _flashing;
     private bool _spawning;
-    private bool _justAttacked = false;
+    private bool _justAttacked;
     private SpriteRenderer[] _renderers;
     private Controller2D _controller2D;
     private AudioSource _audioSource;
@@ -43,16 +43,16 @@ public class CoOpPlayer : MonoBehaviour, IDamageable, IPausable, IHasTeam
     private float _offScreenTime;
     private bool _aegisActive;
 
-    new public Collider2D collider2D { get { return _controller2D.collider2D; } }
+    public Collider2D collider2D => _controller2D.collider2D;
 
     public DamageableState state
     {
-        get { return DamageableState.Alive; }
-        set { state = value; }
+        get => DamageableState.Alive;
+        set => state = value;
     }
 
-    public bool targetable { get { return true; } }
-    public Vector3 position { get { return transform.position; } }
+    public bool targetable => true;
+    public Vector3 position => transform.position;
 
     public Team team
     {
@@ -68,10 +68,7 @@ public class CoOpPlayer : MonoBehaviour, IDamageable, IPausable, IHasTeam
             }
         }
 
-        set
-        {
-            Debug.LogWarning("Set on CoOpPlayer not implemented.");
-        }
+        set => Debug.LogWarning("Set on CoOpPlayer not implemented.");
     }
 
     private void Awake()
@@ -92,14 +89,15 @@ public class CoOpPlayer : MonoBehaviour, IDamageable, IPausable, IHasTeam
         }
     }
 
-    public void JumpToPlayer()
+    public void JumpToPlayer(Player player)
     {
-        if (owner) { transform.position = owner.transform.position + spawnOffset; }
+        if (owner && player == owner) { transform.position = owner.transform.position + spawnOffset; }
     }
 
-    public void Spawn(Player player, Rewired.Player controller)
+    public void Spawn(Player player, IPlayerInput controller)
     {
         owner = player;
+        _ownerAttack = player.GetComponent<PlayerAttack>();
         this.controller = controller;
         StartCoroutine(SpawnRoutine());
     }
@@ -163,10 +161,10 @@ public class CoOpPlayer : MonoBehaviour, IDamageable, IPausable, IHasTeam
 
         _controller2D.enabled = true;
 
-        float moveXAxis = controller.GetAxis("CoOpMoveHorizontal");
-        float moveYAxis = controller.GetAxis("CoOpMoveVertical");
-        float shootXAxis = controller.GetAxis("CoOpShootHorizontal");
-        float shootYAxis = controller.GetAxis("CoOpShootVertical");
+        var moveXAxis = controller.GetAxis("CoOpMoveHorizontal");
+        var moveYAxis = controller.GetAxis("CoOpMoveVertical");
+        var shootXAxis = controller.GetAxis("CoOpShootHorizontal");
+        var shootYAxis = controller.GetAxis("CoOpShootVertical");
         
         if(owner.confused)
         {
@@ -192,15 +190,15 @@ public class CoOpPlayer : MonoBehaviour, IDamageable, IPausable, IHasTeam
         if (!_justAttacked && shotMag > deadZone)
         {
             _audioSource.pitch = 1.5f;
-            _audioSource.PlayOneShot(owner.attackSound, 0.75f);
-            var stats = new ProjectileStats(owner.projectileStats);
+            _audioSource.PlayOneShot(_ownerAttack.attackSound, 0.75f);
+            var stats = new ProjectileStats(_ownerAttack.projectileStats);
             stats.damage = stats.damage * 0.75f;
             stats.size = stats.size * 0.75f;
             stats.canOpenDoors = false;
 
-            if (owner.arcShots > 0)
+            if (_ownerAttack.arcShots > 0)
             {
-                ProjectileManager.instance.ArcShoot(stats, transform.position, shotDirection, owner.arcShots, owner.fireArc);
+                ProjectileManager.instance.ArcShoot(stats, transform.position, shotDirection, _ownerAttack.arcShots, _ownerAttack.fireArc);
             }
             else
             {
@@ -240,7 +238,7 @@ public class CoOpPlayer : MonoBehaviour, IDamageable, IPausable, IHasTeam
     private IEnumerator JustAttacked()
     {
         _justAttacked = true;
-        yield return new WaitForSeconds(owner.attackDelay);
+        yield return new WaitForSeconds(_ownerAttack.attackDelay);
         _justAttacked = false;
         _audioSource.pitch = 1f;
     }
@@ -372,12 +370,7 @@ public class CoOpPlayer : MonoBehaviour, IDamageable, IPausable, IHasTeam
             PlayerManager.instance.CalculateCoOpDamageMod();
         }
     }
-
-    public void ApplyStatusEffect(StatusEffect statusEffect, Team team)
-    {
-        owner.ApplyStatusEffect(statusEffect, team);
-    }
-
+    
     public void ApplyStatusEffects(IEnumerable<StatusEffect> statusEffects, Team team)
     {
         owner.ApplyStatusEffects(statusEffects, team);

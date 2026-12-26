@@ -1,9 +1,8 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
-public class VerticalPacer : BaseMovementBehaviour
+public class VerticalPacer : BaseMovementBehaviour, IPlacementGizmos, IEntryThreat
 {
     public float speed = 5f;
     public bool up;
@@ -19,7 +18,7 @@ public class VerticalPacer : BaseMovementBehaviour
     protected void Awake()
     {
         _controller2D = GetComponent<Controller2D>();
-        SetPaceRangeCentered();
+        _lastDirectionFlipPosition = transform.position + (up ? -1 : 1) * transform.up* range * 0.5f;
 
         if(!_controller2D && range <= 0)
         {
@@ -29,7 +28,7 @@ public class VerticalPacer : BaseMovementBehaviour
 
     public void Update()
     {
-        bool changeDirection = false;
+        bool changeDirection;
 
         if (_controller2D)
         {
@@ -38,39 +37,43 @@ public class VerticalPacer : BaseMovementBehaviour
                 return;
             }
 
-            _controller2D.Move((up ? transform.up : -transform.up) * speed * _slowMod * Time.deltaTime);
+            _controller2D.Move((up ? transform.up : -transform.up) * (speed * _slowMod * Time.deltaTime));
 
             changeDirection = (up && _controller2D.topEdge.touching) || (!up && _controller2D.bottomEdge.touching) || (range > 0 && Vector3.Distance(transform.position, _lastDirectionFlipPosition) > range);
         }
         else
         {
-            transform.position += (up ? transform.up : -transform.up) * speed * _slowMod * Time.deltaTime;
+            transform.position += (up ? transform.up : -transform.up) * (speed * _slowMod * Time.deltaTime);
             changeDirection = (range > 0 && Vector3.Distance(transform.position, _lastDirectionFlipPosition) > range);
         }
 
-        if (changeDirection)
-        {
-            onChangeDirection.Invoke();
-            up = !up;
-            _lastDirectionFlipPosition = transform.position;
-        }
-    }
-
-    public void SetPaceRangeCentered()
-    {
-        _lastDirectionFlipPosition = transform.position + (up ? -1 : 1) * transform.up* range * 0.5f;
+        if (!changeDirection) return;
+        onChangeDirection.Invoke();
+        up = !up;
+        _lastDirectionFlipPosition = transform.position;
     }
 
     private void OnDrawGizmosSelected()
     {
-        if(range > 0)
-        {
-            var up = transform.position + transform.up * 0.5f * range;
-            var down = transform.position - transform.up * 0.5f * range;
-            Debug.DrawLine(transform.position, up);
-            Debug.DrawLine(up - Vector3.right * 0.5f, up + Vector3.right * 0.5f);
-            Debug.DrawLine(transform.position, down);
-            Debug.DrawLine(down - Vector3.right * 0.5f, down + Vector3.right * 0.5f);
-        }
+        DrawPlacementGizmos(transform.position, transform.rotation);
+    }
+
+    public void DrawPlacementGizmos(Vector3 origin, Quaternion rotation)
+    {
+        if (range <= 0) { return; }
+
+        var axis = rotation * Vector3.up;
+        var gizmoUp = origin + axis * 0.5f * range;
+        var gizmoDown = origin - axis * 0.5f * range;
+        Debug.DrawLine(origin, gizmoUp);
+        Debug.DrawLine(gizmoUp - Vector3.right * 0.5f, gizmoUp + Vector3.right * 0.5f);
+        Debug.DrawLine(origin, gizmoDown);
+        Debug.DrawLine(gizmoDown - Vector3.right * 0.5f, gizmoDown + Vector3.right * 0.5f);
+    }
+
+    public void DescribeEntryThreats(in EntryThreatContext context, List<EntryThreat> threats)
+    {
+        var axis = context.rotation * Vector3.up;
+        threats.Add(EntryThreat.Heading(this, context.origin, up ? axis : -axis));
     }
 }

@@ -1,7 +1,4 @@
-﻿using CreativeSpore.SuperTilemapEditor;
-using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
+﻿using System.Collections;
 using UnityEngine;
 
 public class AdvancedMolemanShooter : AdvancedAI

@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class SetParticlesByEnvironment : MonoBehaviour, IAbstractDependantObject
 {
@@ -27,7 +25,7 @@ public class SetParticlesByEnvironment : MonoBehaviour, IAbstractDependantObject
         if (underwaterSprites != null)
         {
             var tsa = _particleSystem.textureSheetAnimation;
-            for (int i = 0; i < underwaterSprites.Length; i++)
+            for (var i = 0; i < underwaterSprites.Length; i++)
             {
                 if (i < tsa.spriteCount) { tsa.SetSprite(i, underwaterSprites[i]); }
                 else

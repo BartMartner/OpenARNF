@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class UpDog : Follower
@@ -153,7 +152,7 @@ public class UpDog : Follower
                 if (closestEnemy && grounded)
                 {
                     growl.SetActive(true);
-                    _growlDamageTrigger.damage = growlDamage * player.damageMultiplier;
+                    _growlDamageTrigger.damage = growlDamage * _stats.damageMultiplier;
                     var direction = (closestEnemy.position - transform.position).normalized;
                     _animator.SetBool("Growling", true);
                     _animator.SetFloat("GrowlX", Mathf.Abs(direction.x));
@@ -346,8 +345,9 @@ public class UpDog : Follower
         }
     }
 
-    public void OnTransitionComplete()
+    public void OnTransitionComplete(Player p)
     {
+        if (p != player) return;
         StopAllCoroutines();
         Spawn(true);        
     }

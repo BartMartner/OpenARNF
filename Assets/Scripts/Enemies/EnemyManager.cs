@@ -1,12 +1,11 @@
 ﻿using UnityEngine;
-using System.Collections;
 using System.Collections.Generic;
 
 [DisallowMultipleComponent]
 public class EnemyManager : MonoBehaviour 
 {
     public static EnemyManager instance;
-    public List<Enemy> enemies = new List<Enemy>();
+    public List<Enemy> enemies = new();
 
     public List<ChaseAndOrbit> orbitalEnemies;
 
@@ -57,7 +56,7 @@ public class EnemyManager : MonoBehaviour
         var lowestSqrMagnitude = float.MaxValue;
         Enemy closest = null;
 
-        for (int i = 0; i < enemies.Count; i++)
+        for (var i = 0; i < enemies.Count; i++)
         {
             var enemy = enemies[i];
             if (enemy.state == DamageableState.Alive && !enemy.notTargetable)
@@ -88,7 +87,7 @@ public class EnemyManager : MonoBehaviour
         Enemy closest = null;
         Enemy enemy;
 
-        for (int i = 0; i < enemies.Count; i++)
+        for (var i = 0; i < enemies.Count; i++)
         {
             enemy = enemies[i];
             if (enemy.state == DamageableState.Alive)
@@ -112,7 +111,7 @@ public class EnemyManager : MonoBehaviour
         Enemy closest = null;
         Enemy enemy;
 
-        for (int i = 0; i < enemies.Count; i++)
+        for (var i = 0; i < enemies.Count; i++)
         {
             enemy = enemies[i];
 
@@ -153,7 +152,7 @@ public class EnemyManager : MonoBehaviour
 
     private void AssignOrbitalOffsets()
     {
-        for (int i = 0; i < orbitalEnemies.Count; i++)
+        for (var i = 0; i < orbitalEnemies.Count; i++)
         {
             orbitalEnemies[i].offsetRatio = (float)i / orbitalEnemies.Count;
         }

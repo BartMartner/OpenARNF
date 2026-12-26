@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -44,8 +43,8 @@ public class ProjectileStats
     public AudioClip shootSound;
     public bool spawnCreep;
     public CreepStats creepStats;
-    public List<StatusEffect> statusEffects = new List<StatusEffect>();
-    public List<ProjectileChildEffect> childEffects = new List<ProjectileChildEffect>();
+    public List<StatusEffect> statusEffects = new();
+    public List<ProjectileChildEffect> childEffects = new();
     public Action<IDamageable> onHurt;
 
     [HideInInspector]

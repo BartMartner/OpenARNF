@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.Events;
 
 public abstract class PermanentStateObject : MonoBehaviour, IAbstractDependantObject
@@ -13,15 +11,15 @@ public abstract class PermanentStateObject : MonoBehaviour, IAbstractDependantOb
     public int priority;
     public int m_priority
     {
-        get { return priority; }
-        set { priority = value; }
+        get => priority;
+        set => priority = value;
     }
 
     protected bool softFail;
 
     public virtual void CompareWithAbstract(RoomAbstract roomAbstract)
     {
-        int state = 0;
+        var state = 0;
 
         if (roomAbstract.permanentStateObjectGlobalIds.Count > localID && SaveGameManager.activeGame != null)
         {

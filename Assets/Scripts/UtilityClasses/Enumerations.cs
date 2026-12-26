@@ -1,6 +1,4 @@
-﻿using UnityEngine;
-using System.Collections;
-using System;
+﻿using System;
 
 /// <summary>
 /// For [Flag] enums, 0 can count as none, nothing or null and be checked in code that way, 

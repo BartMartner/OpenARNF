@@ -17,29 +17,28 @@ public class ShrineWindow : MonoBehaviour
     private bool _postInitializeDelay;
     private bool _donatingScrap;
 
-    public bool donatingScrap
-    {
-        get { return _donatingScrap; }
-    }
+    public bool donatingScrap => _donatingScrap;
 
     private ItemPrice _price;
     private Player _player;
+    private PlayerWallet _wallet;
+    private PlayerItems _items;
 
     private float _lastOptionChangeDelay;
     private float _optionChangeDelay;
 
-    public ShrineEffects[] badEffects = new ShrineEffects[]
-    {
-        new ShrineEffects //Decrease all stats by 1
+    private readonly ShrineEffects[] _badEffects = {
+        new() //Decrease all stats by 1
         {
             outcome = (p) => { return Outcome.Negative; },
             immediateEffect = (player) =>
             {
+                var items = player.GetComponent<PlayerItems>();
                 foreach (var stat in Constants.allStatModules)
                 {
-                    player.ModifyMinorItemCollection(stat, -1, false);
+                    items.ModifyMinorItemCollection(stat, -1, false);
                 }
-                if(player.onCollectItem != null) { player.onCollectItem(); }
+                if(items.onCollectItem != null) { items.onCollectItem(); }
 
                 return  "I curse you with weakness in all ways, Fight Smith " + SaveGameManager.fightNumber + ".";
             },
@@ -55,16 +54,14 @@ public class ShrineWindow : MonoBehaviour
         ShrineEffects.nothing,
     };
 
-    public ShrineEffects[] neutralEffects = new ShrineEffects[]
-    {
+    private readonly ShrineEffects[] _neutralEffects = {
         ShrineEffects.shuffleStats,
         ShrineEffects.rerollNonTraversalArtifact,
         ShrineEffects.redistributeArchaicScrap,
         ShrineEffects.statsToScap,
     };
 
-    public ShrineEffects[] goodEffects = new ShrineEffects[]
-    {
+    private readonly ShrineEffects[] _goodEffects = {
         ShrineEffects.fullEnergy,
         ShrineEffects.fullHealth,
         ShrineEffects.ModifyRandomStat(1),
@@ -77,11 +74,6 @@ public class ShrineWindow : MonoBehaviour
         ShrineEffects.AddTempMod(PlayerStatType.ShotSize, 0.1f),
         ShrineEffects.increaseAllStats,
     };
-
-    public void OnEnable()
-    {
-        _player = PlayerManager.instance.player1;
-    }
 
     public void Update()
     {
@@ -111,7 +103,7 @@ public class ShrineWindow : MonoBehaviour
 
             var selectedScrapType = scrapDonators[_selectedOption].scrapType;
             var amount = _price[selectedScrapType];
-            var maxScrap = _player.GetScrap(selectedScrapType);
+            var maxScrap = _wallet.GetScrap(selectedScrapType);
             if (amount > 0 && GetHorizontalButton("UILeft"))
             {
                 amount--;
@@ -138,9 +130,9 @@ public class ShrineWindow : MonoBehaviour
             }
         }
 
-        for (int i = 0; i < scrapDonators.Length; i++)
+        for (var i = 0; i < scrapDonators.Length; i++)
         {
-            if (scrapDonators[i].isActiveAndEnabled) { scrapDonators[i].Refresh(i == _selectedOption, _price); }
+            if (scrapDonators[i].isActiveAndEnabled) { scrapDonators[i].Refresh(i == _selectedOption, _price, _player.GetComponent<PlayerWallet>()); }
         }
     }
 
@@ -222,20 +214,20 @@ public class ShrineWindow : MonoBehaviour
 
                 if ((totalSpecialScrap == 0 && _price.grayScrapCost <= 2)  || (unholy && !holy))
                 {
-                    effect = badEffects[Random.Range(0, badEffects.Length)];
+                    effect = _badEffects[Random.Range(0, _badEffects.Length)];
                 }
                 else if (roll < 0.666f)
                 {
-                    effect = neutralEffects[Random.Range(0, neutralEffects.Length)];
+                    effect = _neutralEffects[Random.Range(0, _neutralEffects.Length)];
                 }
                 else
                 {
-                    effect = goodEffects[Random.Range(0, goodEffects.Length)];
+                    effect = _goodEffects[Random.Range(0, _goodEffects.Length)];
                 }
             }
         }
 
-        MajorItem itemReward = MajorItem.None;
+        var itemReward = MajorItem.None;
         if (effect.possibleItemRewards != null)
         {
             var possibleItems = CleanItemPool(effect.possibleItemRewards);
@@ -351,7 +343,7 @@ public class ShrineWindow : MonoBehaviour
 
         //effect start animation complete
 
-        string result = effect.immediateEffect == null ? string.Empty : effect.immediateEffect(_player);
+        var result = effect.immediateEffect == null ? string.Empty : effect.immediateEffect(_player);
 
         if(result == string.Empty && effect.possibleItemRewards != null)
         {
@@ -360,9 +352,9 @@ public class ShrineWindow : MonoBehaviour
 
         if (outcome == Outcome.Negative)
         {
-            _player.PlayOneShot(_player.hurtSound);
-            _player.StartFlash(5, 0.2f, Constants.damageFlashColor, 0.5f, false);
-            if (effect.teleportationEffect == null) { _player.fatigued = true; }
+            _player.animatorAudio.PlayOneShot(_player.hurtSound);
+            _player.flasher.StartFlash(5, 0.2f, Constants.damageFlashColor, 0.5f, false);
+            if (effect.teleportationEffect == null) { _player.SetFatigued();}
         }
 
         NPCDialogueManager.instance.dialogueScreen.SetDialogue(result);
@@ -370,13 +362,12 @@ public class ShrineWindow : MonoBehaviour
         if(itemReward != MajorItem.None)
         {
             yield return new WaitForSeconds(2f);
-            MajorItemInfo itemInfo = new MajorItemInfo() { fullName = "Error", description = "Error" };
-            ItemManager.items.TryGetValue(itemReward, out itemInfo);
+            ItemManager.items.TryGetValue(itemReward, out var itemInfo);
 
-            if (itemInfo.isActivatedItem && _player.activatedItem)
+            if (itemInfo.isActivatedItem && _items.activatedItem)
             {
-                Vector3 openSpot = _player.transform.position;
-                var activeItems = FindObjectsOfType<ActivatedItemPickUp>().ToList();
+                var openSpot = _player.transform.position;
+                var activeItems = FindObjectsByType<ActivatedItemPickUp>().ToList();
                 foreach (var t in _shrineInfo.activatedItemSpots)
                 {
                     if (!activeItems.Find((i) => i.transform.position == t.position))
@@ -385,12 +376,12 @@ public class ShrineWindow : MonoBehaviour
                         break;
                     }
                 }
-                var currentRoom = LayoutManager.CurrentRoom ?? FindObjectOfType<Room>();
-                _player.DropEquippedActiveItem(openSpot, currentRoom, false);
+                var currentRoom = LayoutManager.instance.RoomFor(_player) ?? FindAnyObjectByType<Room>();
+                _items.DropEquippedActiveItem(openSpot, currentRoom, false);
             }
 
-            if (ItemCollectScreen.instance) { ItemCollectScreen.instance.Show(itemInfo); }
-            _player.CollectMajorItem(itemReward);
+            if (ItemCollectScreen.instance) { ItemCollectScreen.instance.Show(itemInfo, _player); }
+            _items.CollectMajorItem(itemReward);
             yield return new WaitForSeconds(0.25f);
             while (ItemCollectScreen.instance.visible) { yield return null; }
         }
@@ -423,7 +414,7 @@ public class ShrineWindow : MonoBehaviour
 
         yield return new WaitForSeconds(animationTime); //wait for animation and to avoid input to close the ItemCollectScreen from buying items or closing the dialogue
 
-        bool achievement = false;
+        var achievement = false;
         var scrapDonated = activeSlot != null ? activeSlot.scrapDonated[CurrencyType.Gray] : 0;
 
         if (scrapDonated >= 27 && AchievementManager.instance.TryEarnAchievement(AchievementID.LilTyr)) { achievement = true; }
@@ -459,7 +450,7 @@ public class ShrineWindow : MonoBehaviour
         }
         else
         {
-            Initialize(_shrineInfo);
+            Initialize(_shrineInfo, _player);
         }
 
         if (SaveGameManager.instance) SaveGameManager.instance.Save();
@@ -468,7 +459,7 @@ public class ShrineWindow : MonoBehaviour
     public List<MajorItem> CleanItemPool(List<MajorItem> items)
     {
         var cleanedPool = new List<MajorItem>();
-        for (int i = 0; i < items.Count; i++)
+        for (var i = 0; i < items.Count; i++)
         {
             var item = items[i];
             if (PlayerManager.instance.itemsCollected.Contains(item)) { continue; }
@@ -487,8 +478,12 @@ public class ShrineWindow : MonoBehaviour
         return cleanedPool;
     }
 
-    public void Initialize(ShrineInfo shrineInfo)
+    public void Initialize(ShrineInfo shrineInfo, Player player)
     {
+        _player = player;
+        _wallet = player.GetComponent<PlayerWallet>();
+        _items = player.GetComponent<PlayerItems>();
+        currencyTracker.GetComponent<CurrencyTracker>().player = player;
         _price = new ItemPrice(0, 0, 0, 0);
         _shrineInfo = shrineInfo;
         _shrineInfo.Initialize();
@@ -496,9 +491,9 @@ public class ShrineWindow : MonoBehaviour
 
         window.gameObject.SetActive(true);
 
-        for (int i = 0; i < scrapDonators.Length; i++)
+        for (var i = 0; i < scrapDonators.Length; i++)
         {
-            if (scrapDonators[i].isActiveAndEnabled) { scrapDonators[i].Refresh(i == _selectedOption, _price); }
+            if (scrapDonators[i].isActiveAndEnabled) { scrapDonators[i].Refresh(i == _selectedOption, _price, _player.GetComponent<PlayerWallet>()); }
         }
 
         StartCoroutine(PostInitializeDelay());

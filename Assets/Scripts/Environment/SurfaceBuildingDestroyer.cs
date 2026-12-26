@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class SurfaceBuildingDestroyer : PermanentStateObject
@@ -40,11 +39,11 @@ public class SurfaceBuildingDestroyer : PermanentStateObject
     private IEnumerator WaitDestroy()
     {
         yield return new WaitForSeconds(Random.Range(1, 2.5f));
-        while (Mathf.Abs(transform.position.x - MainCamera.instance.transform.position.x) > 150) yield return null;
+        while (Mathf.Abs(transform.position.x - MainCamera.Nearest(transform.position).transform.position.x) > 150) yield return null;
         SaveState(_state);
         _animator.SetTrigger("Destroy");
         yield return new WaitForSeconds(0.5f);
-        MainCamera.instance.Shake(0.75f, 0.1f, 4);
+        MainCamera.ShakeAt(transform.position, 0.75f, 0.1f, 4);
     }
 
     public override void SetStateFromSave(int state)

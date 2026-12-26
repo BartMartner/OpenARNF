@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "EnergyAxe", menuName = "Player Activated Items/Energy Axe", order = 1)]
@@ -38,14 +37,14 @@ public class EnergyAxe : PlayerActivatedItem
 
         if (shootSound)
         {
-            _player.PlayOneShot(shootSound);
+            _animatorAudio.PlayOneShot(shootSound);
         }
 
-        _statsCopy.damage = stats.damage * _player.damageMultiplier;
+        _statsCopy.damage = stats.damage * _stats.damageMultiplier;
         _statsCopy.gravity = _player.gravityFlipped ? -stats.gravity : stats.gravity;
-        _statsCopy.size = _player.projectileStats.size + _player.projectileStats.sizePerSecond * 0.5f;
+        _statsCopy.size = _attack.projectileStats.size + _attack.projectileStats.sizePerSecond * 0.5f;
         ProjectileManager.instance.Shoot(_statsCopy, _player.transform.position, direction);
-        yield return new WaitForSeconds(_player.attackDelay * 0.5f);
+        yield return new WaitForSeconds(_attack.attackDelay * 0.5f);
 
         _coroutine = null;
         _active = false;

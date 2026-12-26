@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [CreateAssetMenu(fileName = "HTSChip", menuName = "Player Activated Items/HTS Chip", order = 1)]
 public class HTSChip : PlayerActivatedItem
@@ -33,10 +31,10 @@ public class HTSChip : PlayerActivatedItem
             _timer = 0;
             if (_player.Hurt(1))
             {
-                _player.GainScrap(CurrencyType.Gray, 1);
+                _wallet.GainScrap(CurrencyType.Gray, 1);
                 if (sound)
                 {
-                    _player.PlayOneShot(sound);
+                    _animatorAudio.PlayOneShot(sound);
                 }
             }
         }

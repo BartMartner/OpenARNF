@@ -1,6 +1,5 @@
 ﻿using UnityEngine;
 using System.Collections;
-using Rewired;
 
 public class ScreenState : MonoBehaviour
 {    
@@ -9,12 +8,12 @@ public class ScreenState : MonoBehaviour
     public bool useSystemPlayer;
 
     private bool _visible;
-    public bool visible { get { return _visible; } }
+    public bool visible => _visible;
 
-    protected Rewired.Player _controller;
-    public Rewired.Player controller
+    protected IPlayerInput _controller;
+    public IPlayerInput controller
     {
-        get { return _controller; }
+        get => _controller;
         set
         {
             _controller = value;
@@ -30,7 +29,7 @@ public class ScreenState : MonoBehaviour
     {
         if (_controller == null)
         {
-            _controller = useSystemPlayer ? ReInput.players.SystemPlayer : ReInput.players.GetPlayer(0);
+            _controller = useSystemPlayer ? GameInput.systemPlayer : GameInput.GetPlayer(0);
         }
     }
 

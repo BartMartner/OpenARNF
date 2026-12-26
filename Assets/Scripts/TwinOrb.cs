@@ -1,9 +1,10 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class TwinOrb : TrailFollower
 {
+    private static readonly int Aiming = Animator.StringToHash("Aiming");
+    private static readonly int Shoot1 = Animator.StringToHash("Shoot");
     private Animator _animator;
 
     private void Awake()
@@ -14,20 +15,13 @@ public class TwinOrb : TrailFollower
     public override IEnumerator Start()
     {
         yield return base.Start();
-        player.onBolt += Shoot;
+        _attack.onBolt += Shoot;
     }
 
     public override void Update()
     {
         base.Update();
-        if (player.spiderForm)
-        {
-            _animator.SetFloat("Aiming", 0);
-        }
-        else
-        {
-            _animator.SetFloat("Aiming", player.aiming);
-        }
+        _animator.SetFloat(Aiming, player.spiderForm ? 0 : _aiming.aim);
     }
 
     public void Shoot(ProjectileStats stats, AimingInfo aimingInfo, int arcShots, float fireArc)
@@ -36,7 +30,7 @@ public class TwinOrb : TrailFollower
         var statsCopy = new ProjectileStats(stats);
         statsCopy.canOpenDoors = false;
 
-        _animator.SetTrigger("Shoot");
+        _animator.SetTrigger(Shoot1);
 
         if (arcShots > 0)
         {
@@ -50,7 +44,7 @@ public class TwinOrb : TrailFollower
 
     public override void OnDestroy()
     {
-        player.onBolt -= Shoot;
+        if (_attack) { _attack.onBolt -= Shoot; }
         base.OnDestroy();
     }
 }

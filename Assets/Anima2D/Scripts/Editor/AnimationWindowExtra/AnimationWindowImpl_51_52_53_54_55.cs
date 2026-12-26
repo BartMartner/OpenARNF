@@ -8,10 +8,22 @@ namespace Anima2D
 {
 	public class AnimationWindowImpl_51_52_53_54_55 : IAnimationWindowImpl
 	{
-		protected Type m_AnimationWindowType = typeof(EditorWindow).Assembly.GetType("UnityEditor.AnimationWindow");
-		protected Type m_AnimationWindowStateType = typeof(EditorWindow).Assembly.GetType("UnityEditorInternal.AnimationWindowState");
-		protected Type m_AnimationKeyTimeType = typeof(EditorWindow).Assembly.GetType("UnityEditorInternal.AnimationKeyTime");
-		protected Type m_AnimEditorType = typeof(EditorWindow).Assembly.GetType("UnityEditor.AnimEditor");
+		protected Type m_AnimationWindowType = FindEditorType("UnityEditor.AnimationWindow");
+		protected Type m_AnimationWindowStateType = FindEditorType("UnityEditorInternal.AnimationWindowState");
+		protected Type m_AnimationKeyTimeType = FindEditorType("UnityEditorInternal.AnimationKeyTime");
+		protected Type m_AnimEditorType = FindEditorType("UnityEditor.AnimEditor");
+
+		// Unity 6000.6 moved the animation window into UnityEditor.AnimationWindowModule.
+		static Type FindEditorType(string fullName)
+		{
+			foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+			{
+				var type = assembly.GetType(fullName);
+				if (type != null)
+					return type;
+			}
+			return null;
+		}
 
 		FieldInfo m_AnimEditorField = null;
 		FieldInfo m_StateField = null;

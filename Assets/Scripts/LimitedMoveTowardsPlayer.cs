@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 
 public class LimitedMoveTowardsPlayer : MonoBehaviour
 { 
@@ -14,7 +13,9 @@ public class LimitedMoveTowardsPlayer : MonoBehaviour
 	
 	void LateUpdate ()
     {
-        var direction = (Player.instance.transform.position - transform.position).normalized;
+        var player = PlayerManager.instance ? PlayerManager.instance.GetClosestPlayer(transform.position, false) : null;
+        if (!player) return;
+        var direction = (player.transform.position - transform.position).normalized;
         transform.position += direction * speed * Time.deltaTime;
         var distanceFromOriginal = Vector3.Distance(transform.localPosition, _originalLocalPosition);
         if (distanceFromOriginal > maxDistance)

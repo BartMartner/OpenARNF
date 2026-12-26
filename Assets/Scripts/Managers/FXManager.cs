@@ -30,8 +30,8 @@ public class FXManager : MonoBehaviour
     public AudioClip[] shringSounds;
     public AudioClip[] acidSounds;
     public AudioClip[] splashSounds;
-    private Dictionary<FXType, List<FX>> _fx = new Dictionary<FXType, List<FX>>();
-    private List<Creep> _creeps = new List<Creep>();    
+    private Dictionary<FXType, List<FX>> _fx = new();
+    private List<Creep> _creeps = new();    
 
     private Collider2D[] _hitResults = new Collider2D[5];
 
@@ -153,7 +153,7 @@ public class FXManager : MonoBehaviour
             }
 
             Creep creep = null;
-            for (int i = 0; i < _creeps.Count; i++)
+            for (var i = 0; i < _creeps.Count; i++)
             {
                 if (!_creeps[i].gameObject.activeInHierarchy)
                 {
@@ -205,7 +205,7 @@ public class FXManager : MonoBehaviour
         {
             FX fx = null;
 
-            for (int i = 0; i < fxList.Count; i++)
+            for (var i = 0; i < fxList.Count; i++)
             {
                 if (!fxList[i].gameObject.activeInHierarchy)
                 {
@@ -286,7 +286,7 @@ public class FXManager : MonoBehaviour
         {
             FX fx = null;
 
-            for (int i = 0; i < fxList.Count; i++)
+            for (var i = 0; i < fxList.Count; i++)
             {
                 if (!fxList[i].gameObject.activeInHierarchy)
                 {
@@ -319,11 +319,11 @@ public class FXManager : MonoBehaviour
         {
             var delay = new WaitForSeconds(time / (float)amount);
 
-            for (int a = 0; a < amount; a++)
+            for (var a = 0; a < amount; a++)
             {
                 FX fx = null;
 
-                for (int i = 0; i < fxList.Count; i++)
+                for (var i = 0; i < fxList.Count; i++)
                 {
                     if (!fxList[i].gameObject.activeInHierarchy)
                     {

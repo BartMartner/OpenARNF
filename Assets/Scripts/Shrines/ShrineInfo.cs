@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -68,10 +67,10 @@ public class ShrineInfo : DialogueInfo
         }
     }
 
-    public List<MajorItem> itemPool = new List<MajorItem>();
+    public List<MajorItem> itemPool = new();
 
     private Dictionary<ItemPrice, ShrineEffects> _effects; //assign based on type?
-    public Dictionary<ItemPrice, ShrineEffects> effects { get { return _effects; } }
+    public Dictionary<ItemPrice, ShrineEffects> effects => _effects;
 
     public void Initialize()
     {
@@ -91,7 +90,7 @@ public class ShrineInfo : DialogueInfo
             case ShrineType.Tyr: //Damage
                 var dRank = 1;
                 var szRank = 1;
-                for (int i = 3; i <= 99; i+=3)
+                for (var i = 3; i <= 99; i+=3)
                 {
                     if (i % 9 == 0)
                     {
@@ -173,32 +172,32 @@ public class ShrineInfo : DialogueInfo
                 _effects.Add(new ItemPrice(0, 1, 0, 0), new ShrineEffects()
                 {
                     outcome = (p) => { return Outcome.Neutral; },
-                    immediateEffect = (p) => { p.GainScrap(CurrencyType.Gray, 15); return "Give me what you don't want. I'll give you what you need."; },
+                    immediateEffect = (p) => { p.GetComponent<PlayerWallet>().GainScrap(CurrencyType.Gray, 15); return "Give me what you don't want. I'll give you what you need."; },
                 });
                 _effects.Add(new ItemPrice(0, 0, 1, 0), new ShrineEffects()
                 {
                     outcome = (p) => { return Outcome.Neutral; },
-                    immediateEffect = (p) => { p.GainScrap(CurrencyType.Gray, 15); return "Give me what you don't want. I'll give you what you need."; },
+                    immediateEffect = (p) => { p.GetComponent<PlayerWallet>().GainScrap(CurrencyType.Gray, 15); return "Give me what you don't want. I'll give you what you need."; },
                 });
                 _effects.Add(new ItemPrice(0, 0, 0, 1), new ShrineEffects()
                 {
                     outcome = (p) => { return Outcome.Neutral; },
-                    immediateEffect = (p) => { p.GainScrap(CurrencyType.Gray, 15); return "Give me what you don't want. I'll give you what you need."; },
+                    immediateEffect = (p) => { p.GetComponent<PlayerWallet>().GainScrap(CurrencyType.Gray, 15); return "Give me what you don't want. I'll give you what you need."; },
                 });
                 _effects.Add(new ItemPrice(0, 0, 1, 1), new ShrineEffects()
                 {
                     outcome = (p) => { return Outcome.Neutral; },
-                    immediateEffect = (p) => { p.GainScrap(CurrencyType.Red, 1); return "Give me what you don't want. I'll give you what you need."; },
+                    immediateEffect = (p) => { p.GetComponent<PlayerWallet>().GainScrap(CurrencyType.Red, 1); return "Give me what you don't want. I'll give you what you need."; },
                 });
                 _effects.Add(new ItemPrice(0, 1, 0, 1), new ShrineEffects()
                 {
                     outcome = (p) => { return Outcome.Neutral; },
-                    immediateEffect = (p) => { p.GainScrap(CurrencyType.Green, 1); return "Give me what you don't want. I'll give you what you need."; },
+                    immediateEffect = (p) => { p.GetComponent<PlayerWallet>().GainScrap(CurrencyType.Green, 1); return "Give me what you don't want. I'll give you what you need."; },
                 });
                 _effects.Add(new ItemPrice(0, 1, 1, 0), new ShrineEffects()
                 {
                     outcome = (p) => { return Outcome.Neutral; },
-                    immediateEffect = (p) => { p.GainScrap(CurrencyType.Blue, 1); return "Give me what you don't want. I'll give you what you need."; },
+                    immediateEffect = (p) => { p.GetComponent<PlayerWallet>().GainScrap(CurrencyType.Blue, 1); return "Give me what you don't want. I'll give you what you need."; },
                 });
                 _effects.Add(new ItemPrice(12, 1, 0, 0), new ShrineEffects() { possibleItemRewards = new List<MajorItem> { MajorItem.EnergyVorb } });
                 _effects.Add(new ItemPrice(18, 1, 0, 0), new ShrineEffects() { possibleItemRewards = new List<MajorItem> { MajorItem.PowerPauldrons, MajorItem.LilPhaestus } });
@@ -207,7 +206,7 @@ public class ShrineInfo : DialogueInfo
                 _effects.Add(new ItemPrice(24, 1, 1, 1), new ShrineEffects() { possibleItemRewards = new List<MajorItem> { MajorItem.CelestialCharge } });
                 break;
             case ShrineType.WadjetMikail: //Speed
-                for (int i = 1; i <= 7; i ++)
+                for (var i = 1; i <= 7; i ++)
                 {
                     _effects.Add(new ItemPrice(i*14, 0, 0, 0), ShrineEffects.AddTempMod(PlayerStatType.Speed, i/7f));
                 }
@@ -225,7 +224,7 @@ public class ShrineInfo : DialogueInfo
                 _effects.Add(new ItemPrice(21, 0, 0, 1), new ShrineEffects() { possibleItemRewards = new List<MajorItem> { MajorItem.HomingBolt, MajorItem.SearchBurst } });
                 break;
             case ShrineType.BulucChabtan: //Attack
-                for (int i = 1; i <= 12; i++)
+                for (var i = 1; i <= 12; i++)
                 {
                     _effects.Add(new ItemPrice(i*8, 0, 0, 0), ShrineEffects.AddTempMod(PlayerStatType.Attack, i/12f));
                 }

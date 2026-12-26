@@ -1,9 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using Random = UnityEngine.Random;
 
 public class TutorialBot : RoomBasedRandom
@@ -14,6 +12,7 @@ public class TutorialBot : RoomBasedRandom
     public SpriteRenderer spriteRenderer;
 
     private DialogueTrigger _dialogueTrigger;
+    private DialogueInfo _dialogueInfo;
     private Animator _animator;
     private bool _hasGlitch;
     private Action _onHide;
@@ -42,9 +41,7 @@ public class TutorialBot : RoomBasedRandom
         "I'm sorry Fight, but your tutorial is in another castle.",
         "Don't die.",
         "Maybe you should just die now. This one is going to be hard.",
-#if !UNITY_SWITCH
         "A Besethdo Net account is required to play this title. Please connect to the internet to continue.",
-#endif
         //Lore
         "Don't trust orbs",
         "Don't trust me",
@@ -94,6 +91,7 @@ public class TutorialBot : RoomBasedRandom
     {
         _animator = GetComponentInChildren<Animator>();
         _dialogueTrigger = GetComponentInChildren<DialogueTrigger>();
+        _dialogueInfo = _dialogueTrigger ? _dialogueTrigger.dialogueInfo : null;
         _hasGlitch = LayoutManager.instance && LayoutManager.instance.layout.hasGlitchWorld;
         return base.Start();
     }
@@ -149,7 +147,7 @@ public class TutorialBot : RoomBasedRandom
         {
             _dialogueTrigger.dialogueInfo.dialoguePrefab = null;
 
-            string tip = string.Empty;
+            var tip = string.Empty;
 
             var roll = _localRandom.Value();
             if (roll <= 0.005)
@@ -161,8 +159,7 @@ public class TutorialBot : RoomBasedRandom
             {
                 _onHide += AnimatorCast;
                 
-                var player = PlayerManager.instance.player1;
-                List<MajorItem> availableKeys = new List<MajorItem>();
+                var availableKeys = new List<MajorItem>();
                 if(activeSlot != null)
                 {
                     foreach (var item in activeSlot.itemsCollected)
@@ -183,96 +180,98 @@ public class TutorialBot : RoomBasedRandom
                 {
                     case 0:
                         tip = "Godspeed, Fight " + fightNumber;
-                        _onHide += (() =>
+                        OnHideForTalker(player =>
                         {
-                            player.ModifyMinorItemCollection(MinorItemType.SpeedModule, 2, true);
+                            player.GetComponent<PlayerItems>().ModifyMinorItemCollection(MinorItemType.SpeedModule, 2, true);
                         });
                         break;
                     case 1:
                         tip = "Crawl away from here, Fight " + fightNumber;
-                        _onHide += (() =>
+                        OnHideForTalker(player =>
                         {
-                            player.ModifyMinorItemCollection(MinorItemType.SpeedModule, -2, true);
-                            player.fatigued = true;
+                            player.GetComponent<PlayerItems>().ModifyMinorItemCollection(MinorItemType.SpeedModule, -2, true);
+                            player.SetFatigued();
                         });
                         break;
                     case 2:
                         tip = "A blessing of violence upon you, Fight " + fightNumber;
-                        _onHide += (() =>
+                        OnHideForTalker(player =>
                         {
-                            player.ModifyMinorItemCollection(MinorItemType.DamageModule, 2, true);
+                            player.GetComponent<PlayerItems>().ModifyMinorItemCollection(MinorItemType.DamageModule, 2, true);
                         });
                         break;
                     case 3:
                         tip = "A curse of weakness upon you, Fight " + fightNumber;
-                        _onHide += (() =>
+                        OnHideForTalker(player =>
                         {
-                            player.ModifyMinorItemCollection(MinorItemType.DamageModule, -2, true);
-                            player.fatigued = true;
+                            player.GetComponent<PlayerItems>().ModifyMinorItemCollection(MinorItemType.DamageModule, -2, true);
+                            player.SetFatigued();
                         });
                         break;
                     case 4:
                         tip = "Wealth to you, Fight " + fightNumber;
-                        _onHide += (() =>
+                        OnHideForTalker(player =>
                         {
-                            player.StartFlash(1, 0.75f, Color.white, 0.5f, true);
-                            player.GainScrap(CurrencyType.Gray, 15);
-                            player.GainScrap(CurrencyType.Red, 1);
-                            player.GainScrap(CurrencyType.Green, 1);
-                            player.GainScrap(CurrencyType.Blue, 1);
+                            player.flasher.StartFlash(1, 0.75f, Color.white, 0.5f, true);
+                            var wallet = player.GetComponent<PlayerWallet>();
+                            wallet.GainScrap(CurrencyType.Gray, 15);
+                            wallet.GainScrap(CurrencyType.Red, 1);
+                            wallet.GainScrap(CurrencyType.Green, 1);
+                            wallet.GainScrap(CurrencyType.Blue, 1);
                         });
                         break;
                     case 5:
                         tip = "A pox upon you, Fight " + fightNumber;
-                        _onHide += (() =>
+                        OnHideForTalker(player =>
                         {
-                            player.ModifyMinorItemCollection(MinorItemType.HealthTank, -1, true);
-                            player.ModifyMinorItemCollection(MinorItemType.EnergyModule, -1, true);
-                            player.fatigued = true;
+                            player.GetComponent<PlayerItems>().ModifyMinorItemCollection(MinorItemType.HealthTank, -1, true);
+                            player.GetComponent<PlayerItems>().ModifyMinorItemCollection(MinorItemType.EnergyModule, -1, true);
+                            player.SetFatigued();
                         });
                         break;
                     case 6:
                         tip = "Take care of them, Fight " + fightNumber;
-                        _onHide += (() =>
+                        OnHideForTalker(player =>
                         {
                             var quantity = _localRandom.Range(3, 6);
-                            player.StartFlash(1, 0.5f, Color.white, 0.75f, true);
-                            for (int i = 0; i < quantity; i++)
+                            player.flasher.StartFlash(1, 0.5f, Color.white, 0.75f, true);
+                            var followerGroup = player.GetComponent<PlayerFollowers>();
+                            for (var i = 0; i < quantity; i++)
                             {
-                                player.SpawnNanobot(player.transform.position);
+                                followerGroup.SpawnNanobot(player.transform.position);
                             }
                         });
                         break;
                     case 7:
                         tip = "I told you to leave me alone!";
-                        _onHide += (() =>
+                        OnHideForTalker(player =>
                         {
                             player.Hurt(player.health - 1);
-                            player.fatigued = true;
+                            player.SetFatigued();
                         });
                         break;
                     case 8:
                         tip = "Feeling Drained?";
-                        _onHide += (() =>
+                        OnHideForTalker(player =>
                         {
                             player.energy = 0;
-                            player.fatigued = true;
+                            player.SetFatigued();
                         });
                         break;
                     case 9:
                         tip = "Tired of chasing bullets, Fight " + fightNumber + "?";
-                        _onHide += (() =>
+                        OnHideForTalker(player =>
                         {
-                            player.ModifyMinorItemCollection(MinorItemType.AttackModule, 3, true);
-                            player.ModifyMinorItemCollection(MinorItemType.ShotSpeedModule, -6, true);
-                            player.fatigued = true;
+                            player.GetComponent<PlayerItems>().ModifyMinorItemCollection(MinorItemType.AttackModule, 3, true);
+                            player.GetComponent<PlayerItems>().ModifyMinorItemCollection(MinorItemType.ShotSpeedModule, -6, true);
+                            player.SetFatigued();
                         });
                         break;
                     case 10:
                         tip = "The Tarot Will Teach You How To Create A Soul";
-                        _onHide += (() =>
+                        OnHideForTalker(player =>
                         {
-                            player.CollectMajorItem(availableKeys[_localRandom.Range(0, availableKeys.Count)]);    
+                            player.GetComponent<PlayerItems>().CollectMajorItem(availableKeys[_localRandom.Range(0, availableKeys.Count)]);    
                         });
                         break;
                 }
@@ -307,7 +306,7 @@ public class TutorialBot : RoomBasedRandom
 
     public string GetBossTip()
     {
-        BossName boss = BossName.None;
+        var boss = BossName.None;
         if (!LayoutManager.instance)
         {
             boss = LayoutManager.instance.layout.bossesAdded[_localRandom.Range(0, LayoutManager.instance.layout.bossesAdded.Count)];
@@ -341,8 +340,25 @@ public class TutorialBot : RoomBasedRandom
         _animator.Play("Cast");
     }
 
+    private void OnHideForTalker(Action<Player> action)
+    {
+        _onHide += () =>
+        {
+            var player = _dialogueTrigger.player;
+            if (player) { action(player); }
+            else { Debug.LogError(name + " has no player to apply its tip to."); }
+        };
+    }
+
+    private bool IsOwnConversation()
+    {
+        return _dialogueInfo != null && NPCDialogueManager.instance && NPCDialogueManager.instance.dialogueScreen.activeInfo == _dialogueInfo;
+    }
+
     public void OnHide()
     {
+        if (!IsOwnConversation()) return;
+
         if(_onHide != null)
         {
             _onHide();
@@ -367,6 +383,8 @@ public class TutorialBot : RoomBasedRandom
 
     public void OnHideGlitch()
     {
+        if (!IsOwnConversation()) return;
+
         if (NPCDialogueManager.instance)
         {
             NPCDialogueManager.instance.dialogueScreen.OnHide -= OnHideGlitch;
@@ -391,6 +409,8 @@ public class TutorialBot : RoomBasedRandom
 
     public void OnHideSpooky()
     {
+        if (!IsOwnConversation()) return;
+
         if (NPCDialogueManager.instance)
         {
             NPCDialogueManager.instance.dialogueScreen.OnHide -= OnHideSpooky;
@@ -412,6 +432,8 @@ public class TutorialBot : RoomBasedRandom
 
     private void FadeMusic()
     {
+        if (!IsOwnConversation()) return;
+
         MusicController.instance.StartFadeOut(0.5f);
     }
 
@@ -430,11 +452,11 @@ public class TutorialBot : RoomBasedRandom
         var renderer = GetComponentInChildren<SpriteRenderer>();
         var audioSource = GetComponentInChildren<AudioSource>();
 
-        if (slideWhistle) audioSource.PlayOneShot(slideWhistle);
+        if (slideWhistle) audioSource?.PlayOneShot(slideWhistle);
         
         while(renderer.isVisible)
         {
-            if (poochieFlap) audioSource.PlayOneShot(poochieFlap);
+            if (poochieFlap) audioSource?.PlayOneShot(poochieFlap);
             transform.position += Vector3.up * Random.Range(2,4f);
             transform.rotation = transform.rotation * Quaternion.Euler(0, 0, Random.Range(-45,45));
             yield return new WaitForSeconds(Random.Range(0.3f, 0.5f));            

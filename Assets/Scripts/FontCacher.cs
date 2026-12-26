@@ -1,6 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 public class FontCacher : MonoBehaviour
@@ -32,7 +30,7 @@ public class FontCacher : MonoBehaviour
             foreach (var size in sizes)
             {
                 //var bold = boldSizes.Contains(size);
-                for (int i = 0; i < glyphs.Length; i++)
+                for (var i = 0; i < glyphs.Length; i++)
                 {
                     font.RequestCharactersInTexture(glyphs[i].ToString(), size, FontStyle.Normal);
                     yield return null;

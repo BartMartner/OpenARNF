@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 
@@ -24,7 +23,7 @@ public class Tester : MonoBehaviour
 
     public void ConvertSeedToKey()
     {
-        seedKey = SeedHelper.ConvertToBaseK((ulong)parameters.seed, SeedHelper.baseDefinition).PadLeft(6, SeedHelper.baseDefinition[0]); ;
+        seedKey = SeedHelper.ConvertToBaseK((ulong)parameters.seed, SeedHelper.baseDefinition).PadLeft(6, SeedHelper.baseDefinition[0]);
     }
 
     public void ConverKeyToSeed()
@@ -68,7 +67,7 @@ public class Tester : MonoBehaviour
         var achievements = SeedHelper.GetAchievementList(parameters.gameMode);
         var sb = new StringBuilder();
         sb.AppendLine("Non-Item achievement count: " + achievements.Count);
-        for (int i = 0; i < achievements.Count; i++)
+        for (var i = 0; i < achievements.Count; i++)
         {
             sb.AppendLine(i + " " + achievements[i]);    
         }
@@ -77,19 +76,19 @@ public class Tester : MonoBehaviour
 
     public void ScrapCostReport()
     {
-        int redScrap = 0;
-        int greenScrap = 0;
-        int blueScrap = 0;
-        int justRed = 0;
-        int justGreen = 0;
-        int justBlue = 0;
-        int redBlue = 0;
-        int redGreen = 0;
-        int greenBlue = 0;
-        int all = 0;
-        int gunSmith = 0;
-        int orbSmith = 0;
-        int artificer = 0;
+        var redScrap = 0;
+        var greenScrap = 0;
+        var blueScrap = 0;
+        var justRed = 0;
+        var justGreen = 0;
+        var justBlue = 0;
+        var redBlue = 0;
+        var redGreen = 0;
+        var greenBlue = 0;
+        var all = 0;
+        var gunSmith = 0;
+        var orbSmith = 0;
+        var artificer = 0;
 
         foreach (var item in ItemManager.items)
         {

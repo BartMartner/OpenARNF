@@ -1,59 +1,34 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class DeathMatchUI : MonoBehaviour
+public class DeathMatchUI : PlayerHUD
 {
     public Text joinPrompt;
     public Text frags;
     public CanvasGroup notification;
     public Text notificationText;
-    public HealthBar healthBar;
-    public EnergyBar energyBar;
-    public WeaponWheel weaponWheel;
-    public ActivatedItemUI activatedItemUI;
     public ItemSlotMachine slotMachine;
     public Image blackOut;
     public Team team;
 
     private IEnumerator _notification;
 
-    public void AssignPlayer(DeathmatchPlayer player)
+    public override void AssignPlayer(Player player)
     {
         team = player.team;
         joinPrompt.gameObject.SetActive(false);
         frags.gameObject.SetActive(true);
         frags.material = new Material(frags.material);
         frags.material.SetColor("_FlashColor", Color.white);
-
-        healthBar.player = player;
-        healthBar.gameObject.SetActive(true);
-        if (healthBar.started) { healthBar.SetupPlayer(); }
-
-        energyBar.player = player;
-        energyBar.gameObject.SetActive(true);
-        if (energyBar.started) { StartCoroutine(energyBar.SetupPlayer()); }
-
-        weaponWheel.player = player;
-        weaponWheel.gameObject.SetActive(true);
-
-        activatedItemUI.player = player;
-        activatedItemUI.gameObject.SetActive(true);
+        base.AssignPlayer(player);
     }
 
     public void DropPlayer(DeathmatchPlayer player)
     {
         joinPrompt.gameObject.SetActive(true);
         frags.gameObject.SetActive(false);
-        healthBar.UnassignPlayer();
-        healthBar.gameObject.SetActive(false);
-        energyBar.UnassignPlayer();
-        energyBar.gameObject.SetActive(false);
-        weaponWheel.player = null;
-        weaponWheel.gameObject.SetActive(false);
-        activatedItemUI.player = null;
-        activatedItemUI.gameObject.SetActive(false);
+        DropPlayer();
         slotMachine.gameObject.SetActive(false);
     }
 

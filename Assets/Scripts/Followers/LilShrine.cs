@@ -7,7 +7,7 @@ public abstract class LilShrine : ObjectNabber
     public Animator effectPrefab;
     protected int _scrapConsumed;
     protected int _holyNumber;
-    protected List<IEnumerable> effects = new List<IEnumerable>();
+    protected List<IEnumerable> effects = new();
 
     public override GameObject GetClosestObject()
     {

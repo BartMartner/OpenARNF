@@ -12,8 +12,8 @@ public class MolemanShaman : BaseMovementBehaviour
     private Controller2D _controller2D;
     private Animator _animator;
     private bool _busy;
-    private List<GameObject> _instantiatedObjects = new List<GameObject>();
-    private Player _player;
+    private List<GameObject> _instantiatedObjects = new();
+    private Player target => PlayerManager.instance.GetClosestPlayer(transform.position, false);
 
     public void Awake()
     {
@@ -24,18 +24,17 @@ public class MolemanShaman : BaseMovementBehaviour
 
     protected override void Start()
     {
-        _player = PlayerManager.instance.player1;
     }
 
     // Update is called once per frame
     public void Update()
     {
-        if (!_busy)
+        if (!_busy && target)
         {
             FacePlayer();
 
             var coolDown = Random.Range(0.5f, 1);
-            var pickAction = Random.Range(0, _player.targetable ? 5 : 3);
+            var pickAction = Random.Range(0, target.targetable ? 5 : 3);
             switch(pickAction)
             {
                 case 0:
@@ -165,23 +164,23 @@ public class MolemanShaman : BaseMovementBehaviour
         Vector2 gridBottomRight = transform.position + transform.right * 3 + transform.up;
         gridBottomRight.y += 0.25f;
         var xSign = Mathf.Sign(transform.right.x);
-        for (int x = 0; x < 4; x++)
+        for (var x = 0; x < 4; x++)
         {
-            for (int y = 0; y < 4; y++)
+            for (var y = 0; y < 4; y++)
             {
                 eyeballGrid.Add(gridBottomRight + new Vector2(x * 2.5f * xSign, y * 2.25f));
             }
         }
 
         var eyeballs = new List<GameObject>();
-        for (int i = 0; i < 6; i++)
+        for (var i = 0; i < 6; i++)
         {
             var eyeball = Instantiate(eyeballPrefab, transform.parent);
             eyeball.transform.position = transform.position;
             eyeballs.Add(eyeball);
             _instantiatedObjects.Add(eyeball);
             var randIndex = Random.Range(0, eyeballGrid.Count);
-            Vector2 randomPosition = eyeballGrid[randIndex] + Random.insideUnitCircle * 0.25f;
+            var randomPosition = eyeballGrid[randIndex] + Random.insideUnitCircle * 0.25f;
             eyeballGrid.RemoveAt(randIndex);
             StartCoroutine(ScaleFromZeroToOne(eyeball.transform, 0.5f));
             StartCoroutine(MoveToPosition(eyeball.transform, randomPosition, 9));
@@ -225,11 +224,12 @@ public class MolemanShaman : BaseMovementBehaviour
 
         yield return new WaitForSeconds(1f);
 
-        Vector3 lineStart = transform.position + transform.up * 8;
+        var lineStart = transform.position + transform.up * 8;
 
-        if(MainCamera.instance)
+        var camera = MainCamera.Nearest(transform.position);
+        if(camera)
         {
-            lineStart.x = MainCamera.instance.transform.position.x - 7.5f;
+            lineStart.x = camera.transform.position.x - 7.5f;
         }
         else
         {
@@ -237,7 +237,7 @@ public class MolemanShaman : BaseMovementBehaviour
         }
 
         var eyeballs = new List<GameObject>();
-        for (int i = 0; i < 4; i++)
+        for (var i = 0; i < 4; i++)
         {
             var eyeball = Instantiate(eyeballPrefab, transform.parent);
             eyeball.transform.position = lineStart + Vector3.right * i * 5f;
@@ -271,7 +271,7 @@ public class MolemanShaman : BaseMovementBehaviour
     //HELPERS
     public void FacePlayer()
     {
-        var direction = (_player.position - transform.position).normalized;
+        var direction = (target.position - transform.position).normalized;
         transform.rotation = direction.x < 0 ? Constants.flippedFacing : Quaternion.identity;
     }
 
@@ -377,7 +377,8 @@ public class MolemanShaman : BaseMovementBehaviour
 
         yield return new WaitForSeconds(11 / 24f);
 
-        var direction = (_player.position - transform.position).normalized;
+        if (!target) yield break;
+        var direction = (target.position - transform.position).normalized;
         ProjectileManager.instance.Shoot(projectileStats, transform.position, direction);
     }
 

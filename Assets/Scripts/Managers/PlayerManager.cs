@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using Rewired;
+using UnityEngine.SceneManagement;
 using System;
 
 public class PlayerManager : MonoBehaviour
@@ -15,60 +15,33 @@ public class PlayerManager : MonoBehaviour
     /// Intended to simply track the items the players have collected. Includes activated items.
     /// Used for shops, achievements, and destroying collected items in rooms.
     /// </summary>
-    public HashSet<MajorItem> itemsCollected = new HashSet<MajorItem>();
+    public HashSet<MajorItem> itemsCollected = new();
 
     public CanvasGroup joinAlert;
     public Player playerPrefab;
+    public GameObject viewPrefab;
+    public Automap automapPrefab;
     public CoOpPlayer coOpOrbPrefab;
     public CoOpControlsHint[] controlsHint;
     private CoOpPlayer[] _coOpPlayers = new CoOpPlayer[maxCoOpBots];
-    public CoOpPlayer[] coOpPlayers { get { return _coOpPlayers; } }
+    public CoOpPlayer[] coOpPlayers => _coOpPlayers;
     public Material orb3Material;
     public Material orb4Material;
     public Material player2Material;
     public Material player3Material;
     public Material player4Material;
-    private Player _player1;
-    public Player player1 { get { return _player1; } }
-    private Rewired.Player[] _controllers = new Rewired.Player[maxCoOpBots];
-    private List<Player> _players = new List<Player>();
-    public List<Player> players { get { return _players; } }
+    /// <summary>Player one: the lowest playerId, who decides what the rules leave to a single player.</summary>
+    public Player player1 => _players.Count > 0 ? _players[0] : null;
+    private IPlayerInput[] _controllers = new IPlayerInput[maxCoOpBots];
+    private List<Player> _players = new();
+    public List<Player> players => _players;
     public float coOpMod = 1f;
-    private bool _trueCoOp = false;
-    public bool trueCoOp { get { return _trueCoOp; } }
+    public GameRules rules { get; private set; } = GameRules.standard;
+    public SplitScreen splitScreen { get; private set; }
+    private SplitScreenHUD _splitScreenHUD;
     public bool allowWallJump = false;
 
     private IEnumerator _alertRoutine;
-
-    public Vector3 cameraPosition
-    {
-        get
-        {
-            if (CoOpCamera.instance && _trueCoOp && players.Count > 1)
-            {
-                return CoOpCamera.instance.transform.position;
-            }
-            else
-            {
-                return MainCamera.instance.transform.position;
-            }
-        }
-    }
-
-    public BaseCamera mainCamera
-    {
-        get
-        {
-            if (CoOpCamera.instance && _trueCoOp && players.Count > 1)
-            {
-                return CoOpCamera.instance;
-            }
-            else
-            {
-                return MainCamera.instance;
-            }
-        }
-    }
 
     private void Awake()
     {
@@ -79,17 +52,49 @@ public class PlayerManager : MonoBehaviour
         else
         {
             instance = this;
-            _player1 = Player.instance;
-            if (_player1) { _players.Add(_player1); }
+            foreach (var player in FindObjectsByType<Player>()) { AddPlayer(player); }
+
+            var deathmatch = FindAnyObjectByType<DeathmatchManager>();
+            rules = GameRules.For(SaveGameManager.activeGame?.gameMode, deathmatch);
+            if (player1 && rules.fixedPlayers > 1) { SpawnPlayer2(); }
+
+            if (player1 && !deathmatch) { CreateViews(); }
+        }
+    }
+
+    /// <summary>Gives every player a view and a map built from the prefabs; the scene's own HUD belongs to player one.</summary>
+    private void CreateViews()
+    {
+        var canvas = FindAnyObjectByType<MainUICanvas>(FindObjectsInactive.Include);
+        _splitScreenHUD = rules.splitScreen && canvas ? canvas.UseSplitScreen() : null;
+        //before the panels, which sit under the canvas and take their own players
+        if (canvas) { AssignHUD(canvas, player1); }
+        for (var i = 0; i < _players.Count; i++)
+        {
+            if (viewPrefab) { PlayerView.Create(viewPrefab, _players[i], i, transform); }
+            if (_splitScreenHUD) { _splitScreenHUD.AssignPlayer(i, _players[i]); }
+            else if (automapPrefab && canvas) { PlayerView.CreateMap(automapPrefab, _players[i], canvas.maps); }
+        }
+    }
+
+    private static void AssignHUD(MainUICanvas canvas, Player player)
+    {
+        if (canvas.itemOverlayUI) { canvas.itemOverlayUI.player = player; }
+        foreach (var wheel in canvas.GetComponentsInChildren<WeaponWheel>(true)) { wheel.player = player; }
+        foreach (var tracker in canvas.GetComponentsInChildren<CurrencyTracker>(true))
+        {
+            if (!tracker.forShop) { tracker.player = player; }
         }
     }
 
     private void Start()
     {        
-        for (int i = 0; i < maxCoOpBots; i++)
+        for (var i = 0; i < maxCoOpBots; i++)
         {
-            _controllers[i] = ReInput.players.GetPlayer(i+1);
+            _controllers[i] = GameInput.GetPlayer(i+1);
         }
+
+        GameInput.DevicesChanged += DespawnCoOpPlayersWithoutDevices;
 
         if (SaveGameManager.activeGame == null)
         {
@@ -99,17 +104,13 @@ public class PlayerManager : MonoBehaviour
         {
             if (!DeathmatchManager.instance)
             {
-                var activeGame = SaveGameManager.activeGame;
-                _trueCoOp = activeGame.gameMode == GameMode.TrueCoOp;                
-                itemsCollected.AddRange(activeGame.itemsCollected.ToList());
-            }
-            else
-            {
-                _trueCoOp = false;
+                itemsCollected.AddRange(SaveGameManager.activeGame.itemsCollected.ToList());
             }
 
             allowWallJump = SaveGameManager.activeSlot.achievements.Contains(AchievementID.WallJump);
         }
+
+        if (rules.splitScreen) { splitScreen = new SplitScreen(_players, _splitScreenHUD); }
     }
 
     // Update is called once per frame
@@ -117,26 +118,14 @@ public class PlayerManager : MonoBehaviour
     {
         if (!DeathmatchManager.instance && Time.timeScale != 0)
         {
-            var count = Mathf.Min(_coOpPlayers.Length, _controllers.Length);
-            for (int i = 0; i < count; i++)
+            var count = !rules.dropInCoOp ? 0 : Mathf.Min(_coOpPlayers.Length, _controllers.Length);
+            for (var i = 0; i < count; i++)
             {
-                var controller = _controllers[i];
-                if(controller == null) { continue; }
-                if(_trueCoOp && controller == _player1.controller) { continue; }
-
                 if (_controllers[i].GetButtonDown("CoOpEnterGame"))
                 {
-                    var shouldJoin = _trueCoOp ? !_players.Any(p => p.controller == controller) : _coOpPlayers[i] == null;
-                    if (shouldJoin)
+                    if (_coOpPlayers[i] == null)
                     {
-                        if (_trueCoOp)
-                        {
-                            TrueCoOpPlayerJoin(controller);
-                        }
-                        else
-                        {
-                            CoOpPlayerJoin(i);
-                        }
+                        CoOpPlayerJoin(i);
                     }
                     else
                     {
@@ -146,20 +135,12 @@ public class PlayerManager : MonoBehaviour
                             controlsHint[i].gameObject.SetActive(false);
                         }
 
-                        if (_trueCoOp)
-                        {
-                            //TODO: Despawn True CoOp Player
-                        }
-                        else
-                        {
-                            _coOpPlayers[i].Despawn(true);
-                        }
+                        _coOpPlayers[i].Despawn(true);
                     }
                 }
                 else if (joinAlert && _controllers[i].GetAnyButton())
                 {
-                    bool showAlert = _trueCoOp ? !_players[i] : !_coOpPlayers[i];
-                    if (showAlert)
+                    if (!_coOpPlayers[i])
                     {
                         if (_alertRoutine != null) { StopCoroutine(_alertRoutine); }
                         _alertRoutine = ShowJoinAlert(_controllers[i].id);
@@ -168,46 +149,38 @@ public class PlayerManager : MonoBehaviour
                 }
             }
 
-            if (!player1.enabled && player1.paused &&
-                (!AchievementScreen.instance || !AchievementScreen.instance.visible) &&
+            if ((!AchievementScreen.instance || !AchievementScreen.instance.visible) &&
                 (!PauseMenu.instance || !PauseMenu.instance.visible) &&
                 (!NPCDialogueManager.instance || !NPCDialogueManager.instance.dialogueActive))
             {
-                player1.UpdateEnergyWeapon();
+                foreach (var player in _players)
+                {
+                    if (!player.enabled && player.paused) { player.GetComponent<PlayerWeaponWheel>().Tick(player.controller); }
+                }
             }
         }
     }
 
-    public void TrueCoOpPlayerJoin(Rewired.Player controller)
+    private void SpawnPlayer2()
     {
-        var id = _players.Count;
-        var player = Instantiate(playerPrefab, _player1.transform.parent);
-        _players.Add(player);
-        player.transform.parent = _player1.transform.parent;
-        player.playerId = id;
-        if (id == 1) { player.material = player2Material; }
-        if (id == 2) { player.material = player3Material; }
-        if (id == 3) { player.material = player4Material; }
-        player.controller = controller;
-        var position = _player1.position;
-        player.transform.position = position;
-        if (CoOpCamera.instance)
-        {
-            var camera = new GameObject().AddComponent<MainCamera>();
-            camera.name = "Player " + (id + 1) + " Dummy Camera";
-            camera.player = player;
-            player.mainCamera = camera;
-        }
-        FXManager.instance.SpawnFX(FXType.Teleportation, position);
+        var player = Instantiate(playerPrefab, player1.transform.parent);
+        if (!player.transform.parent) { SceneManager.MoveGameObjectToScene(player.gameObject, player1.gameObject.scene); }
+        var pool = new SharedHealth { health = player1.health, maxHealth = player1.maxHealth };
+        player1.sharedHealth = pool;
+        player.sharedHealth = pool;
+        player.playerId = 1;
+        AddPlayer(player);
+        player.material = player2Material;
+        player.transform.position = player1.transform.position;
     }
 
     public void CoOpPlayerJoin(int id)
     {
-        _coOpPlayers[id] = Instantiate(coOpOrbPrefab, _player1.transform.parent);
+        _coOpPlayers[id] = Instantiate(coOpOrbPrefab, player1.transform.parent);
         var controller = _controllers[id];
         var coOpPlayer = _coOpPlayers[id];
-        coOpPlayer.transform.parent = _player1.transform.parent;
-        coOpPlayer.Spawn(_player1, controller);
+        coOpPlayer.transform.parent = player1.transform.parent;
+        coOpPlayer.Spawn(player1, controller);
         switch(id)
         {
             case 0:
@@ -227,13 +200,13 @@ public class PlayerManager : MonoBehaviour
         controlsHint[id].Show(coOpPlayer.transform, controller.id);
         CalculateCoOpDamageMod();
 
-        bool controllerConflict = false;
-        for (int i = 0; i < _coOpPlayers.Length; i++)
+        var controllerConflict = false;
+        for (var i = 0; i < _coOpPlayers.Length; i++)
         {
             var p1 = _coOpPlayers[i];
             if(p1)
             {
-                for (int j = i+1; j < _coOpPlayers.Length; j++)
+                for (var j = i+1; j < _coOpPlayers.Length; j++)
                 {
                     var p2 = _coOpPlayers[j];
                     if(p2 && p1.controller == p2.controller)
@@ -247,9 +220,9 @@ public class PlayerManager : MonoBehaviour
         if(controllerConflict)
         {
             Debug.LogError("Whoops! 2 Co-op bots were assigned the same controller! Correcting!");
-            for (int i = 0; i < _controllers.Length; i++)
+            for (var i = 0; i < _controllers.Length; i++)
             {
-                _controllers[i] = ReInput.players.GetPlayer(i + 1);
+                _controllers[i] = GameInput.GetPlayer(i + 1);
                 if(i < _coOpPlayers.Length && _coOpPlayers[i])
                 {
                     _coOpPlayers[i].controller = _controllers[i];
@@ -293,13 +266,13 @@ public class PlayerManager : MonoBehaviour
             if (p.targetable && p.state == DamageableState.Alive) toCheck.Add(p.transform);
         }
 
-        for (int i = 0; i < _coOpPlayers.Length; i++)
+        for (var i = 0; i < _coOpPlayers.Length; i++)
         {
             var p = _coOpPlayers[i];
             if (p && p.targetable && p.state == DamageableState.Alive) { toCheck.Add(p.transform); }
         }
 
-        for (int i = 0; i < toCheck.Count; i++)
+        for (var i = 0; i < toCheck.Count; i++)
         {
             player = toCheck[i];
             var pPosition = player.position;
@@ -358,14 +331,14 @@ public class PlayerManager : MonoBehaviour
         return closest;
     }
 
-    public Player GetClosestPlayer(Vector3 point)
+    public Player GetClosestPlayer(Vector3 point, bool targetableOnly = true)
     {
         Player closestPlayer = null;
         var bestDistance = float.PositiveInfinity;
 
         foreach (var player in _players)
         {
-            if (player && player.targetable)
+            if (player && (!targetableOnly || player.targetable))
             {
                 var distance = Vector3.SqrMagnitude(player.transform.position - point);
                 if (distance < bestDistance)
@@ -399,7 +372,7 @@ public class PlayerManager : MonoBehaviour
             }
         }
 
-        for (int i = 0; i < _coOpPlayers.Length; i++)
+        for (var i = 0; i < _coOpPlayers.Length; i++)
         {
             if (_coOpPlayers[i] && _coOpPlayers[i].targetable)
             {
@@ -429,7 +402,7 @@ public class PlayerManager : MonoBehaviour
     public void CalculateCoOpDamageMod()
     {
         var active = 0f;
-        for (int i = 0; i < coOpPlayers.Length; i++)
+        for (var i = 0; i < coOpPlayers.Length; i++)
         {
             var p = _coOpPlayers[i];
             if (p && p.state == DamageableState.Alive && p.gameObject.activeInHierarchy)
@@ -475,12 +448,12 @@ public class PlayerManager : MonoBehaviour
 
     public void PauseAllPlayers()
     {
-        for (int i = 0; i < players.Count; i++)
+        for (var i = 0; i < players.Count; i++)
         {
             if (players[i]) { players[i].Pause(); }
         }
 
-        for (int i = 0; i < _coOpPlayers.Length; i++)
+        for (var i = 0; i < _coOpPlayers.Length; i++)
         {
             if(_coOpPlayers[i]) { _coOpPlayers[i].Pause(); }
         }        
@@ -488,25 +461,45 @@ public class PlayerManager : MonoBehaviour
 
     public void UnpauseAllPlayers()
     {        
-        for (int i = 0; i < players.Count; i++)
+        for (var i = 0; i < players.Count; i++)
         {
             if (players[i]) { players[i].Unpause(); }
         }
 
-        for (int i = 0; i < _coOpPlayers.Length; i++)
+        for (var i = 0; i < _coOpPlayers.Length; i++)
         {
             if (_coOpPlayers[i]) { _coOpPlayers[i].Unpause(); }
         }        
     }
 
-    private void OnDestroy()
+    private void DespawnCoOpPlayersWithoutDevices()
     {
-        if (instance = this) { instance = null; }
+        if (DeathmatchManager.instance) { return; }
+
+        for (var i = 0; i < _coOpPlayers.Length; i++)
+        {
+            if (!_coOpPlayers[i]) { continue; }
+
+            var input = GameInput.GetPlayer(i + 1);
+            if (input.gamepadCount == 0 && input.keyboard == null)
+            {
+                _coOpPlayers[i].Despawn(true);
+            }
+        }
     }
 
+    private void OnDestroy()
+    {
+        GameInput.DevicesChanged -= DespawnCoOpPlayersWithoutDevices;
+        if (instance == this) { instance = null; }
+    }
+
+    /// <summary>Players register themselves on Awake and are kept in playerId order.</summary>
     public void AddPlayer(Player player)
     {
-        if (!_players.Contains(player)) { _players.Add(player); }
+        _players.Remove(player);
+        var index = _players.FindLastIndex(p => p.playerId <= player.playerId) + 1;
+        _players.Insert(index, player);
     }
 
     public void RemovePlayer(Player player)

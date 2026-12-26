@@ -23,7 +23,7 @@ public class Door : Damageable
     public bool toWaterRoom;
     public bool toBossRoom;
     public Collider2D collision;
-    public bool isClosed { get { return _collider2D.enabled; } }
+    public bool isClosed => _collider2D.enabled;
     public bool allowShieldTint = true;
     private Damageable _activeDamageTypeShield;
     private bool _locked;
@@ -41,10 +41,7 @@ public class Door : Damageable
 
     public bool locked
     {
-        get
-        {
-            return _locked;
-        }
+        get => _locked;
 
         set
         {
@@ -114,12 +111,12 @@ public class Door : Damageable
         if (_saveOnOpen && activeGame != null && !activeGame.doorsOpened.Contains(id))
         {
             activeGame.doorsOpened.Add(id);
-            if (Automap.instance) { Automap.instance.Refresh(); }
+            Automap.RefreshAll();
         }
 
         if (!immediate)
         {
-            if (!_open) { PlayOneShot(open); }
+            if (!_open) { _animatorAudio.PlayOneShot(open); }
         }
         else if(_activeDamageTypeShield)
         {
@@ -134,7 +131,7 @@ public class Door : Damageable
         _collider2D.enabled = true;
         collision.enabled = true;
         animator.SetBool("Closed", true);
-        if (_open) { PlayOneShot(close); }
+        if (_open) { _animatorAudio.PlayOneShot(close); }
         _open = false;
     }
 
@@ -223,7 +220,7 @@ public class Door : Damageable
     {
         var timer = 0f;
         animator.enabled = false;
-        PlayOneShot(_locked ? lockSound : unlockSound);
+        _animatorAudio.PlayOneShot(_locked ? lockSound : unlockSound);
 
         _shieldRenderer.material.SetColor("_FlashColor", Color.white);
         while (timer < 0.5f)
@@ -254,7 +251,7 @@ public class Door : Damageable
         var room = GetComponentInParent<Room>();
         if(room)
         {
-            string spriteName = "Door";
+            var spriteName = "Door";
 
             if (room.roomInfo.environmentType != EnvironmentType.Glitch)
             {
@@ -290,12 +287,6 @@ public class Door : Damageable
                     cycle.paletteCycle = Resources.Load<PaletteCycle>("PaletteCycles/GlitchCycleDoor");
                     cycle.cycleFrequency = 0.3846154f;
                     break;
-                case EnvironmentType.BuriedCity:
-                    spriteName = "BuriedCity" + spriteName;
-                    break;
-                case EnvironmentType.CoolantSewers:
-                    spriteName = "Sewer" + spriteName;
-                    break;
                 case EnvironmentType.BeastGuts:
                     spriteName = "BeastGuts" + spriteName;
                     animator.runtimeAnimatorController = Resources.Load<RuntimeAnimatorController>("Animations/Doors/BeastGutsDoor");
@@ -308,6 +299,12 @@ public class Door : Damageable
                     open = Resources.Load<AudioClip>("Sounds/Doors/BeastGutsDoorOpen");
                     close = Resources.Load<AudioClip>("Sounds/Doors/BeastGutsDoorClose");
                     allowShieldTint = false;
+                    break;
+                default:
+                    //a transition room's doors differ by side, so go by the art the scene gave this one
+                    var authored = external.sprite ? external.sprite.name : string.Empty;
+                    if (authored.StartsWith("BuriedCity")) { spriteName = "BuriedCity" + spriteName; }
+                    else if (authored.StartsWith("Sewer")) { spriteName = "Sewer" + spriteName; }
                     break;
             }
 
@@ -325,7 +322,6 @@ public class Door : Damageable
             }
         }
     }
-
-    public override void ApplyStatusEffect(StatusEffect statusEffect, Team team) { return; }
-    public override void ApplyStatusEffects(IEnumerable<StatusEffect> statusEffects, Team team) { return; }
+    
+    public override void ApplyStatusEffects(IEnumerable<StatusEffect> statusEffects, Team team) { }
 }

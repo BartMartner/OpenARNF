@@ -1,82 +1,40 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-public class DeathmatchPlayer : Player, IHasTeam
+public class DeathmatchPlayer : Player
 {
     public bool respawning;
     private ProjectileStats _startingProjectileStats;
 
     protected override void Start()
     {
-        _startingHealth = 14;
-        _startingEnergy = 14;
-
         base.Start();
 
         aegisTime = 0.05f;
-        _startingProjectileStats = new ProjectileStats(projectileStats);
+        _startingProjectileStats = new ProjectileStats(_attack.projectileStats);
     }
 
     public void ClearItems()
     {
-        healthUps = 0;
-        energyUps = 0;
-        damageUps = 0;
-        attackUps = 0;
-        speedUps = 0;
-        shotSpeedUps = 0;
+        _stats.healthUps = 0;
+        _stats.energyUps = 0;
+        _stats.damageUps = 0;
+        _stats.attackUps = 0;
+        _stats.speedUps = 0;
+        _stats.shotSpeedUps = 0;
 
-        //get rid of bolt helm and other items that add event listeners
-        var toRemove = _listenersApplied.ToArray();
-        foreach (var item in toRemove) { RemoveItem(item, false, false); }
+        _items.Clear();
 
-        itemsPossessed.Clear();
-        _itemsApplied.Clear();
+        _attack.projectileStats = new ProjectileStats(_startingProjectileStats);
 
-        projectileStats = new ProjectileStats(_startingProjectileStats);
+        _weaponWheel.DestroyAll();
 
-        Destroy(activatedItem);
-        activatedItem = null;
+        _specialMoves.DestroyAll();
 
-        _selectedEnergyWeapon = null;
-        foreach (var weapon in energyWeapons)
-        {
-            Destroy(weapon);
-        }
-        energyWeapons.Clear();
-
-        _activeSpecialMove = null;
-        foreach (var move in specialMoves)
-        {
-            Destroy(move);
-        }
-        specialMoves.Clear();
-
-        foreach (var burst in hurtBursts)
-        {
-            Destroy(burst.gameObject);
-        }
-        hurtBursts.Clear();
-        itemHurtActions.Clear();
-
-        foreach (var e in jumpEvents)
-        {
-            Destroy(e.gameObject);
-        }
-        jumpEvents.Clear();
-
-        foreach (var f in followers)
-        {
-            if (f) { Destroy(f.gameObject); }
-        }
-
-        followers.Clear();
-        orbitalFollowerCount = 0;
-        trailFollowerCount = 0;
-
-        MatchItems(true); //calls ResetAbilities();
+        _followerGroup.DestroyAll();
+  
+        _items.MatchItems(true); //calls ResetAbilities();
 
         mainRenderer.material = material;
     }
@@ -89,27 +47,24 @@ public class DeathmatchPlayer : Player, IHasTeam
         FXManager.instance.SpawnFX(FXType.Teleportation, transform.position, false, false, transform.rotation != Quaternion.identity);
         energy = maxEnergy;
         health = maxHealth;
-        fatigued = false;
+        EndFatigue();
     }
 
-    public override IEnumerator DeathRoutine()
+    protected override IEnumerator DeathRoutine()
     {
         if (DeathmatchManager.instance) { DeathmatchManager.instance.deaths[team]++; }
 
-        if (_activeSpecialMove != null)
-        {
-            _activeSpecialMove.DeathStop();
-        }
+        _specialMoves.DeathStop();
 
-        if (activatedItem)
+        if (_items.activatedItem)
         {
-            Destroy(activatedItem);
+            Destroy(_items.activatedItem);
         }
 
         statusEffects.Clear();
 
         mainRenderer.enabled = true;
-        mainRenderer.material.SetColor("_FlashColor", Constants.blasterGreen);
+        mainRenderer.material.SetColor(Flasher.FlashColor, Constants.blasterGreen);
 
         var timer = 0f;
         var time = 1f;
@@ -117,7 +72,7 @@ public class DeathmatchPlayer : Player, IHasTeam
         {
             var progress = (time - timer) / time;
             timer += Time.unscaledDeltaTime;
-            mainRenderer.material.SetFloat("_FlashAmount", progress);
+            mainRenderer.material.SetFloat(Flasher.FlashAmount, progress);
             yield return null;
         }
 
@@ -127,9 +82,9 @@ public class DeathmatchPlayer : Player, IHasTeam
         mainRenderer.enabled = false;
         DeathmatchManager.instance.SpawnDeathParticles(transform.position);
 
-        if (followers.Count > 0)
+        if (_followerGroup.followers.Count > 0)
         {
-            yield return StartCoroutine(DestroyFollowers());
+            yield return _followerGroup.DestroyFollowers();
         }
         else
         {
@@ -139,30 +94,13 @@ public class DeathmatchPlayer : Player, IHasTeam
         DeathmatchManager.instance.RespawnPlayer(this);
     }
 
-    public IEnumerator DestroyFollowers()
-    {
-        var count = followers.Count;
-        var delay = new WaitForSeconds(1f / count);
-        for (int i = count-1; i >= 0; i--)
-        {
-            var f = followers[i];
-            FXManager.instance.SpawnFX(FXType.ExplosionMedium, f.position);
-            Destroy(f.gameObject);
-            yield return delay;
-        }
-
-        followers.Clear();
-        orbitalFollowerCount = 0;
-        trailFollowerCount = 0;
-    }
-
     public override bool HurtKnocback(float damage, GameObject source = null, DamageType damageType = DamageType.Generic, bool ignoreAegis = false, bool knockBack = true)
     {
         if (health <= 0) return false;
         var result = base.HurtKnocback(damage, source, damageType, ignoreAegis, knockBack);
         if(result && health <= 0)
         {
-            var hasTeam = source.GetComponent<IHasTeam>();
+            var hasTeam = source?.GetComponent<IHasTeam>();
             if(hasTeam == null || !DeathmatchManager.instance.AwardPoints(hasTeam.team, team))
             {
                 //if the player dies from a hazard they lose a point

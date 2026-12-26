@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -34,7 +33,7 @@ public class DevilerChild : MonoBehaviour
             if(_usedIndices == null)
             {
                 var indices = new List<int>();
-                for (int i = 0; i < segments.Length; i++)
+                for (var i = 0; i < segments.Length; i++)
                 {
                     if (segments[i] == -1) { continue; }
                     indices.Add(i);
@@ -49,7 +48,7 @@ public class DevilerChild : MonoBehaviour
     {
         _origMask = new SimpleAnimation[masks.Length];
         _damageTriggers = new SimpleDamageTriggerRect[masks.Length];
-        for (int i = 0; i < masks.Length; i++)
+        for (var i = 0; i < masks.Length; i++)
         {
             _damageTriggers[i] = masks[i].GetComponent<SimpleDamageTriggerRect>();
             _origMask[i] = masks[i].simpleAnim;
@@ -59,20 +58,20 @@ public class DevilerChild : MonoBehaviour
 
     public void EnableAllSegments()
     {
-        for (int i = 0; i < segments.Length; i++) { if (segments[i] != -1) segments[i] = 1; }
+        for (var i = 0; i < segments.Length; i++) { if (segments[i] != -1) segments[i] = 1; }
         RefreshSegments();
     }
 
     public void DisableAllSegments()
     {
-        for (int i = 0; i < segments.Length; i++) { if (segments[i] != -1) segments[i] = 0; }
+        for (var i = 0; i < segments.Length; i++) { if (segments[i] != -1) segments[i] = 0; }
         RefreshSegments();
     }
 
     public void RefreshSegments()
     {
         var maskIndex = 0;
-        for (int i = 0; i < segments.Length; i++)
+        for (var i = 0; i < segments.Length; i++)
         {
             var segment = segments[i];
             if (segment == -1) continue;
@@ -104,7 +103,7 @@ public class DevilerChild : MonoBehaviour
     public int GetMaskIndex(int index)
     {
         var maskIndex = 0;
-        for (int i = 0; i < segments.Length; i++)
+        for (var i = 0; i < segments.Length; i++)
         {
             var segment = segments[i];
             if (segment == -1) continue;

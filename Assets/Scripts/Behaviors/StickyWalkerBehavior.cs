@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 
 [RequireComponent(typeof(Controller2D))]
 public class StickyWalkerBehavior : BaseMovementBehaviour 
@@ -72,8 +71,8 @@ public class StickyWalkerBehavior : BaseMovementBehaviour
         }
 	}
 
-    public void SetSpeed(float speed)
+    public void SetSpeed(float newSpeed)
     {
-        this.speed = speed;
+        speed = newSpeed;
     }
 }

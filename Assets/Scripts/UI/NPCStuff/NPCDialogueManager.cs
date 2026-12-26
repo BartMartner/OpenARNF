@@ -7,19 +7,16 @@ public class NPCDialogueManager : MonoBehaviour
 {
     public static NPCDialogueManager instance;
     public NPCDialogueScreen dialogueScreen;
-    private Player _player1;
+    private Player _activePlayer;
 
     private bool _skipUdate;
-    public bool skipUpdate
-    {
-        get { return _skipUdate; }
-    }
+    public bool skipUpdate => _skipUdate;
 
     private bool _dialogueActive;
-    public bool dialogueActive
-    {
-        get { return _dialogueActive; }
-    }
+    public bool dialogueActive => _dialogueActive;
+
+    /// <summary>Whether <paramref name="player"/> is the one talking; in true co-op the other player keeps playing.</summary>
+    public bool InDialogue(Player player) => _dialogueActive && player == _activePlayer;
 
     public void Awake()
     {
@@ -32,11 +29,6 @@ public class NPCDialogueManager : MonoBehaviour
         {
             instance = this;
         }
-    }
-
-    public void Start()
-    {
-        _player1 = PlayerManager.instance.player1;
     }
 
     private void OnDestroy()
@@ -53,40 +45,54 @@ public class NPCDialogueManager : MonoBehaviour
 
         if (dialogueActive && !dialogueScreen.busy)
         {
-            if (dialogueScreen.dialogueQueue.Count > 0 && _player1.controller.GetButtonDown("UISubmit"))
+            if (dialogueScreen.dialogueQueue.Count > 0 && _activePlayer.controller.GetButtonDown("UISubmit"))
             {
                 dialogueScreen.AdvanceQueue();
             }
 
-            if (_player1.controller.GetButtonDown("UICancel"))
+            if (_activePlayer.controller.GetButtonDown("UICancel"))
             {
                 HideDialogueScreen();
             }
         }
     }
 
-    public void ShowShrineScreen(ShrineInfo info)
+    public void ShowShrineScreen(ShrineInfo info, Player player)
     {
         _dialogueActive = true;
-        _player1.ResetAnimatorAndCollision();
-        dialogueScreen.ShowShrine(info);
+        _activePlayer = player;
+        player.ResetAnimatorAndCollision();
+        PresentFor(player);
+        dialogueScreen.ShowShrine(info, player);
+        SetImageForControl.ShowFor(dialogueScreen.gameObject, player);
         StartCoroutine(PostInitializeDelay());
     }
 
     public void ShowShopScreen(ShopInfo info, Player player)
     {
         _dialogueActive = true;
+        _activePlayer = player;
         player.ResetAnimatorAndCollision();
+        PresentFor(player);
         dialogueScreen.ShowShop(info, player);
+        SetImageForControl.ShowFor(dialogueScreen.gameObject, player);
         StartCoroutine(PostInitializeDelay());
     }
 
-    public void ShowDialogueScreen(DialogueInfo info)
+    public void ShowDialogueScreen(DialogueInfo info, Player player)
     {
         _dialogueActive = true;
-        _player1.ResetAnimatorAndCollision();
+        _activePlayer = player;
+        player.ResetAnimatorAndCollision();
+        PresentFor(player);
         dialogueScreen.ShowDialogue(info);
+        SetImageForControl.ShowFor(dialogueScreen.gameObject, player);
         StartCoroutine(PostInitializeDelay());
+    }
+
+    private void PresentFor(Player player)
+    {
+        if (GameRules.current.splitScreen) { PlayerManager.instance.splitScreen.Present(dialogueScreen.transform, player); }
     }
 
     public void HideDialogueScreen(bool silent = false)
@@ -98,7 +104,7 @@ public class NPCDialogueManager : MonoBehaviour
     private IEnumerator WaitFrameHide(bool silent)
     {
         _skipUdate = true;
-        while (_player1.controller.GetButton("UICancel"))
+        while (_activePlayer.controller.GetButton("UICancel"))
         {
             yield return null;
         }

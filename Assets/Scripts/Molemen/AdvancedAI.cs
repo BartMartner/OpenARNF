@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -343,8 +342,8 @@ public abstract class AdvancedAI : MonoBehaviour, IReactsToStatusEffect
 
     public bool Move(Vector3 moveAmount)
     {
-        float directionY = Mathf.Sign(moveAmount.y);
-        bool collided = false;
+        var directionY = Mathf.Sign(moveAmount.y);
+        var collided = false;
 
         if (directionY < 0)
         {
@@ -354,12 +353,12 @@ public abstract class AdvancedAI : MonoBehaviour, IReactsToStatusEffect
             var bottomRight = new Vector2(bounds.max.x, bounds.min.y);
             var verticalRayCount = Mathf.RoundToInt(Mathf.Clamp(bounds.size.x / raySpacing, 2, int.MaxValue));
             var verticalRaySpacing = bounds.size.x / (verticalRayCount - 1);
-            float rayLength = Mathf.Abs(moveAmount.y);
+            var rayLength = Mathf.Abs(moveAmount.y);
 
             Vector2 rayOrigin;
             RaycastHit2D hit;
 
-            for (int i = 0; i < verticalRayCount; i++)
+            for (var i = 0; i < verticalRayCount; i++)
             {
                 rayOrigin = bottomLeft;
                 rayOrigin += Vector2.right * (verticalRaySpacing * i + moveAmount.x);

@@ -40,7 +40,7 @@ public class BlowApartSprites : MonoBehaviour
         {
             _timer += Time.deltaTime;
 
-            for (int i = 0; i < _spriteRenderers.Count; i++)
+            for (var i = 0; i < _spriteRenderers.Count; i++)
             {
                 var sprite = _spriteRenderers[i];
                 var velocity = _velocities[i];

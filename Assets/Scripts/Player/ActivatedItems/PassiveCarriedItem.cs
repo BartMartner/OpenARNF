@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [CreateAssetMenu(fileName = "PassiveCarriedItem", menuName = "Player Activated Items/PassiveCarriedItem", order = 1)]
 public class PassiveCarriedItem : PlayerActivatedItem

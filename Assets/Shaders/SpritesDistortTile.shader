@@ -27,10 +27,10 @@
 		ZWrite Off
 		LOD 100
 	
-		GrabPass{  }
-	
 		Pass
 		{
+		Tags { "LightMode" = "MegaBeastDistort" }
+
 		CGPROGRAM
 		#pragma vertex vert
 		#pragma fragment frag

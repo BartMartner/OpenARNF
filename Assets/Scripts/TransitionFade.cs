@@ -1,13 +1,34 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 public class TransitionFade : MonoBehaviour
 {
     public Camera gameCamera;
-    public static TransitionFade instance;
+    private static readonly List<TransitionFade> _all = new();
+    /// <summary>Every player's fade; more than one in true co-op split screen.</summary>
+    public static IReadOnlyList<TransitionFade> all => _all;
+
+    /// <summary>The fade over <paramref name="player"/>'s view; split screen gives each player their own.</summary>
+    public static TransitionFade For(Player player)
+    {
+        var camera = MainCamera.For(player);
+        var fade = camera ? camera.GetComponentInChildren<TransitionFade>() : null;
+        if (camera && !fade) { Debug.LogError($"{camera.name} has no transition fade."); }
+        return fade;
+    }
+
+    /// <summary>The fades of players in the room holding <paramref name="source"/>, or every fade outside a layout.</summary>
+    public static List<TransitionFade> At(Vector3 source)
+    {
+        if (!LayoutManager.instance || !PlayerManager.instance) { return _all.ToList(); }
+        var room = LayoutManager.RoomAt(source);
+        if (!room) { return new List<TransitionFade>(); }
+        return PlayerManager.instance.players.Where(p => LayoutManager.instance.RoomFor(p) == room).Select(For).Where(f => f).ToList();
+    }
     public Renderer transitionFadeScreen;
-    new public Camera camera { get; private set; }
+    public Camera camera { get; private set; }
     private LayerMask _defaultCullingMask;
     private IEnumerator _activeCoroutine;
 
@@ -16,7 +37,7 @@ public class TransitionFade : MonoBehaviour
         camera = GetComponent<Camera>();
         camera.backgroundColor = Color.black;
         _defaultCullingMask = camera.cullingMask;
-        instance = this;
+        _all.Add(this);
         Show();
     }
 
@@ -121,6 +142,6 @@ public class TransitionFade : MonoBehaviour
 
     public void OnDestroy()
     {
-        if (instance == this) { instance = null; }
+        _all.Remove(this);
     }
 }

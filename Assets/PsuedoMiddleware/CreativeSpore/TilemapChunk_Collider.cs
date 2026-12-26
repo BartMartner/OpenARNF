@@ -197,9 +197,67 @@ namespace CreativeSpore.SuperTilemapEditor
         }        
 
         private static Vector2[] s_fullCollTileVertices = new Vector2[] { new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0) };
-        private static Vector2[] s_neighborSegmentMinMax = new Vector2[4];
+        // The stretches of each shared side that the neighbor's collider runs along: up, right, down, left
+        private static readonly List<Vector2>[] s_neighborSideCover = { new List<Vector2>(), new List<Vector2>(), new List<Vector2>(), new List<Vector2>() };
         private static List<LinkedList<Vector2>> s_openEdges = new List<LinkedList<Vector2>>(50);
         private static TileColliderData[] neighborTileCollData = new TileColliderData[4];
+
+        private static void AddNeighborSideSegment(int side, Vector2 a, Vector2 b)
+        {
+            bool alongX = side == 0 || side == 2;
+            float edge = side == 0 || side == 1 ? 0f : 1f; // where the shared side is, seen from the neighbor
+            if ((alongX ? a.y : a.x) != edge || (alongX ? b.y : b.x) != edge) return;
+            float from = alongX ? Mathf.Min(a.x, b.x) : Mathf.Min(a.y, b.y);
+            float to = alongX ? Mathf.Max(a.x, b.x) : Mathf.Max(a.y, b.y);
+            if (from < to) s_neighborSideCover[side].Add(new Vector2(from, to));
+        }
+
+        private static bool NeighborCoversSide(int side, float from, float to)
+        {
+            List<Vector2> cover = s_neighborSideCover[side];
+            if (cover.Count == 0) return false;
+            float reached = from;
+            bool advanced = true;
+            while (reached < to && advanced)
+            {
+                advanced = false;
+                foreach (Vector2 stretch in cover)
+                {
+                    if (stretch.x <= reached && stretch.y > reached)
+                    {
+                        reached = stretch.y;
+                        advanced = true;
+                    }
+                }
+            }
+            return reached >= to;
+        }
+
+        private static bool IsAnticlockwise(Vector2[] vertices)
+        {
+            float area = 0f;
+            for (int i = 0, j = vertices.Length - 1; i < vertices.Length; j = i++)
+                area += vertices[j].x * vertices[i].y - vertices[i].x * vertices[j].y;
+            return area > 0f;
+        }
+
+        // The colliders of the cells drawn as four subtiles, for the chunk being rebuilt. Null where a cell uses its own tile's.
+        private static Vector2[][] s_mergedColliders = new Vector2[0][];
+
+        private Vector2[] GetMergedSubtileCollider(int gridX, int gridY, uint tileData)
+        {
+            if (tileData == Tileset.k_TileData_Empty) return null;
+            TilesetBrush brush = Tileset.FindBrush(Tileset.GetBrushIdFromTileData(tileData));
+            return brush ? brush.GetMergedSubtileColliderVertices(ParentTilemap, gridX, gridY, tileData) : null;
+        }
+
+        private void CacheMergedSubtileColliders()
+        {
+            if (s_mergedColliders.Length < m_tileDataList.Count) s_mergedColliders = new Vector2[m_tileDataList.Count][];
+            for (int i = 0; i < m_tileDataList.Count; ++i)
+                s_mergedColliders[i] = GetMergedSubtileCollider(GridPosX + i % m_width, GridPosY + i / m_width, m_tileDataList[i]);
+        }
+
         private bool FillColliderMeshData()
         {
             //Debug.Log( "[" + ParentTilemap.name + "] FillColliderMeshData -> " + name);
@@ -232,6 +290,7 @@ namespace CreativeSpore.SuperTilemapEditor
             }
             float halvedCollDepth = ParentTilemap.ColliderDepth / 2f;
             bool isEmpty = true;
+            CacheMergedSubtileColliders();
             for (int ty = 0, tileIdx = 0; ty < m_height; ++ty)
             {
                 for (int tx = 0; tx < m_width; ++tx, ++tileIdx)
@@ -241,27 +300,19 @@ namespace CreativeSpore.SuperTilemapEditor
                     {
                         int tileId = (int)(tileData & Tileset.k_TileDataMask_TileId);
                         Tile tile = Tileset.GetTile(tileId);
-#if ENABLE_MERGED_SUBTILE_COLLIDERS
-                        TilesetBrush brush = ParentTilemap.Tileset.FindBrush(Tileset.GetBrushIdFromTileData(tileData));
-                        Vector2[] subTileMergedColliderVertices = brush ? brush.GetMergedSubtileColliderVertices(ParentTilemap, GridPosX + tx, GridPosY + ty, tileData) : null;
-#else
-                        Vector2[] subTileMergedColliderVertices = null;
-#endif
-                        if (tile != null)
+                        Vector2[] subTileMergedColliderVertices = s_mergedColliders[tileIdx];
+                        if (tile != null || subTileMergedColliderVertices != null)
                         {
                             bool hasMergedColliders = subTileMergedColliderVertices != null;
 
-                            TileColliderData tileCollData = tile.collData;
-                            if (tileCollData.type != eTileCollider.None || hasMergedColliders)
+                            TileColliderData tileCollData = tile != null ? tile.collData : default(TileColliderData);
+                            bool isFullTile = !hasMergedColliders && tileCollData.type == eTileCollider.Full;
+                            if (hasMergedColliders ? subTileMergedColliderVertices.Length > 0 : tileCollData.type != eTileCollider.None)
                             {
                                 isEmpty = false;
-                                int neighborCollFlags = 0; // don't remove, even using neighborTileCollData, neighborTileCollData is not filled if tile is empty
                                 bool isSurroundedByFullColliders = true;
-                                for (int i = 0; i < s_neighborSegmentMinMax.Length; ++i)
-                                {
-                                    s_neighborSegmentMinMax[i].x = float.MaxValue;
-                                    s_neighborSegmentMinMax[i].y = float.MinValue;
-                                }
+                                for (int i = 0; i < s_neighborSideCover.Length; ++i)
+                                    s_neighborSideCover[i].Clear();
                                 System.Array.Clear(neighborTileCollData, 0, neighborTileCollData.Length);
 
                                 if (!hasMergedColliders)
@@ -271,35 +322,29 @@ namespace CreativeSpore.SuperTilemapEditor
                                         tileCollData = tileCollData.Clone();
                                         tileCollData.ApplyFlippingFlags(tileData);
                                     }
+                                }
+                                {
                                     for (int i = 0; i < 4; ++i)
                                     {
-                                        uint neighborTileData;
                                         bool isTriggerOrPolygon = ParentTilemap.IsTrigger ||
                                             ParentTilemap.ColliderType == eColliderType._2D &&
                                             ParentTilemap.Collider2DType == e2DColliderType.PolygonCollider2D;
-                                        switch (i)
+                                        int nx = tx + (i == 1 ? 1 : i == 3 ? -1 : 0); // up, right, down, left
+                                        int ny = ty + (i == 0 ? 1 : i == 2 ? -1 : 0);
+                                        bool isInChunk = nx >= 0 && nx < m_width && ny >= 0 && ny < m_height;
+                                        uint neighborTileData =
+                                            isInChunk ? m_tileDataList[ny * m_width + nx] :
+                                            isTriggerOrPolygon ? Tileset.k_TileData_Empty :
+                                            ParentTilemap.GetTileData(GridPosX + nx, GridPosY + ny);
+
+                                        Vector2[] neighborMerged = isInChunk ? s_mergedColliders[ny * m_width + nx] :
+                                            GetMergedSubtileCollider(GridPosX + nx, GridPosY + ny, neighborTileData);
+                                        if (neighborMerged != null)
                                         {
-                                            case 0:  // Up Tile
-                                                neighborTileData = (tileIdx + m_width) < m_tileDataList.Count ?
-                                                m_tileDataList[tileIdx + m_width]
-                                                :
-                                                isTriggerOrPolygon ? Tileset.k_TileData_Empty : ParentTilemap.GetTileData(GridPosX + tx, GridPosY + ty + 1); break;
-                                            case 1: // Right Tile
-                                                neighborTileData = (tileIdx + 1) % m_width != 0 ? //(tileIdx + 1) < m_tileDataList.Count ? 
-                                                m_tileDataList[tileIdx + 1]
-                                                :
-                                                isTriggerOrPolygon ? Tileset.k_TileData_Empty : ParentTilemap.GetTileData(GridPosX + tx + 1, GridPosY + ty); break;
-                                            case 2: // Down Tile
-                                                neighborTileData = tileIdx >= m_width ?
-                                                m_tileDataList[tileIdx - m_width]
-                                                :
-                                                isTriggerOrPolygon ? Tileset.k_TileData_Empty : ParentTilemap.GetTileData(GridPosX + tx, GridPosY + ty - 1); break;
-                                            case 3: // Left Tile
-                                                neighborTileData = tileIdx % m_width != 0 ? //neighborTileId = tileIdx >= 1 ? 
-                                                m_tileDataList[tileIdx - 1]
-                                                :
-                                                isTriggerOrPolygon ? Tileset.k_TileData_Empty : ParentTilemap.GetTileData(GridPosX + tx - 1, GridPosY + ty); break;
-                                            default: neighborTileData = Tileset.k_TileData_Empty; break;
+                                            isSurroundedByFullColliders = false;
+                                            for (int j = 0; j + 1 < neighborMerged.Length; j += 2)
+                                                AddNeighborSideSegment(i, neighborMerged[j], neighborMerged[j + 1]);
+                                            continue;
                                         }
 
                                         int neighborTileId = (int)(neighborTileData & Tileset.k_TileDataMask_TileId);
@@ -309,7 +354,6 @@ namespace CreativeSpore.SuperTilemapEditor
 #endif
                                         if (neighborTileId != Tileset.k_TileId_Empty && neighborTileId < Tileset.Tiles.Count)
                                         {
-                                            Vector2 segmentMinMax;
                                             TileColliderData neighborTileCollider;
                                             neighborTileCollider = Tileset.Tiles[neighborTileId].collData;
                                             if ((neighborTileData & (Tileset.k_TileFlag_FlipH | Tileset.k_TileFlag_FlipV | Tileset.k_TileFlag_Rot90)) != 0)
@@ -322,37 +366,17 @@ namespace CreativeSpore.SuperTilemapEditor
                                             neighborTileCollData[i] = neighborTileCollider;
                                             isSurroundedByFullColliders &= (neighborTileCollider.type == eTileCollider.Full);
 
-                                            if (neighborTileCollider.type == eTileCollider.None)
+                                            if (neighborTileCollider.type == eTileCollider.Full)
                                             {
-                                                segmentMinMax = new Vector2(float.MaxValue, float.MinValue); //NOTE: x will be min, y will be max
+                                                s_neighborSideCover[i].Add(new Vector2(0f, 1f));
                                             }
-                                            else if (neighborTileCollider.type == eTileCollider.Full)
+                                            else if (neighborTileCollider.type == eTileCollider.Polygon && neighborTileCollider.vertices != null)
                                             {
-                                                segmentMinMax = new Vector2(0f, 1f); //NOTE: x will be min, y will be max
-                                                neighborCollFlags |= (1 << i);
+                                                Vector2[] v = neighborTileCollider.vertices;
+                                                int segmentCount = v.Length == 2 ? 1 : v.Length; // two vertices are a line, more are a ring
+                                                for (int j = 0; j < segmentCount; ++j)
+                                                    AddNeighborSideSegment(i, v[j], v[(j + 1) % v.Length]);
                                             }
-                                            else
-                                            {
-                                                segmentMinMax = new Vector2(float.MaxValue, float.MinValue); //NOTE: x will be min, y will be max
-                                                neighborCollFlags |= (1 << i);
-                                                for (int j = 0; j < neighborTileCollider.vertices.Length; ++j)
-                                                {
-                                                    Vector2 v = neighborTileCollider.vertices[j];
-                                                    {
-                                                        if (i == 0 && v.y == 0 || i == 2 && v.y == 1) //Top || Bottom
-                                                        {
-                                                            if (v.x < segmentMinMax.x) segmentMinMax.x = v.x;
-                                                            if (v.x > segmentMinMax.y) segmentMinMax.y = v.x;
-                                                        }
-                                                        else if (i == 1 && v.x == 0 || i == 3 && v.x == 1) //Right || Left
-                                                        {
-                                                            if (v.y < segmentMinMax.x) segmentMinMax.x = v.y;
-                                                            if (v.y > segmentMinMax.y) segmentMinMax.y = v.y;
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            s_neighborSegmentMinMax[i] = segmentMinMax;
                                         }
                                         else
                                         {
@@ -372,15 +396,26 @@ namespace CreativeSpore.SuperTilemapEditor
                                     Vector2[] collVertices = subTileMergedColliderVertices;                                    
                                     if (!hasMergedColliders)
                                         collVertices = tileCollData.type == eTileCollider.Full ? s_fullCollTileVertices : tileCollData.vertices;
+
+                                    bool isAnticlockwise = !hasMergedColliders && collVertices.Length > 2 && IsAnticlockwise(collVertices);
+                                    if (isAnticlockwise && ParentTilemap.ColliderType == eColliderType._2D)
+                                    {
+                                        // Outlines are joined head to tail, so they all have to run the same way
+                                        collVertices = (Vector2[])collVertices.Clone();
+                                        System.Array.Reverse(collVertices);
+                                        isAnticlockwise = false;
+                                    }
                                                                        
                                     for (int i = 0; i < collVertices.Length; ++i)
                                     {
+                                        if (collVertices.Length == 2 && i == 1) continue; // a line, not a ring
+
                                         Vector2 s0 = collVertices[i];
                                         Vector2 s1 = collVertices[i == (collVertices.Length - 1) ? 0 : i + 1];
                                         if (hasMergedColliders) ++i; // add ++i; in this case to go 2 by 2 because the collVertices for merged colliders will have the segments in pairs
 
                                         // full collider optimization
-                                        if ((tileCollData.type == eTileCollider.Full) &&
+                                        if (isFullTile &&
                                             (
                                             (i == 0 && neighborTileCollData[3].type == eTileCollider.Full) || // left tile has collider
                                             (i == 1 && neighborTileCollData[0].type == eTileCollider.Full) || // top tile has collider
@@ -394,97 +429,38 @@ namespace CreativeSpore.SuperTilemapEditor
                                         // polygon collider optimization
                                         else // if( tileCollData.type == eTileCollider.Polygon ) Or Full colliders if neighbor is not Full as well
                                         {
-                                            Vector2 n, m;
-                                            if (s0.y == 1f && s1.y == 1f) // top side
+                                            int side = -1;
+                                            if (s0.y == 1f && s1.y == 1f) side = 0;
+                                            else if (s0.x == 1f && s1.x == 1f) side = 1;
+                                            else if (s0.y == 0f && s1.y == 0f) side = 2;
+                                            else if (s0.x == 0f && s1.x == 0f) side = 3;
+                                            if (side >= 0)
                                             {
-                                                if ((neighborCollFlags & 0x1) != 0) // top tile has collider
-                                                {
-                                                    n = s_neighborSegmentMinMax[0];
-                                                    if (n.x < n.y && n.x <= s0.x && n.y >= s1.x)
-                                                    {
-                                                        continue;
-                                                    }
-                                                }
+                                                bool alongX = side == 0 || side == 2;
+                                                float from = alongX ? Mathf.Min(s0.x, s1.x) : Mathf.Min(s0.y, s1.y);
+                                                float to = alongX ? Mathf.Max(s0.x, s1.x) : Mathf.Max(s0.y, s1.y);
+                                                if (NeighborCoversSide(side, from, to)) continue;
                                             }
-                                            else if (s0.x == 1f && s1.x == 1f) // right side
+                                            else
                                             {
-                                                if ((neighborCollFlags & 0x2) != 0) // right tile has collider
+                                                // A diagonal goes when both neighbors at its corner close off the empty side of it
+                                                Vector2 d0 = isAnticlockwise ? s1 : s0;
+                                                Vector2 d1 = isAnticlockwise ? s0 : s1;
+                                                if (d0.y == 1f && d1.x == 1f) // top - right
                                                 {
-                                                    n = s_neighborSegmentMinMax[1];
-                                                    if (n.x < n.y && n.x <= s1.y && n.y >= s0.y)
-                                                    {
-                                                        continue;
-                                                    }
+                                                    if (NeighborCoversSide(0, d0.x, 1f) && NeighborCoversSide(1, d1.y, 1f)) continue;
                                                 }
-                                            }
-                                            else if (s0.y == 0f && s1.y == 0f) // bottom side
-                                            {
-                                                if ((neighborCollFlags & 0x4) != 0) // bottom tile has collider
+                                                else if (d0.x == 1f && d1.y == 0f) // right - bottom
                                                 {
-                                                    n = s_neighborSegmentMinMax[2];
-                                                    if (n.x < n.y && n.x <= s1.x && n.y >= s0.x)
-                                                    {
-                                                        continue;
-                                                    }
+                                                    if (NeighborCoversSide(1, 0f, d0.y) && NeighborCoversSide(2, d1.x, 1f)) continue;
                                                 }
-                                            }
-                                            else if (s0.x == 0f && s1.x == 0f) // left side
-                                            {
-                                                if ((neighborCollFlags & 0x8) != 0) // left tile has collider
+                                                else if (d0.y == 0f && d1.x == 0f) // bottom - left
                                                 {
-                                                    n = s_neighborSegmentMinMax[3];
-                                                    if (n.x < n.y && n.x <= s0.y && n.y >= s1.y)
-                                                    {
-                                                        continue;
-                                                    }
+                                                    if (NeighborCoversSide(2, 0f, d0.x) && NeighborCoversSide(3, 0f, d1.y)) continue;
                                                 }
-                                            }
-                                            else if (s0.y == 1f && s1.x == 1f) // top - right diagonal
-                                            {
-                                                if ((neighborCollFlags & 0x1) != 0 && (neighborCollFlags & 0x2) != 0)
+                                                else if (d0.x == 0f && d1.y == 1f) // left - top
                                                 {
-                                                    n = s_neighborSegmentMinMax[0];
-                                                    m = s_neighborSegmentMinMax[1];
-                                                    if ((n.x < n.y && n.x <= s0.x && n.y == 1f) && (m.x < m.y && m.x <= s1.y && m.y == 1f))
-                                                    {
-                                                        continue;
-                                                    }
-                                                }
-                                            }
-                                            else if (s0.x == 1f && s1.y == 0f) // right - bottom diagonal
-                                            {
-                                                if ((neighborCollFlags & 0x2) != 0 && (neighborCollFlags & 0x4) != 0)
-                                                {
-                                                    n = s_neighborSegmentMinMax[1];
-                                                    m = s_neighborSegmentMinMax[2];
-                                                    if ((n.x < n.y && n.x == 0f && n.y >= s0.y) && (m.x < m.y && m.x <= s1.x && m.y == 1f))
-                                                    {
-                                                        continue;
-                                                    }
-                                                }
-                                            }
-                                            else if (s0.y == 0f && s1.x == 0f) // bottom - left diagonal
-                                            {
-                                                if ((neighborCollFlags & 0x4) != 0 && (neighborCollFlags & 0x8) != 0)
-                                                {
-                                                    n = s_neighborSegmentMinMax[2];
-                                                    m = s_neighborSegmentMinMax[3];
-                                                    if ((n.x < n.y && n.x == 0f && n.y >= s0.x) && (m.x < m.y && m.x == 0f && m.y >= s1.y))
-                                                    {
-                                                        continue;
-                                                    }
-                                                }
-                                            }
-                                            else if (s0.x == 0f && s1.y == 1f) // left - top diagonal
-                                            {
-                                                if ((neighborCollFlags & 0x8) != 0 && (neighborCollFlags & 0x1) != 0)
-                                                {
-                                                    n = s_neighborSegmentMinMax[3];
-                                                    m = s_neighborSegmentMinMax[0];
-                                                    if ((n.x < n.y && n.x <= s0.y && n.y == 1f) && (m.x < m.y && m.x == 0f && m.y >= s1.x))
-                                                    {
-                                                        continue;
-                                                    }
+                                                    if (NeighborCoversSide(3, d0.y, 1f) && NeighborCoversSide(0, 0f, d1.x)) continue;
                                                 }
                                             }
                                         }
@@ -599,30 +575,33 @@ namespace CreativeSpore.SuperTilemapEditor
                 }
                 //---
 
-                //Create Edges
-                for (int i = 0; i < s_openEdges.Count; ++i)
+                s_openEdges.RemoveAll(edge => edge.Count < 2);
+                bool isPolygon = ParentTilemap.Collider2DType == e2DColliderType.PolygonCollider2D;
+                // A single polygon collider holds every outline, because an outline inside another has to cut a hole in it
+                int colliderCount = isPolygon ? Mathf.Min(1, s_openEdges.Count) : s_openEdges.Count;
+                for (int i = 0; i < colliderCount; ++i)
                 {
-                    LinkedList<Vector2> edgeSegments = s_openEdges[i];
-                    //skip invalid segments
-                    if (edgeSegments == null || edgeSegments.Count < 2)
-                        continue;
                     bool reuseCollider = i < aColliders2D.Length;
                     Collider2D collider2D = reuseCollider ? (Collider2D)aColliders2D[i] : (Collider2D)gameObject.AddComponent(collider2DType);
-                    collider2D.enabled = true;
                     collider2D.isTrigger = ParentTilemap.IsTrigger;
                     collider2D.sharedMaterial = ParentTilemap.PhysicMaterial2D;
-                    if (ParentTilemap.Collider2DType == e2DColliderType.EdgeCollider2D)
+                    if (isPolygon)
                     {
-                        ((EdgeCollider2D)collider2D).points = edgeSegments.ToArray();
+                        PolygonCollider2D polygon = (PolygonCollider2D)collider2D;
+                        polygon.enabled = false; // so the shape is only rebuilt once
+                        polygon.pathCount = s_openEdges.Count;
+                        for (int j = 0; j < s_openEdges.Count; ++j)
+                            polygon.SetPath(j, s_openEdges[j].ToArray());
                     }
                     else
                     {
-                        ((PolygonCollider2D)collider2D).SetPath(0, edgeSegments.ToArray());
+                        ((EdgeCollider2D)collider2D).points = s_openEdges[i].ToArray();
                     }
+                    collider2D.enabled = true;
                 }
 
-                //Destroy unused edge colliders
-                for (int i = s_openEdges.Count; i < aColliders2D.Length; ++i)
+                //Destroy unused colliders
+                for (int i = colliderCount; i < aColliders2D.Length; ++i)
                 {
                     if (!s_isOnValidate)
                         DestroyImmediate(aColliders2D[i]);
@@ -680,7 +659,7 @@ namespace CreativeSpore.SuperTilemapEditor
                 }
             }
             //Remove the last vertex in polygon mode (it is redundant in this case)
-            if (ParentTilemap.Collider2DType == e2DColliderType.PolygonCollider2D)
+            if (ParentTilemap.Collider2DType == e2DColliderType.PolygonCollider2D && edgeVertices.First.Value == edgeVertices.Last.Value)
                 edgeVertices.RemoveLast();
         }
 

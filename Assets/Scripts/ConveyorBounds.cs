@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -8,10 +7,10 @@ public class ConveyorBounds : BoundsCheck, ISpecialPlatform, IPathFindingSensiti
     public Vector3 direction = Vector3.right;
     public float speed = 5;
     public bool checkDown;
-    private HashSet<Transform> _passengers = new HashSet<Transform>();
+    private HashSet<Transform> _passengers = new();
 
     public bool m_pathFindingSenstive = true;
-    public bool pathFindingSensitive { get { return m_pathFindingSenstive; } }    
+    public bool pathFindingSensitive => m_pathFindingSenstive;
     public Action pfTryRefresh { get; set; }
     private Collider2D[] _collider2Ds;
     public Collider2D[] collider2Ds
@@ -46,7 +45,7 @@ public class ConveyorBounds : BoundsCheck, ISpecialPlatform, IPathFindingSensiti
         TestEdges();
     }
 
-    public override void OnTouch(RaycastHit2D hit, Direction direction)
+    protected override void OnTouch(RaycastHit2D hit, Direction direction)
     {
         if ((checkDown || direction != Direction.Down) && !_passengers.Contains(hit.transform))
         {

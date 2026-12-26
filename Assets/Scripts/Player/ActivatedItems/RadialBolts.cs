@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "RadialBolts", menuName = "Player Activated Items/Radial Bolts", order = 1)]
@@ -24,7 +23,7 @@ public class RadialBolts : PlayerActivatedItem
 
     public IEnumerator AttackCoroutine()
     {
-        var stats = new ProjectileStats(_player.projectileStats);
+        var stats = new ProjectileStats(_attack.projectileStats);
         stats.canOpenDoors = false;
         _active = true;
 
@@ -37,10 +36,10 @@ public class RadialBolts : PlayerActivatedItem
         {
             shotsFired++;
 
-            float angleMod = (((float)shotsFired / (burstCount - 1f)) * 2f) - 1f;
-            Vector3 shotDirection = (Quaternion.AngleAxis(angleMod * burstArc / 2, Vector3.forward) * Vector2.up).normalized;
+            var angleMod = (((float)shotsFired / (burstCount - 1f)) * 2f) - 1f;
+            var shotDirection = (Quaternion.AngleAxis(angleMod * burstArc / 2, Vector3.forward) * Vector2.up).normalized;
 
-            _player.PlayOneShot(shootSound, 0.33f);
+            _animatorAudio.PlayOneShotAtVolume(shootSound, 0.33f);
 
             ProjectileManager.instance.Shoot(stats, _player.transform.position, shotDirection);            
 

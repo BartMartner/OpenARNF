@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class LaserEye : MonoBehaviour, IHasOnDestroy
@@ -9,10 +8,7 @@ public class LaserEye : MonoBehaviour, IHasOnDestroy
     public AudioClip blinkSound;
     public AudioClip shootSound;
 
-    public DamageableState state
-    {
-        get { return _damageable.state; }
-    }
+    public DamageableState state => _damageable.state;
 
     private Animator _animator;
     public Action onDestroy { get; set; }

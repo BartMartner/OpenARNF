@@ -14,8 +14,6 @@
 //   https://medium.com/@ForrestTheWoods/solving-ballistic-trajectories-b0165523348c
 
 using UnityEngine;
-using System.Collections;
-using System.Collections.Generic;
 
 public class Ballistics
 {
@@ -60,7 +58,7 @@ public class Ballistics
         }
         else /* if (D > 0) */
         {
-            double sqrt_D = System.Math.Sqrt(D);
+            var sqrt_D = System.Math.Sqrt(D);
 
             s0 = sqrt_D - p;
             s1 = -sqrt_D - p;
@@ -105,7 +103,7 @@ public class Ballistics
             }
             else /* one single and one double solution */
             {
-                double u = System.Math.Pow(-q, 1.0 / 3.0);
+                var u = System.Math.Pow(-q, 1.0 / 3.0);
                 s0 = 2 * u;
                 s1 = -u;
                 num = 2;
@@ -113,8 +111,8 @@ public class Ballistics
         }
         else if (D < 0) /* Casus irreducibilis: three real solutions */
         {
-            double phi = 1.0 / 3 * System.Math.Acos(-q / System.Math.Sqrt(-cb_p));
-            double t = 2 * System.Math.Sqrt(-p);
+            var phi = 1.0 / 3 * System.Math.Acos(-q / System.Math.Sqrt(-cb_p));
+            var t = 2 * System.Math.Sqrt(-p);
 
             s0 = t * System.Math.Cos(phi);
             s1 = -t * System.Math.Cos(phi + System.Math.PI / 3);
@@ -123,9 +121,9 @@ public class Ballistics
         }
         else /* one real solution */
         {
-            double sqrt_D = System.Math.Sqrt(D);
-            double u = System.Math.Pow(sqrt_D - q, 1.0 / 3.0);
-            double v = -System.Math.Pow(sqrt_D + q, 1.0 / 3.0);
+            var sqrt_D = System.Math.Sqrt(D);
+            var u = System.Math.Pow(sqrt_D - q, 1.0 / 3.0);
+            var v = -System.Math.Pow(sqrt_D + q, 1.0 / 3.0);
 
             s0 = u + v;
             num = 1;
@@ -150,7 +148,7 @@ public class Ballistics
         s2 = double.NaN;
         s3 = double.NaN;
 
-        double[] coeffs = new double[4];
+        var coeffs = new double[4];
         double z, u, v, sub;
         double A, B, C, D;
         double sq_A, p, q, r;
@@ -253,11 +251,11 @@ public class Ballistics
         //   (2) y = initial_height + (speed * time * sin O) - (.5 * gravity*time*time)
         //   (3) via quadratic: t = (speed*sin O)/gravity + sqrt(speed*speed*sin O + 2*gravity*initial_height)/gravity    [ignore smaller root]
         //   (4) solution: range = x = (speed*cos O)/gravity * sqrt(speed*speed*sin O + 2*gravity*initial_height)    [plug t back into x=speed*time*cos O]
-        float angle = 45 * Mathf.Deg2Rad; // no air resistence, so 45 degrees provides maximum range
-        float cos = Mathf.Cos(angle);
-        float sin = Mathf.Sin(angle);
+        var angle = 45 * Mathf.Deg2Rad; // no air resistence, so 45 degrees provides maximum range
+        var cos = Mathf.Cos(angle);
+        var sin = Mathf.Sin(angle);
 
-        float range = (speed * cos / gravity) * (speed * sin + Mathf.Sqrt(speed * speed * sin * sin + 2 * gravity * initial_height));
+        var range = (speed * cos / gravity) * (speed * sin + Mathf.Sqrt(speed * speed * sin * sin + 2 * gravity * initial_height));
         return range;
     }
 
@@ -296,17 +294,17 @@ public class Ballistics
         //   (10) p = (v^2 +- sqrt(v^4 - g(g*x^2 + 2*y*v^2)))/gx        [multiply top/bottom by -2*v*v/x; move 4*v^4/x^2 into root]
         //   (11) O = atan(p)
 
-        Vector3 diff = target - proj_pos;
-        Vector3 diffXZ = new Vector3(diff.x, 0f, diff.z);
-        float groundDist = diffXZ.magnitude;
+        var diff = target - proj_pos;
+        var diffXZ = new Vector3(diff.x, 0f, diff.z);
+        var groundDist = diffXZ.magnitude;
 
-        float speed2 = proj_speed * proj_speed;
-        float speed4 = proj_speed * proj_speed * proj_speed * proj_speed;
-        float y = diff.y;
-        float x = groundDist;
-        float gx = gravity * x;
+        var speed2 = proj_speed * proj_speed;
+        var speed4 = proj_speed * proj_speed * proj_speed * proj_speed;
+        var y = diff.y;
+        var x = groundDist;
+        var gx = gravity * x;
 
-        float root = speed4 - gravity * (gravity * x * x + 2 * y * speed2);
+        var root = speed4 - gravity * (gravity * x * x + 2 * y * speed2);
 
         // No solution
         if (root < 0)
@@ -314,11 +312,11 @@ public class Ballistics
 
         root = Mathf.Sqrt(root);
 
-        float lowAng = Mathf.Atan2(speed2 - root, gx);
-        float highAng = Mathf.Atan2(speed2 + root, gx);
-        int numSolutions = lowAng != highAng ? 2 : 1;
+        var lowAng = Mathf.Atan2(speed2 - root, gx);
+        var highAng = Mathf.Atan2(speed2 + root, gx);
+        var numSolutions = lowAng != highAng ? 2 : 1;
 
-        Vector3 groundDir = diffXZ.normalized;
+        var groundDir = diffXZ.normalized;
         s0 = groundDir * Mathf.Cos(lowAng) * proj_speed + Vector3.up * Mathf.Sin(lowAng) * proj_speed;
         if (numSolutions > 1)
             s1 = groundDir * Mathf.Cos(highAng) * proj_speed + Vector3.up * Mathf.Sin(highAng) * proj_speed;
@@ -381,33 +379,33 @@ public class Ballistics
         double R = target_velocity.z;
         double S = proj_speed;
 
-        double H = M - A;
-        double J = O - C;
-        double K = N - B;
-        double L = -.5f * G;
+        var H = M - A;
+        var J = O - C;
+        var K = N - B;
+        var L = -.5f * G;
 
         // Quartic Coeffecients
-        double c0 = L * L;
-        double c1 = 2 * Q * L;
-        double c2 = Q * Q + 2 * K * L - S * S + P * P + R * R;
-        double c3 = 2 * K * Q + 2 * H * P + 2 * J * R;
-        double c4 = K * K + H * H + J * J;
+        var c0 = L * L;
+        var c1 = 2 * Q * L;
+        var c2 = Q * Q + 2 * K * L - S * S + P * P + R * R;
+        var c3 = 2 * K * Q + 2 * H * P + 2 * J * R;
+        var c4 = K * K + H * H + J * J;
 
         // Solve quartic
-        double[] times = new double[4];
-        int numTimes = SolveQuartic(c0, c1, c2, c3, c4, out times[0], out times[1], out times[2], out times[3]);
+        var times = new double[4];
+        var numTimes = SolveQuartic(c0, c1, c2, c3, c4, out times[0], out times[1], out times[2], out times[3]);
 
         // Sort so faster collision is found first
         System.Array.Sort(times);
 
         // Plug quartic solutions into base equations
         // There should never be more than 2 positive, real roots.
-        Vector3[] solutions = new Vector3[2];
-        int numSolutions = 0;
+        var solutions = new Vector3[2];
+        var numSolutions = 0;
 
-        for (int i = 0; i < numTimes && numSolutions < 2; ++i)
+        for (var i = 0; i < numTimes && numSolutions < 2; ++i)
         {
-            double t = times[i];
+            var t = times[i];
             if (t <= 0)
                 continue;
 
@@ -442,14 +440,14 @@ public class Ballistics
         fire_velocity = Vector3.zero;
         gravity = float.NaN;
 
-        Vector3 diff = target_pos - proj_pos;
-        Vector3 diffXZ = new Vector3(diff.x, 0f, diff.z);
-        float lateralDist = diffXZ.magnitude;
+        var diff = target_pos - proj_pos;
+        var diffXZ = new Vector3(diff.x, 0f, diff.z);
+        var lateralDist = diffXZ.magnitude;
 
         if (lateralDist == 0)
             return false;
 
-        float time = lateralDist / lateral_speed;
+        var time = lateralDist / lateral_speed;
 
         fire_velocity = diffXZ.normalized * lateral_speed;
 
@@ -458,9 +456,9 @@ public class Ballistics
         // peak = y0 + vertical_speed*halfTime + .5*gravity*halfTime^2
         // end = y0 + vertical_speed*time + .5*gravity*time^s
         // Wolfram Alpha: solve b = a + .5*v*t + .5*g*(.5*t)^2, c = a + vt + .5*g*t^2 for g, v
-        float a = proj_pos.y;       // initial
-        float b = max_height;       // peak
-        float c = target_pos.y;     // final
+        var a = proj_pos.y;       // initial
+        var b = max_height;       // peak
+        var c = target_pos.y;     // final
 
         gravity = -4 * (a - 2 * b + c) / (time * time);
         fire_velocity.y = -(3 * a - 4 * b + c) / time;
@@ -491,8 +489,8 @@ public class Ballistics
         impact_point = Vector3.zero;
 
         // Ground plane terms
-        Vector3 targetVelXZ = new Vector3(target_velocity.x, 0f, target_velocity.z);
-        Vector3 diffXZ = target - proj_pos;
+        var targetVelXZ = new Vector3(target_velocity.x, 0f, target_velocity.z);
+        var diffXZ = target - proj_pos;
         diffXZ.y = 0;
 
         // Derivation
@@ -500,15 +498,15 @@ public class Ballistics
         //   (2) Substitute variables: |diffXZ + targetVelXZ*t| = S*t
         //   (3) Square both sides: Dot(diffXZ,diffXZ) + 2*Dot(diffXZ, targetVelXZ)*t + Dot(targetVelXZ, targetVelXZ)*t^2 = S^2 * t^2
         //   (4) Quadratic: (Dot(targetVelXZ,targetVelXZ) - S^2)t^2 + (2*Dot(diffXZ, targetVelXZ))*t + Dot(diffXZ, diffXZ) = 0
-        float c0 = Vector3.Dot(targetVelXZ, targetVelXZ) - lateral_speed * lateral_speed;
-        float c1 = 2f * Vector3.Dot(diffXZ, targetVelXZ);
-        float c2 = Vector3.Dot(diffXZ, diffXZ);
+        var c0 = Vector3.Dot(targetVelXZ, targetVelXZ) - lateral_speed * lateral_speed;
+        var c1 = 2f * Vector3.Dot(diffXZ, targetVelXZ);
+        var c2 = Vector3.Dot(diffXZ, diffXZ);
         double t0, t1;
-        int n = SolveQuadric(c0, c1, c2, out t0, out t1);
+        var n = SolveQuadric(c0, c1, c2, out t0, out t1);
 
         // pick smallest, positive time
-        bool valid0 = n > 0 && t0 > 0;
-        bool valid1 = n > 1 && t1 > 0;
+        var valid0 = n > 0 && t0 > 0;
+        var valid1 = n > 1 && t1 > 0;
 
         float t;
         if (!valid0 && !valid1)
@@ -522,7 +520,7 @@ public class Ballistics
         impact_point = target + (target_velocity * t);
 
         // Calculate fire velocity along XZ plane
-        Vector3 dir = impact_point - proj_pos;
+        var dir = impact_point - proj_pos;
         fire_velocity = new Vector3(dir.x, 0f, dir.z).normalized * lateral_speed;
 
         // Solve system of equations. Hit max_height at t=.5*time. Hit target at t=time.
@@ -530,9 +528,9 @@ public class Ballistics
         // peak = y0 + vertical_speed*halfTime + .5*gravity*halfTime^2
         // end = y0 + vertical_speed*time + .5*gravity*time^s
         // Wolfram Alpha: solve b = a + .5*v*t + .5*g*(.5*t)^2, c = a + vt + .5*g*t^2 for g, v
-        float a = proj_pos.y;       // initial
-        float b = Mathf.Max(proj_pos.y, impact_point.y) + max_height_offset;  // peak
-        float c = impact_point.y;   // final
+        var a = proj_pos.y;       // initial
+        var b = Mathf.Max(proj_pos.y, impact_point.y) + max_height_offset;  // peak
+        var c = impact_point.y;   // final
 
         gravity = -4 * (a - 2 * b + c) / (t * t);
         fire_velocity.y = -(3 * a - 4 * b + c) / t;

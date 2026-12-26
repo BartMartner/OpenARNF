@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class SetPositionBasedOnPlayerEntrance : MonoBehaviour
@@ -18,19 +17,13 @@ public class SetPositionBasedOnPlayerEntrance : MonoBehaviour
         }
 
         var parentRoom = GetComponentInParent<Room>();
-
-        while(!PlayerManager.instance || (LayoutManager.instance &&
-             (LayoutManager.CurrentRoom != parentRoom ||
-             (LayoutManager.CurrentRoom && LayoutManager.CurrentRoom.roomAbstract == null))))
-        {
-            yield return null;
-        }
+        Player player;
+        while (!(player = LayoutManager.Entrant(parentRoom))) { yield return null; }
 
         var closestIndex = 0;
         var closestDistance = 1000f;
-        var player = PlayerManager.instance.player1;
 
-        for (int i = 0; i < exits.Length; i++)
+        for (var i = 0; i < exits.Length; i++)
         {
             var e = exits[i];
 
@@ -50,7 +43,7 @@ public class SetPositionBasedOnPlayerEntrance : MonoBehaviour
         
         if(destroySpawnPositions)
         {
-            for (int i = 0; i < spawnPositions.Length; i++)
+            for (var i = 0; i < spawnPositions.Length; i++)
             {
                 Destroy(spawnPositions[i].gameObject);
             }

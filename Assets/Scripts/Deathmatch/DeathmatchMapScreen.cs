@@ -1,10 +1,9 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class DeathmatchMapScreen : GridMenuScreenState
 {
-    protected override IList _collection { get { return DeathmatchManager.allMaps; } }
+    protected override IList _collection => DeathmatchManager.allMaps;
 
     private bool _optionsChanged;
 

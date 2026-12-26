@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -16,22 +15,18 @@ public class ShopItem : ShopOption
     public List<CurrenyBlock> currencyBlocks;
 
     private MajorItemInfo _item;
-    public MajorItemInfo item
-    {
-        get { return _item; }
-    }
+    public MajorItemInfo item => _item;
 
-    public void AssignItem(MajorItemInfo info, ShopInfo shopInfo)
+    public void AssignItem(MajorItemInfo info, ShopInfo shopInfo, Player player)
     {
         _item = info;
 
         itemIcon.sprite = shopInfo.hideItemIcons ? questionMark : _item.icon;
-        var player = PlayerManager.instance.player1;
-        var halfOff = player.itemsPossessed.Contains(MajorItem.ChromeDome);
+        var halfOff = player.GetComponent<PlayerItems>().itemsPossessed.Contains(MajorItem.ChromeDome);
         var costs = (new ItemPrice(info, shopInfo, halfOff)).GetCost();
 
         //TODO: set costs on currency blocks
-        for (int i = 0; i < currencyBlocks.Count; i++)
+        for (var i = 0; i < currencyBlocks.Count; i++)
         {
             var block = currencyBlocks[i];
             if(i < costs.Count)
@@ -85,16 +80,17 @@ public struct ItemCost
     {
         if (!player) return false;
 
+        var wallet = player.GetComponent<PlayerWallet>();
         switch (type)
         {
             case CurrencyType.Gray:
-                return player.grayScrap >= amount;
+                return wallet.grayScrap >= amount;
             case CurrencyType.Red:
-                return player.redScrap >= amount;
+                return wallet.redScrap >= amount;
             case CurrencyType.Green:
-                return player.greenScrap >= amount;
+                return wallet.greenScrap >= amount;
             case CurrencyType.Blue:
-                return player.blueScrap >= amount;
+                return wallet.blueScrap >= amount;
         }
 
         return false;

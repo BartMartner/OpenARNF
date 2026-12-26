@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Collections;
-using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -15,12 +13,12 @@ public class ModuleTransmogrifier : PlayerActivatedItem
         {
             _player.energy -= energyCost;
 
-            Room currentRoom = LayoutManager.CurrentRoom ?? FindObjectOfType<Room>();
+            var currentRoom = (LayoutManager.instance ? LayoutManager.instance.RoomFor(_player) : null) ?? FindObjectOfType<Room>();
 
             if (currentRoom != null)
             {
                 var items = currentRoom.GetComponentsInChildren<MinorItemPickUp>();
-                MainCamera.instance.Shake(0.1f);
+                MainCamera.For(_player).Shake(0.1f);
 
                 foreach (var item in items)
                 {
@@ -51,7 +49,7 @@ public class ModuleTransmogrifier : PlayerActivatedItem
                             {
                                 SaveGameManager.activeGame.minorItemIdsCollected.Add(item.data.globalID);
                             }
-                            if (Automap.instance) { Automap.instance.RefreshItems(); }
+                            Automap.RefreshAllItems();
                         }
 
                         Destroy(item.gameObject);
@@ -63,8 +61,8 @@ public class ModuleTransmogrifier : PlayerActivatedItem
                             FXManager.instance.SpawnFX(FXType.AnimeSplode, item.transform.position);
                         }
 
-                        MinorItemPickUp prefab = ResourcePrefabManager.instance.LoadGameObject("PickUps/" + item.data.type.ToString()).GetComponent<MinorItemPickUp>(); ;
-                        MinorItemPickUp newItem = Instantiate(prefab, item.transform.position, Quaternion.identity, item.transform.parent) as MinorItemPickUp;
+                        var prefab = ResourcePrefabManager.instance.LoadGameObject("PickUps/" + item.data.type).GetComponent<MinorItemPickUp>();
+                        var newItem = Instantiate(prefab, item.transform.position, Quaternion.identity, item.transform.parent) as MinorItemPickUp;
                         newItem.data = item.data;
                         newItem.data.rerolls++;
                         Destroy(item.gameObject);

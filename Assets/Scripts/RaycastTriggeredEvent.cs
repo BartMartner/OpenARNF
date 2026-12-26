@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class RaycastTriggeredEvent : BaseEvent
@@ -27,15 +26,15 @@ public class RaycastTriggeredEvent : BaseEvent
     {
         if(_raysActive && _ready && rays > 0)
         {
-            bool hit = false;
+            var hit = false;
 
             if (arc != 0)
             {
-                for (int i = 0; i < rays; i++)
+                for (var i = 0; i < rays; i++)
                 {
                     float divisor = arc < 360 ? rays - 1 : rays;
-                    float angleMod = (((float)i / divisor) * 2f) - 1f;
-                    Vector3 direction = (Quaternion.AngleAxis(angleMod * arc / 2, Vector3.forward) * transform.right).normalized;
+                    var angleMod = (((float)i / divisor) * 2f) - 1f;
+                    var direction = (Quaternion.AngleAxis(angleMod * arc / 2, Vector3.forward) * transform.right).normalized;
                     var result = Physics2D.Raycast(transform.position, direction, distance, layerMask);
                     if(ValidResult(result))
                     {
@@ -112,11 +111,11 @@ public class RaycastTriggeredEvent : BaseEvent
         var color = new Color(1, 1, 0, 0.5f);
         if (arc != 0)
         {
-            for (int i = 0; i < rays; i++)
+            for (var i = 0; i < rays; i++)
             {
                 float divisor = arc < 360 ? rays - 1 : rays;
-                float angleMod = (((float)i / divisor) * 2f) - 1f;
-                Vector3 direction = (Quaternion.AngleAxis(angleMod * arc / 2, Vector3.forward) * transform.right).normalized;               
+                var angleMod = (((float)i / divisor) * 2f) - 1f;
+                var direction = (Quaternion.AngleAxis(angleMod * arc / 2, Vector3.forward) * transform.right).normalized;               
                 Debug.DrawLine(transform.position, transform.position + direction * distance, color);                
             }
         }

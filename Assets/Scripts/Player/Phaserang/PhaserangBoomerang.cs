@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class PhaserangBoomerang : MonoBehaviour, IHasTeam
@@ -14,8 +13,8 @@ public class PhaserangBoomerang : MonoBehaviour, IHasTeam
     private Team _team;
     public Team team
     {
-        get { return _team; }
-        set { _team = value; }
+        get => _team;
+        set => _team = value;
     }
 
     private Collider2D _collider2D;

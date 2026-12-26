@@ -1,8 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
-using System;
-using System.Linq;
-using System.Collections.Generic;
 using UnityEngine.SceneManagement;
 
 public class TitleScreenState : ScreenState
@@ -20,7 +16,7 @@ public class TitleScreenState : ScreenState
     protected override void Start()
     {
         base.Start();
-        InputHelper.instance.AssignSystemPlayerAllControllers(null);
+        GameInput.AssignSystemPlayerAllControllers();
     }
 
     public override void AppearStart()
@@ -55,7 +51,7 @@ public class TitleScreenState : ScreenState
             _introDelay += Time.deltaTime;
             if (_introDelay > _introTime) { SceneManager.LoadScene("Backstory"); }
 
-            if (Input.GetKeyDown(KeyCode.C))
+            if (GameInput.GetKeyDown(KeyCode.C))
             {
                 SaveGameManager.instance.saveFileData.conventionMode = false;
                 SaveGameManager.instance.Save();
@@ -76,11 +72,11 @@ public class TitleScreenState : ScreenState
                 Debug.Log("Too Soon!");
             }
         }
-        else if (conventionMode && Input.GetKey(KeyCode.LeftShift))
+        else if (conventionMode && GameInput.GetKey(KeyCode.LeftShift))
         {
             GoToState(fileScreenState);
         }
-        else if ((_controller.controllers.hasKeyboard && Input.anyKeyDown) || _controller.GetAnyButtonDown())
+        else if (_controller.GetAnyButtonDown())
         {
             UISounds.instance.Confirm();
             if (conventionMode)

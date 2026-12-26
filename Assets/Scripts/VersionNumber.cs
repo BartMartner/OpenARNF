@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 [RequireComponent(typeof(Text))]
@@ -20,7 +18,7 @@ public class VersionNumber : MonoBehaviour
     {
         if (SaveGameManager.instance && SaveGameManager.instance.saveFileData != null && SaveGameManager.instance.saveFileData.conventionMode)
         {
-            _text.text = SaveGameManager.version.ToString() + " " + conMessage;
+            _text.text = SaveGameManager.version + " " + conMessage;
         }
         else
         {

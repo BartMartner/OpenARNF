@@ -1,11 +1,20 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
 public class WeaponWheel : MonoBehaviour
 {
     public Player player;
+
+    private PlayerWeaponWheel _weaponWheel;
+    private PlayerWeaponWheel Wheel
+    {
+        get
+        {
+            if (!_weaponWheel && player) { _weaponWheel = player.GetComponent<PlayerWeaponWheel>(); }
+            return _weaponWheel;
+        }
+    }
     private CanvasGroup _wheel;
     public List<Image> icons;
     public Sprite blasterIcon;
@@ -16,24 +25,25 @@ public class WeaponWheel : MonoBehaviour
 
     private void Start()
     {
-        if (!player) { player = PlayerManager.instance.player1; }
+        if (!player && !DeathmatchManager.instance) { Debug.LogError(name + " has no player."); }
         _wheel = GetComponentInChildren<CanvasGroup>();
     }
     
     void Update()
     {
         if (!player) { return; }
-        if (player.energyWeapons.Count == 0 || player.state != DamageableState.Alive ||
+        var map = Automap.Of(player);
+        if (Wheel.energyWeapons.Count == 0 || player.state != DamageableState.Alive ||
             (AchievementScreen.instance && AchievementScreen.instance.visible) ||
             (PauseMenu.instance && PauseMenu.instance.visible) ||
-            (Automap.instance && Automap.instance.expanded) ||
+            (map && map.expanded) ||
             (NPCDialogueManager.instance && NPCDialogueManager.instance.dialogueActive))
         {
             _wheel.alpha = 0;
             return;
         }
 
-        var weaponWheelIndex = player.GetWeaponWheelIndex() + 1;
+        var weaponWheelIndex = Wheel.GetWheelIndex(player.controller) + 1;
         if (weaponWheelIndex >= 0)
         {
             if(lastIndex != weaponWheelIndex)
@@ -63,16 +73,16 @@ public class WeaponWheel : MonoBehaviour
         _wheel.alpha = 1;
         _linger = linger;
 
-        var eCount = player.energyWeapons.Count + 1;
+        var eCount = Wheel.energyWeapons.Count + 1;
         var sliceSize = 360 / eCount;
         var count = Mathf.Max(eCount, icons.Count);
 
-        for (int i = 0; i < count; i++)
+        for (var i = 0; i < count; i++)
         {
             if (i < eCount)
             {
                 if (i >= icons.Count) { icons.Add(Instantiate(icons[0], icons[0].transform.parent)); }
-                icons[i].sprite = i == 0 ? blasterIcon : player.energyWeapons[i - 1].icon;
+                icons[i].sprite = i == 0 ? blasterIcon : Wheel.energyWeapons[i - 1].icon;
                 var color = i == weaponWheelIndex ? Color.white : Color.gray;
                 icons[i].color = color;
                 icons[i].gameObject.SetActive(true);
@@ -88,7 +98,7 @@ public class WeaponWheel : MonoBehaviour
 
         highlight.fillAmount = 1f / eCount;
         highlight.rectTransform.rotation = Quaternion.Euler(0, 0, (-weaponWheelIndex * sliceSize) + (sliceSize * 0.5f));
-        var c = weaponWheelIndex == 0 || (player.selectedEnergyWeapon && player.selectedEnergyWeapon.Usable()) ? (Color)Constants.blasterGreen : Constants.damageFlashColor;
+        var c = weaponWheelIndex == 0 || (Wheel.selected && Wheel.selected.Usable()) ? (Color)Constants.blasterGreen : Constants.damageFlashColor;
         c.a = 0.5f;
         highlight.color = c;
     }

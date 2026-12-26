@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -24,7 +23,7 @@ public class LaserManager : MonoBehaviour
     public Laser railGunPrefab;
     public LineLaser basicBeamPrefab;
 
-    private Dictionary<LaserType, List<ILaser>> _lasers = new Dictionary<LaserType, List<ILaser>>();
+    private Dictionary<LaserType, List<ILaser>> _lasers = new();
 
     private void Awake()
     {
@@ -98,7 +97,7 @@ public class LaserManager : MonoBehaviour
         {
             ILaser l = null;
 
-            for (int i = 0; i < lList.Count; i++)
+            for (var i = 0; i < lList.Count; i++)
             {
                 var test = lList[i];
                 if (!test.gameObject.activeInHierarchy && test.transform.parent == transform)

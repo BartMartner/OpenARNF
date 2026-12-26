@@ -1,9 +1,8 @@
 ﻿using UnityEngine;
-using System.Collections;
 
 public class ScreenSizer : MonoBehaviour
 {
-    public Vector2 referenceSize = new Vector2(384,224);
+    public Vector2 referenceSize = new(384,224);
     private Vector2 _lastScreenSize;
 
     public void LateUpdate()

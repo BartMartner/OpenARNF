@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using UnityEditor;
 
 public class CreateMenu :MonoBehaviour
@@ -36,7 +35,7 @@ public class CreateMenu :MonoBehaviour
         spawnPoint.transform.parent = minorItem.transform;
         spawnPoint.transform.localPosition = Vector2.zero;
 
-        prefab = AssetDatabase.LoadAssetAtPath("Assets/Prefabs/TilePrefabs/DestructibleGenericTile.prefab", typeof(DestructibleTileBounds));
+        prefab = AssetDatabase.LoadAssetAtPath("Assets/Prefabs/Environment/TilePrefabs/DestructibleGenericTile.prefab", typeof(DestructibleTileBounds));
         var destructable = PrefabUtility.InstantiatePrefab(prefab) as DestructibleTileBounds;
         destructable.transform.parent = minorItem.transform;
         destructable.transform.localPosition = Vector2.zero;

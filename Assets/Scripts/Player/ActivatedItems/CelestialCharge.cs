@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 
 [CreateAssetMenu(fileName = "CelestialCharge", menuName = "Player Activated Items/Celestial Charge", order = 1)]
@@ -131,11 +129,11 @@ public class CelestialCharge : PlayerActivatedItem
         _active = true;
         _paletteCyclingInstance.enabled = true;
         _damageBounds.SetActive(true);
-        _damage.damage = _player.projectileStats.damage * 2;
+        _damage.damage = _attack.projectileStats.damage * 2;
         _playerTrail.Start();
         if(activateSound)
         {
-            _player.PlayOneShot(activateSound);
+            _animatorAudio.PlayOneShot(activateSound);
         }
         MusicController.instance.SetPitch(1.5f);
     }
@@ -151,7 +149,7 @@ public class CelestialCharge : PlayerActivatedItem
         _player.ResetLight();
         if (activateSound)
         {
-            _player.PlayOneShot(deactivateSound);
+            _animatorAudio.PlayOneShot(deactivateSound);
         }
         MusicController.instance.SetPitch(1);
     }

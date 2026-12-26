@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class ChaseAndOrbit : BaseMovementBehaviour
 {
@@ -27,7 +25,7 @@ public class ChaseAndOrbit : BaseMovementBehaviour
         var offsetAngle = (offsetRatio) * 360;
         offsetAngle += (Time.time % rotationTime) / rotationTime * 360;
 
-        if(!PlayerManager.CanTarget(_target))
+        if(!PlayerManager.CanTarget(_target) && PlayerManager.instance)
         {
             _target = PlayerManager.instance.GetClosestPlayerDamageable(transform.position);
         }
@@ -43,14 +41,15 @@ public class ChaseAndOrbit : BaseMovementBehaviour
 
             if (distance > 0.25f)
             {
-                if (_velocity == 0)
+                var targetPlayer = _target as Player ?? (_target as CoOpPlayer)?.owner;
+                if (_velocity == 0 && targetPlayer)
                 {
-                    _velocity = PlayerManager.instance.player1.maxSpeed * 0.8f;
+                    _velocity = targetPlayer.maxSpeed * 0.8f;
                 }
 
                 _velocity += distance * _slowMod * Time.deltaTime;
                 _velocity = Mathf.Clamp(_velocity, 0, maxVelocity);
-                transform.position += direction * _velocity * Time.deltaTime;
+                transform.position += direction * (_velocity * Time.deltaTime);
             }
             else
             {

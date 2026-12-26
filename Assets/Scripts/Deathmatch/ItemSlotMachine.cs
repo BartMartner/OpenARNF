@@ -1,5 +1,4 @@
-﻿using Rewired;
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -26,9 +25,9 @@ public class ItemSlotMachine : MonoBehaviour
     private int[] _slot1ItemIndices = new int[] { 0, 1 };
     private int _slot2LastIndex;
     private int[] _slot2ItemIndices = new int[] { 0, 1 };
-    private Rewired.Player _controller;
+    private IPlayerInput _controller;
     private bool _initialized;
-    public List<MajorItem> result = new List<MajorItem>();
+    public List<MajorItem> result = new();
     private float _timeLimit = 5;
     private float _timer = 0;
 
@@ -43,7 +42,7 @@ public class ItemSlotMachine : MonoBehaviour
     public void Initialize(int id, MajorItem[] items0, MajorItem[] items1, MajorItem[] items2)
     {
         _currentSlot = 0;
-        _controller = ReInput.players.GetPlayer(id);
+        _controller = GameInput.GetPlayer(id);
         speed = initialSpeed;
         complete = false;
         result.Clear();
@@ -106,12 +105,12 @@ public class ItemSlotMachine : MonoBehaviour
             if (_currentSlot > 2) { complete = true; }
         }
 
-        for (int i = 0; i < activeArrows.Length; i++)
+        for (var i = 0; i < activeArrows.Length; i++)
         {
             activeArrows[i].gameObject.SetActive(i == _currentSlot);
         }
 
-        for (int i = 0; i < blackOut.Length; i++)
+        for (var i = 0; i < blackOut.Length; i++)
         {
             var image = blackOut[i];
 
@@ -131,7 +130,7 @@ public class ItemSlotMachine : MonoBehaviour
 
     public void UpdateSlots(Image[] icons, int[] indices, MajorItem[] items, ref int lastIndex)
     {   
-        for (int i = 0; i < icons.Length; i++)
+        for (var i = 0; i < icons.Length; i++)
         {
             var icon = icons[i];
             var pos = icon.transform.localPosition;
@@ -140,7 +139,7 @@ public class ItemSlotMachine : MonoBehaviour
             icon.transform.localPosition = pos;
         }
 
-        for (int i = 0; i < icons.Length; i++)
+        for (var i = 0; i < icons.Length; i++)
         {
             var icon = icons[i];
             var pos = icon.transform.localPosition;

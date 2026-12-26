@@ -1,33 +1,30 @@
-﻿using Rewired;
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 public class PressStartText : MonoBehaviour
 {
     private Text _startText;
     private SetImageForControl _button;
-    private Rewired.Player _controller;
-    private ControllerType _lastActive;
+    private IPlayerInput _controller;
+    private InputDeviceKind _lastActive;
 
     private void Awake()
     {
-        _controller = ReInput.players.SystemPlayer;
+        _controller = GameInput.systemPlayer;
         _startText = GetComponentInChildren<Text>();
         _button = GetComponentInChildren<SetImageForControl>();
-        _lastActive = _controller.controllers.Joysticks.Count > 0 ? ControllerType.Joystick : ControllerType.Keyboard;
+        _lastActive = _controller.gamepadCount > 0 ? InputDeviceKind.Gamepad : InputDeviceKind.Keyboard;
         SetText();
     }
 
     private void Update()
     {
-        if (_controller != null && _controller.controllers != null)
+        if (_controller != null)
         {
-            var lastActive = _controller.controllers.GetLastActiveController();
-            if (lastActive != null && _lastActive != lastActive.type)
+            var lastActive = _controller.lastActiveDeviceKind;
+            if (lastActive != InputDeviceKind.None && _lastActive != lastActive)
             {
-                _lastActive = lastActive.type;
+                _lastActive = lastActive;
                 SetText();
             }
         }
@@ -35,7 +32,7 @@ public class PressStartText : MonoBehaviour
 
     public void SetText()
     {       
-        if (_lastActive == ControllerType.Keyboard)
+        if (_lastActive == InputDeviceKind.Keyboard)
         {
             _startText.text = "Press Any Key";
             _startText.rectTransform.anchoredPosition = Vector2.zero;

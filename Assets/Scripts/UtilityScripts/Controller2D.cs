@@ -1,12 +1,10 @@
 ﻿using UnityEngine;
-using System.Collections;
-using CreativeSpore.SuperTilemapEditor;
-using System.Collections.Generic;
 
 public class Controller2D : BoundsCheck
 {
     float maxClimbAngle = 80;
-    float maxDescendAngle = 80;
+    const float maxDescendAngle = 80;
+    static readonly float MaxDescendTan = Mathf.Tan(maxDescendAngle * Mathf.Deg2Rad);
 
     public CollisionInfo collisions;
     public bool resistConveyorsAndIce;
@@ -59,14 +57,18 @@ public class Controller2D : BoundsCheck
 
         Physics2D.queriesHitTriggers = previous;
 
-        moveAmount = transform.TransformDirection(moveAmount);
-        transform.position = transform.position + (Vector3)moveAmount;
+        //translating in a space rotated 180 degrees about y leaves float error in z
+        var z = transform.position.z;
+        transform.Translate(moveAmount, Space.Self);
+        var position = transform.position;
+        position.z = z;
+        transform.position = position;
     }
 
     void HorizontalCollisions(ref Vector2 moveAmount)
     {
         float directionX = collisions.faceDir;
-        float rayLength = Mathf.Abs(moveAmount.x) + skinWidth;
+        var rayLength = Mathf.Abs(moveAmount.x) + skinWidth;
 
         if (Mathf.Abs(moveAmount.x) < skinWidth)
         {
@@ -76,7 +78,7 @@ public class Controller2D : BoundsCheck
         Vector2 rayOrigin;
         RaycastHit2D hit;
 
-        for (int i = 0; i < horizontalRayCount; i++)
+        for (var i = 0; i < horizontalRayCount; i++)
         {
             rayOrigin = (directionX == -1) ? bottomLeft : bottomRight;
             rayOrigin += _up * (horizontalRaySpacing * i);
@@ -91,7 +93,7 @@ public class Controller2D : BoundsCheck
                     continue;
                 }
 
-                float slopeAngle = Vector2.Angle(hit.normal, _up);
+                var slopeAngle = Vector2.Angle(hit.normal, _up);
 
                 if (i == 0 && slopeAngle <= maxClimbAngle)
                 {
@@ -129,19 +131,20 @@ public class Controller2D : BoundsCheck
 
     void VerticalCollisions(ref Vector2 moveAmount)
     {
-        float directionY = Mathf.Sign(moveAmount.y);
-        float rayLength = Mathf.Abs(moveAmount.y) + skinWidth;
+        var directionY = Mathf.Sign(moveAmount.y);
+        var rayLength = Mathf.Abs(moveAmount.y) + skinWidth;
 
         Vector2 rayOrigin;
         RaycastHit2D hit;
+        var climbTan = collisions.climbingSlope ? Mathf.Tan(collisions.slopeAngle * Mathf.Deg2Rad) : 0f;
 
-        for (int i = 0; i < verticalRayCount; i++)
+        for (var i = 0; i < verticalRayCount; i++)
         {
             rayOrigin = (directionY == -1) ? bottomLeft : topLeft;
             rayOrigin += _right * (verticalRaySpacing * i + moveAmount.x);
             hit = Physics2D.Raycast(rayOrigin, _up * directionY, rayLength, collisionMask);
 
-            Debug.DrawRay(rayOrigin, _up * directionY, Color.red);
+            //Debug.DrawRay(rayOrigin, _up * directionY, Color.red);
 
             if (hit)
             {
@@ -152,7 +155,7 @@ public class Controller2D : BoundsCheck
 
                 if (collisions.climbingSlope)
                 {
-                    moveAmount.x = moveAmount.y / Mathf.Tan(collisions.slopeAngle * Mathf.Deg2Rad) * Mathf.Sign(moveAmount.x);
+                    moveAmount.x = moveAmount.y / climbTan * Mathf.Sign(moveAmount.x);
                 }
 
                 collisions.below = directionY == -1;
@@ -162,14 +165,14 @@ public class Controller2D : BoundsCheck
 
         if (collisions.climbingSlope)
         {
-            float directionX = Mathf.Sign(moveAmount.x);
+            var directionX = Mathf.Sign(moveAmount.x);
             rayLength = Mathf.Abs(moveAmount.x) + skinWidth;
             rayOrigin = ((directionX == -1) ? bottomLeft : bottomRight) + _up * moveAmount.y;
             hit = Physics2D.Raycast(rayOrigin, _right * directionX, rayLength, collisionMask);
 
             if (hit)
             {
-                float slopeAngle = Vector2.Angle(hit.normal, _up);
+                var slopeAngle = Vector2.Angle(hit.normal, _up);
                 if (slopeAngle != collisions.slopeAngle)
                 {
                     moveAmount.x = (hit.distance - skinWidth) * directionX;
@@ -181,8 +184,8 @@ public class Controller2D : BoundsCheck
 
     void ClimbSlope(ref Vector2 moveAmount, float slopeAngle)
     {
-        float moveDistance = Mathf.Abs(moveAmount.x);
-        float climbmoveAmountY = Mathf.Sin(slopeAngle * Mathf.Deg2Rad) * moveDistance;
+        var moveDistance = Mathf.Abs(moveAmount.x);
+        var climbmoveAmountY = Mathf.Sin(slopeAngle * Mathf.Deg2Rad) * moveDistance;
 
         if (moveAmount.y <= climbmoveAmountY)
         {
@@ -196,22 +199,24 @@ public class Controller2D : BoundsCheck
 
     void DescendSlope(ref Vector2 moveAmount)
     {
-        float directionX = Mathf.Sign(moveAmount.x);
-        Vector2 rayOrigin = (directionX == -1) ? bottomRight : bottomLeft;
-        RaycastHit2D hit = Physics2D.Raycast(rayOrigin, -_up, Mathf.Infinity, collisionMask);
+        var directionX = Mathf.Sign(moveAmount.x);
+        var rayOrigin = (directionX == -1) ? bottomRight : bottomLeft;
+        // No hit beyond this can pass the descend check below, since slopeAngle is capped at maxDescendAngle.
+        var rayLength = 2 * skinWidth + MaxDescendTan * Mathf.Abs(moveAmount.x);
+        var hit = Physics2D.Raycast(rayOrigin, -_up, rayLength, collisionMask);
 
         if (hit)
         {
             var transformedNormal = transform.InverseTransformDirection(hit.normal);
-            float slopeAngle = Vector2.Angle(hit.normal, _up);
+            var slopeAngle = Vector2.Angle(hit.normal, _up);
             if (slopeAngle != 0 && slopeAngle <= maxDescendAngle)
             {
                 if (Mathf.Sign(transformedNormal.x) == directionX)
                 {
                     if (hit.distance - skinWidth <= Mathf.Tan(slopeAngle * Mathf.Deg2Rad) * Mathf.Abs(moveAmount.x))
                     {
-                        float moveDistance = Mathf.Abs(moveAmount.x);
-                        float descendmoveAmountY = Mathf.Sin(slopeAngle * Mathf.Deg2Rad) * moveDistance;
+                        var moveDistance = Mathf.Abs(moveAmount.x);
+                        var descendmoveAmountY = Mathf.Sin(slopeAngle * Mathf.Deg2Rad) * moveDistance;
                         moveAmount.x = Mathf.Cos(slopeAngle * Mathf.Deg2Rad) * moveDistance * Mathf.Sign(moveAmount.x);
                         moveAmount.y -= descendmoveAmountY;
 

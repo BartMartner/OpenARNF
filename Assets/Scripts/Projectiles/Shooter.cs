@@ -2,7 +2,7 @@
 using System.Collections;
 using UnityEngine.Events;
 
-public class Shooter : MonoBehaviour, IPausable
+public class Shooter : MonoBehaviour, IPausable, IPlacementGizmos
 {
     public ProjectileStats projectileStats;
     public Vector3 direction = Vector3.right;
@@ -28,10 +28,7 @@ public class Shooter : MonoBehaviour, IPausable
     public UnityEvent onShootEnd;
 
     protected bool _shooting;
-    public bool shooting
-    {
-        get { return _shooting; }
-    }
+    public bool shooting => _shooting;
 
     private Vector3 _currentDirection;
     private bool _paused;
@@ -117,7 +114,7 @@ public class Shooter : MonoBehaviour, IPausable
             if (burstArc > 0)
             {
                 ProjectileManager.instance.ArcBurstShoot(projectileStats, transform.position, angle, burstCount, burstTime, burstArc, arcShots, fireArc);
-                yield return new WaitForSeconds(burstTime); ;
+                yield return new WaitForSeconds(burstTime);
             }
             else
             {
@@ -199,7 +196,7 @@ public class Shooter : MonoBehaviour, IPausable
                 if (burstArc > 0)
                 {
                     ProjectileManager.instance.ArcBurstShoot(projectileStats, transform.position, _currentDirection, burstCount, burstTime, burstArc, arcShots, fireArc);
-                    yield return new WaitForSeconds(burstTime); ;
+                    yield return new WaitForSeconds(burstTime);
                 }
                 else
                 {
@@ -241,50 +238,48 @@ public class Shooter : MonoBehaviour, IPausable
 
     public void OnDrawGizmosSelected()
     {
-        var color = new Color(1, 0, 0, 0.5f);
+        _currentDirection = applyTransform ? transform.TransformDirection(direction) : direction;
+        DrawPlacementGizmos(transform.position, transform.rotation);
+    }
 
-        if (applyTransform)
-        {
-            _currentDirection = transform.TransformDirection(direction);
-        }
-        else
-        {
-            _currentDirection = direction;
-        }
+    public void DrawPlacementGizmos(Vector3 origin, Quaternion rotation)
+    {
+        var color = new Color(1, 0, 0, 0.5f);
+        var aim = applyTransform ? rotation * direction : direction;
 
         if (fireArc != 0 && arcShots > 1)
         {
-            for (int i = 0; i < arcShots; i++)
+            for (var i = 0; i < arcShots; i++)
             {
                 float divisor = fireArc < 360 ? arcShots - 1 : arcShots;
-                float angleMod = (((float)i / divisor) * 2f) - 1f;
-                Vector3 shotDirection = (Quaternion.AngleAxis(angleMod * fireArc / 2, Vector3.forward) * _currentDirection).normalized;
+                var angleMod = (((float)i / divisor) * 2f) - 1f;
+                var shotDirection = (Quaternion.AngleAxis(angleMod * fireArc / 2, Vector3.forward) * aim).normalized;
                 if (projectileStats.gravity > 0)
                 {
-                    DrawGravityShot(shotDirection, color);
+                    DrawGravityShot(origin, shotDirection, color);
                 }
                 else
                 {
                     var speed = projectileStats.speed + Random.Range(-projectileStats.speedDeviation, projectileStats.speedDeviation);
-                    Debug.DrawLine(transform.position, transform.position + shotDirection * projectileStats.lifeSpan * speed, color);
+                    Debug.DrawLine(origin, origin + shotDirection * projectileStats.lifeSpan * speed, color);
                 }
             }
         }
         else if (projectileStats.gravity > 0)
         {
-            DrawGravityShot(_currentDirection, color);
+            DrawGravityShot(origin, aim, color);
         }
         else
         {
             var speed = projectileStats.speed + Random.Range(-projectileStats.speedDeviation, projectileStats.speedDeviation);
-            Debug.DrawLine(transform.position, transform.position + _currentDirection * projectileStats.lifeSpan * speed, color);
+            Debug.DrawLine(origin, origin + aim * projectileStats.lifeSpan * speed, color);
         }
     }
 
-    private void DrawGravityShot(Vector3 direction, Color color)
+    private void DrawGravityShot(Vector3 origin, Vector3 direction, Color color)
     {
         var timeDelta = 1f / 15f;
-        var start = transform.position;
+        var start = origin;
 
         var gravity = projectileStats.gravity + Random.Range(-projectileStats.gravityDeviation, projectileStats.gravityDeviation);
         var speed = projectileStats.speed + Random.Range(-projectileStats.speedDeviation, projectileStats.speedDeviation);
@@ -295,7 +290,7 @@ public class Shooter : MonoBehaviour, IPausable
             while (lifeSpan < projectileStats.lifeSpan)
             {
                 lifeSpan += timeDelta;
-                var end = transform.position + (speed * direction * lifeSpan) + 0.5f * projectileStats.gravity * Vector3.down * lifeSpan * lifeSpan;
+                var end = origin + (speed * direction * lifeSpan) + 0.5f * projectileStats.gravity * Vector3.down * lifeSpan * lifeSpan;
                 Debug.DrawLine(start, end, color);
                 start = end;
             }

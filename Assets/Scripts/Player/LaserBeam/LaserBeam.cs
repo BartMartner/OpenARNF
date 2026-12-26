@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -11,7 +10,7 @@ public class LaserBeam : PlayerEnergyWeapon
     public float baseDamage = 1.5f;
     public float energyPerSecond = 2;
     
-    private List<Laser> _lasers = new List<Laser>();
+    private List<Laser> _lasers = new();
     private float _energyTimer;
     private float _energyTime;
 
@@ -44,17 +43,17 @@ public class LaserBeam : PlayerEnergyWeapon
                 Stop();
             }
 
-            var aimingInfo = _player.GetAimingInfo();
+            var aimingInfo = _aiming.GetAimingInfo();
             var origin = aimingInfo.origin + aimingInfo.direction * 0.5f;
 
             var i = 0;
             foreach (var laser in _lasers)
             {
-                float angleMod = (((float)i / (_player.arcShots - 1f)) * 2f) - 1f;
-                Vector3 shotDirection = (Quaternion.AngleAxis(angleMod * _player.fireArc / 2, Vector3.forward) * aimingInfo.direction).normalized;
+                var angleMod = (((float)i / (_attack.arcShots - 1f)) * 2f) - 1f;
+                var shotDirection = (Quaternion.AngleAxis(angleMod * _attack.fireArc / 2, Vector3.forward) * aimingInfo.direction).normalized;
                 laser.transform.position = origin;
                 laser.transform.rotation = Quaternion.FromToRotation(Vector3.right, shotDirection);
-                var damage = baseDamage * _player.damageMultiplier;
+                var damage = baseDamage * _stats.damageMultiplier;
                 laser.damage = damage;
                 _player.DamageLatchers(damage, DamageType.Generic);
                 i++;
@@ -80,8 +79,8 @@ public class LaserBeam : PlayerEnergyWeapon
         if (_player.energy > 0)
         {
             emitting = true;
-            _player.PlayOneShot(laserStart); //so that it won't get cut off
-            _player.attacking = true;
+            _animatorAudio.PlayOneShot(laserStart); //so that it won't get cut off
+            _attack.attacking = true;
         }
 
         SetUpLasers();
@@ -91,14 +90,14 @@ public class LaserBeam : PlayerEnergyWeapon
     {
         StopAndClearLasers();
 
-        var shots = _player.arcShots > 1 ? _player.arcShots : 1;
+        var shots = _attack.arcShots > 1 ? _attack.arcShots : 1;
 
-        var bigLaser = _player.projectileStats.size > 2;
+        var bigLaser = _attack.projectileStats.size > 2;
         LaserType type;
         DamageType damageType;
         List<StatusEffect> statusEffects;
 
-        if (_player.projectileStats.damageType.HasFlag(DamageType.Fire))
+        if (_attack.projectileStats.damageType.HasFlag(DamageType.Fire))
         {
             type = bigLaser ? LaserType.BigHeat : LaserType.Heat;
             damageType = DamageType.Fire;
@@ -112,7 +111,7 @@ public class LaserBeam : PlayerEnergyWeapon
         }
 
         Laser lastLaser = null;
-        for (int i = 0; i < shots; i++)
+        for (var i = 0; i < shots; i++)
         {
             var ilaser = LaserManager.instance.GetLaser(type);
             var laser = ilaser as Laser;
@@ -159,7 +158,7 @@ public class LaserBeam : PlayerEnergyWeapon
         StopAndClearLasers();
 
         emitting = false;
-        _player.attacking = false;
+        _attack.attacking = false;
     }
 
     public override void ImmediateStop()
@@ -169,7 +168,7 @@ public class LaserBeam : PlayerEnergyWeapon
         _lasers.Clear();
 
         emitting = false;
-        _player.attacking = false;
+        _attack.attacking = false;
     }
 
     private void StopAndClearLasers()

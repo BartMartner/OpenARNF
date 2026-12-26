@@ -6,7 +6,7 @@ using System.Collections.Generic;
 public class ItemCollectScreen : MonoBehaviour
 {
     public static ItemCollectScreen instance;
-    public bool visible { get { return _visible; } }
+    public bool visible => _visible;
     public AnimationCurve easing;
     private bool _visible;
     private RectTransform _rectTransform;
@@ -25,8 +25,16 @@ public class ItemCollectScreen : MonoBehaviour
         gameObject.SetActive(false);
     }
 
-    public void Show(ItemInfo itemInfo, bool shortJingle = false)
+    private static bool AnyPlayerButtonDown() => PlayerManager.instance.players.Exists(p => p.controller.GetAnyButtonDown());
+
+    public void Show(ItemInfo itemInfo, Player collector, bool shortJingle = false)
     {
+        if (!GameRules.current.ShowsItemScreen(itemInfo))
+        {
+            ItemOverlayUI.ShowToast(itemInfo, collector);
+            return;
+        }
+
         _visible = true;
         youGotText.text = "You Got " + itemInfo.fullName;
 
@@ -36,7 +44,7 @@ public class ItemCollectScreen : MonoBehaviour
             toDestroy.Add(child.gameObject);
         }
 
-        for (int i = 0; i < toDestroy.Count; i++)
+        for (var i = 0; i < toDestroy.Count; i++)
         {
             Destroy(toDestroy[i]);
         }
@@ -49,6 +57,7 @@ public class ItemCollectScreen : MonoBehaviour
             var advDesc = Instantiate(itemInfo.advancedDescription, advancedDescription, false);
             advDesc.transform.localScale = Vector3.one;
             advDesc.transform.localPosition = Vector3.zero;
+            SetImageForControl.ShowFor(advDesc, collector);
             descriptionText.gameObject.SetActive(false);
         }
         else
@@ -79,20 +88,19 @@ public class ItemCollectScreen : MonoBehaviour
         }
 
         //give 3 frames for item collect code to run
-        for (int i = 0; i < 3; i++) { yield return null; }
+        for (var i = 0; i < 3; i++) { yield return null; }
 
         var buttonsPressed = 0;
 
         var timer = 0f;
         var appearTime = 0.2f;
-        var player1 = PlayerManager.instance.player1;
         while (timer < appearTime)
         {
             timer += Time.unscaledDeltaTime;
             var t = timer / appearTime;
             _rectTransform.localScale = Vector3.Lerp(zeroY, Vector3.one, easing.Evaluate(t));
             _canvasGroup.alpha = Mathf.Lerp(0, 1, t);
-            if (player1.controller.GetAnyButtonDown()) { buttonsPressed++; }
+            if (AnyPlayerButtonDown()) { buttonsPressed++; }
             yield return null;
         }
 
@@ -106,11 +114,11 @@ public class ItemCollectScreen : MonoBehaviour
         while (timer < waitTime)
         {
             timer += Time.unscaledDeltaTime;
-            if (player1.controller.GetAnyButtonDown()) { buttonsPressed++; }
+            if (AnyPlayerButtonDown()) { buttonsPressed++; }
             yield return null;
         }
 
-        while (!player1.controller.GetAnyButtonDown() && buttonsPressed < 5) { yield return null; }
+        while (!AnyPlayerButtonDown() && buttonsPressed < 5) { yield return null; }
 
         timer = 0f;
         while (timer < appearTime)

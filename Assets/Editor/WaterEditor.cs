@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEditor;
+﻿using UnityEditor;
 using UnityEngine;
 
 [CustomEditor(typeof(Water))]
@@ -9,9 +7,9 @@ public class WaterEditor : Editor
     public Material waterMaterial;
 
     [MenuItem("GameObject/Water", false, 10)]
-    static void CreateWater(MenuCommand menuCommand)
+    private static void CreateWater(MenuCommand menuCommand)
     {
-        GameObject obj = new GameObject("New Water");
+        var obj = new GameObject("New Water");
         obj.AddComponent<Water>();
         if (menuCommand.context is GameObject)
             obj.transform.SetParent((menuCommand.context as GameObject).transform);

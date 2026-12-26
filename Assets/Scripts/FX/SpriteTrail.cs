@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using System.Collections.Generic;
 
 public class TrailSprite
@@ -39,7 +38,7 @@ public class SpriteTrail : MonoBehaviour
             _lastPosition = transform.position;
         }
 
-        int activeTrails = 0;
+        var activeTrails = 0;
         foreach (var trailSprite in _trailSprites)
         {
             if (trailSprite.spriteRender.gameObject.activeInHierarchy)

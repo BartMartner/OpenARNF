@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 public class DisplaySettingsScreenState : ScreenState
@@ -129,10 +127,7 @@ public class DisplaySettingsScreenState : ScreenState
             pixelPerfect.text = "Pixel Perfect - " + (SaveGameManager.instance.saveFileData.pixelPerfect ? "On" : "Off");
             UISounds.instance.OptionChange();
 
-            if (MainCamera.instance)
-            {
-                MainCamera.instance.SetPixelPerfect();   
-            }
+            foreach (var camera in MainCamera.all) { camera.SetPixelPerfect(); }
 
             _saveOnExit = true;
         }

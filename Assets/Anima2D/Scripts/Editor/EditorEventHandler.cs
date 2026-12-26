@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEditor;
 using System.Linq;
-using System.Collections;
 using System.Collections.Generic;
 
 namespace Anima2D
@@ -89,14 +88,14 @@ namespace Anima2D
 			s_SpriteMeshInstances = EditorExtra.FindComponentsOfType<SpriteMeshInstance>().ToList();
 		}
 
-		private static void HierarchyWindowItemCallback(int pID, Rect pRect)
+		private static void HierarchyWindowItemCallback(EntityId pID, Rect pRect)
 		{
 			instancePosition = Vector3.zero;
 			GameObject parent = null;
 
 			if(pRect.Contains(Event.current.mousePosition))
 			{
-				parent = EditorUtility.InstanceIDToObject(pID) as GameObject;
+				parent = EditorUtility.EntityIdToObject(pID) as GameObject;
 
 				if(parent)
 				{

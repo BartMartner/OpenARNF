@@ -32,7 +32,7 @@ public class MegaBeastCoreEggController : MonoBehaviour
     {
         _animator = GetComponent<Animator>();
         _laserOrder = new List<int>();
-        for (int i = 0; i < laserLineGroups.Count+1; i++)
+        for (var i = 0; i < laserLineGroups.Count+1; i++)
         {
             _laserOrder.Add(i);
         }
@@ -48,7 +48,7 @@ public class MegaBeastCoreEggController : MonoBehaviour
 
     public IEnumerator Start()
     {
-        _room = LayoutManager.instance && LayoutManager.instance.currentRoom ? LayoutManager.instance.currentRoom : FindObjectOfType<Room>();
+        _room = LayoutManager.RoomAt(transform.position) ?? FindAnyObjectByType<Room>();
         if (_useTut)
         {
             yield return new WaitForSeconds(0.5f);
@@ -129,28 +129,28 @@ public class MegaBeastCoreEggController : MonoBehaviour
             foreach (var p in PlayerManager.instance.players)
             {
                 p.invincible = true;
-                p.fatigued = true;
+                p.SetFatigued();
             }
         }
         
         MusicController.instance.StartFadeOut(1f);
-        MainCamera.instance.Shake(6, 0.5f, 12);
-        MainCamera.instance.MoveCamera(transform.position, 5);
+        MainCamera.ShakeAt(transform.position, 6, 0.5f, 12);
+        MainCamera.Nearest(transform.position).MoveCamera(transform.position, 5);
 
-        TransitionFade.instance.SetCullingMask(LayerMask.GetMask());
-        TransitionFade.instance.FadeIn(0.25f, Color.white);
+        foreach (var fade in TransitionFade.all) { fade.SetCullingMask(LayerMask.GetMask()); }
+        foreach (var fade in TransitionFade.all) { fade.FadeIn(0.25f, Color.white); }
 
         yield return new WaitForSeconds(2 + 1/6f);
 
-        TransitionFade.instance.FadeOut(2, Color.white);
+        foreach (var fade in TransitionFade.all) { fade.FadeOut(2, Color.white); }
 
         var timer = 0f;
-        bool breakOut = false;
+        var breakOut = false;
         while (timer < 3)
         {
             timer += Time.deltaTime;
             yield return null;
-            if (LayoutManager.instance && LayoutManager.instance.transitioning)
+            if (LayoutManager.RoomPaused(transform.position))
             {
                 breakOut = true;
             }
@@ -165,7 +165,7 @@ public class MegaBeastCoreEggController : MonoBehaviour
             }
         }
 
-        GameMode gameMode = GameMode.Normal;
+        var gameMode = GameMode.Normal;
         if(SaveGameManager.activeSlot != null)
         {
             SaveGameManager.activeSlot.RunCompleted();
@@ -178,7 +178,7 @@ public class MegaBeastCoreEggController : MonoBehaviour
         }
         else if (breakOut)
         {
-            TransitionFade.instance.FadeIn(2, Color.white);
+            foreach (var fade in TransitionFade.all) { fade.FadeIn(2, Color.white); }
             yield break;
         }
         else

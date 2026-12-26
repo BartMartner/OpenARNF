@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -28,7 +27,7 @@ public class ChallengeScreenState : ScreenState
 
     public override void AppearStart()
     {
-        bool anyUnlocked = false;
+        var anyUnlocked = false;
         foreach (var c in challenges)
         {
             if (SaveGameManager.activeSlot.challengesCompleted.Contains(c.associatedGameMode))
@@ -102,7 +101,7 @@ public class ChallengeScreenState : ScreenState
     public void StartNewGame(GameMode gameMode)
     {
         Debug.Log("New Game on Slot: " + SaveGameManager.instance.selectedSaveSlot);
-        InputHelper.instance.AssignPlayer1LastActiveController();
+        GameInput.AssignPlayer1LastActiveController();
         SaveGameManager.instance.NewGame(gameMode);
         SaveGameManager.instance.Save(false, true);
         SceneManager.LoadScene("NewGame");
@@ -115,7 +114,7 @@ public class ChallengeScreenState : ScreenState
 
         yield return null;
 
-        bool _finished = false;
+        var _finished = false;
         while (!_finished)
         {
             if (_controller.GetButtonDown("UISubmit"))

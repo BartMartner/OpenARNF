@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -28,7 +26,7 @@ public class TimeText : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        float playTime = 0f;
+        var playTime = 0f;
 
         if (deathMatch)
         {
@@ -38,11 +36,12 @@ public class TimeText : MonoBehaviour
         else
         {
             var player = PlayerManager.instance.player1;
-            if (player) { playTime = player.playTime; }
+            playTime = PlayClock.time;
 
             if (SaveGameManager.activeSlot != null)
             {
-                _expanded = player && (!Automap.instance || !Automap.instance.gridSelectMode) &&
+                var map = Automap.Of(player);
+                _expanded = player && (!map || !map.gridSelectMode) &&
                     (SaveGameManager.activeSlot.timeAlwaysVisible || player.controller.GetButton("ExpandMap"));
             }
         }

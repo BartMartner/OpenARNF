@@ -46,7 +46,7 @@ public class MinorItemChanger : PermanentStateObject, IAbstractDependantObject
 
         var seed = roomAbstract.seed;
         seed -= (int)(transform.position.x + transform.position.y);
-        XorShift random = new XorShift(seed);        
+        var random = new XorShift(seed);        
         var list = new List<MinorItemType>() //no damage for from... no one wants to trade damage
         {
             MinorItemType.AttackModule, MinorItemType.BlueScrap, MinorItemType.EnergyModule,
@@ -78,7 +78,9 @@ public class MinorItemChanger : PermanentStateObject, IAbstractDependantObject
 
     public void OnSubmit()
     {
-        var player = PlayerManager.instance.player1;
+        var player = _buttonTriggerBounds.player;
+        if (!player) { return; }
+        var wallet = player.GetComponent<PlayerWallet>();
 
         bool fromClear;
         switch(fromMinorItem)
@@ -90,42 +92,42 @@ public class MinorItemChanger : PermanentStateObject, IAbstractDependantObject
                 fromClear = player.maxHealth > Constants.healthTankAmount;
                 break;
             case MinorItemType.DamageModule:
-                fromClear = player.projectileStats.damage > Constants.damageModuleBonus;
+                fromClear = player.GetComponent<PlayerAttack>().projectileStats.damage > Constants.damageModuleBonus;
                 break;
             case MinorItemType.SpeedModule:
                 fromClear = player.maxSpeed > Constants.speedModuleAmount;
                 break;
             case MinorItemType.RedScrap:
-                fromClear = player.redScrap > 0;
+                fromClear = wallet.redScrap > 0;
                 break;
             case MinorItemType.GreenScrap:
-                fromClear = player.greenScrap > 0;
+                fromClear = wallet.greenScrap > 0;
                 break;
             case MinorItemType.BlueScrap:
-                fromClear = player.blueScrap > 0;
+                fromClear = wallet.blueScrap > 0;
                 break;
             default:
                 fromClear = true;
                 break;
         }
 
-        bool toClear = true;
+        var toClear = true;
         switch(toMinorItem)
         {
             case MinorItemType.RedScrap:
-                toClear = player.redScrap < 99;
+                toClear = wallet.redScrap < 99;
                 break;
             case MinorItemType.GreenScrap:
-                toClear = player.greenScrap < 99;
+                toClear = wallet.greenScrap < 99;
                 break;
             case MinorItemType.BlueScrap:
-                toClear = player.blueScrap < 99;
+                toClear = wallet.blueScrap < 99;
                 break;
         }
 
         if (fromClear && toClear)
         {
-            StartCoroutine(ChangeRoutine());
+            StartCoroutine(ChangeRoutine(player));
         }
         else
         {
@@ -133,7 +135,7 @@ public class MinorItemChanger : PermanentStateObject, IAbstractDependantObject
         }
     }
 
-    private IEnumerator ChangeRoutine()
+    private IEnumerator ChangeRoutine(Player player)
     {
         UISounds.instance.Confirm();
         toItemSprite.sprite = PickUpManager.instance.GetMinorItemSprite(toMinorItem);
@@ -141,10 +143,10 @@ public class MinorItemChanger : PermanentStateObject, IAbstractDependantObject
         _buttonTriggerBounds.enabled = false;
         _buttonTriggerBounds.FadeOut();
         yield return new WaitForSeconds(1f);
-        var player = PlayerManager.instance.player1;
-        player.ModifyMinorItemCollection(fromMinorItem, -1, false);
-        player.ModifyMinorItemCollection(toMinorItem, 1, false);
-        if (player.onCollectItem != null) { player.onCollectItem(); }
+        var items = player.GetComponent<PlayerItems>();
+        items.ModifyMinorItemCollection(fromMinorItem, -1, false);
+        items.ModifyMinorItemCollection(toMinorItem, 1, false);
+        if (items.onCollectItem != null) { items.onCollectItem(); }
         SaveState(1);
     }
 }

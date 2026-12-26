@@ -1,18 +1,11 @@
 ﻿using UnityEngine;
-using System.Collections;
 
 public class MicrosoftRandom : System.Random
 {
     public MicrosoftRandom() { }
     public MicrosoftRandom(int seed) : base(seed) { }
 
-    public float value
-    {
-        get
-        {
-            return (float)Sample();
-        }
-    }
+    public float value => (float)Sample();
 
     /// <param name="min">inclusive</param>
     /// <param name="max">exclusive</param>

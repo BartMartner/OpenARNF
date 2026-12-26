@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System;
@@ -18,11 +17,11 @@ public class Flamethrower : PlayerEnergyWeapon, IFlameOrigin
 
     [NonSerialized]
     private Transform _origin;
-    public Transform origin { get { return _origin; } }
+    public Transform origin => _origin;
 
     [NonSerialized]
     private Vector3 _target;
-    public Vector3 target { get { return _target; } }
+    public Vector3 target => _target;
 
     [NonSerialized]
     private List<FlamethrowerFlame> _flames;
@@ -58,14 +57,14 @@ public class Flamethrower : PlayerEnergyWeapon, IFlameOrigin
                 Stop();
             }
 
-            var mod = Mathf.Clamp((_player.baseProjectileSpeed - Constants.startingProjectileSpeed), 0, 10);
-            var range = Mathf.Clamp(flameRange + _player.shotSpeedUps * 0.75f + mod, flameRange-2,20);
+            var mod = Mathf.Clamp((_stats.baseProjectileSpeed - Constants.startingProjectileSpeed), 0, 10);
+            var range = Mathf.Clamp(flameRange + _stats.shotSpeedUps * 0.75f + mod, flameRange-2,20);
 
             _flameSpeed = range / _flameMovingLifespan;
             _flameInterval = _flameMovingLifespan / range;
             _energyTime = 1 / energyPerSecond;
 
-            var aimingInfo = _player.GetAimingInfo();
+            var aimingInfo = _aiming.GetAimingInfo();
             _origin.position = (aimingInfo.nearWall && hitWalls) ? aimingInfo.origin : aimingInfo.origin + aimingInfo.direction * 0.5f;
             _target = _origin.position + aimingInfo.direction * range;
             _flameTimer -= Time.deltaTime;
@@ -93,7 +92,7 @@ public class Flamethrower : PlayerEnergyWeapon, IFlameOrigin
     {
         _lastSortingOrder++;
         
-        var damage = baseDamage * _player.damageMultiplier;
+        var damage = baseDamage * _stats.damageMultiplier;
         var flame = GetFlame();
 
         _player.DamageLatchers(damage, DamageType.Fire);
@@ -112,7 +111,7 @@ public class Flamethrower : PlayerEnergyWeapon, IFlameOrigin
             flame.team = _player.team;
             flame.transform.parent = _origin;
             flame.hitWalls = hitWalls;
-            flame.GetComponent<DamageCreatureTrigger>().damage = baseDamage * _player.damageMultiplier;
+            flame.GetComponent<DamageCreatureTrigger>().damage = baseDamage * _stats.damageMultiplier;
             _flames.Add(flame);
         }
 
@@ -126,10 +125,10 @@ public class Flamethrower : PlayerEnergyWeapon, IFlameOrigin
         if (_player.energy > 0)
         {
             emitting = true;
-            _player.PlayOneShot(flameStart); //so that it won't get cut off
+            _animatorAudio.PlayOneShot(flameStart); //so that it won't get cut off
             _player.loopingAudio.clip = flameLoop;
             _player.loopingAudio.PlayScheduled(flameStart.length - 0.5f);
-            _player.attacking = true;
+            _attack.attacking = true;
         }
     }
 
@@ -150,7 +149,7 @@ public class Flamethrower : PlayerEnergyWeapon, IFlameOrigin
             _player.loopingAudio.Stop();
         }
         emitting = false;
-        _player.attacking = false;
+        _attack.attacking = false;
     }
 
     public void OnDestroy()

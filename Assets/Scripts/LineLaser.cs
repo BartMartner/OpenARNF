@@ -7,7 +7,7 @@ using UnityEngine;
 public class LineLaser : MonoBehaviour, IHasTeam, ILaser
 {
     public LayerMask damageLayerMask;
-    public List<Vector3> positions = new List<Vector3>();
+    public List<Vector3> positions = new();
     public SpriteRenderer blast;
     public float scrollSpeed = 0f;
     public float sineMag;
@@ -32,7 +32,7 @@ public class LineLaser : MonoBehaviour, IHasTeam, ILaser
     private LineRenderer _lineRenderer;
     private Material _materialInstance;
     private Material _blastMaterialInstance;
-    private HashSet<IDamageable> _hasHit = new HashSet<IDamageable>();
+    private HashSet<IDamageable> _hasHit = new();
     private RaycastHit2D[] _damCastResults = new RaycastHit2D[8];
     private LineRendererDouble _double;
     private bool _stopping;
@@ -40,7 +40,7 @@ public class LineLaser : MonoBehaviour, IHasTeam, ILaser
     private Team _team;
     public Team team
     {
-        get { return _team; }
+        get => _team;
         set
         {
             _team = value;
@@ -115,7 +115,7 @@ public class LineLaser : MonoBehaviour, IHasTeam, ILaser
         if (sineMag > 0) { count *= 2; }
         positions.Clear();
         positions.Add(transform.position);
-        for (int i = 1; i < count; i++)
+        for (var i = 1; i < count; i++)
         {
             var progress = (float)i / (float)count;
             var p = Vector3.Lerp(transform.position, point, progress);
@@ -152,14 +152,14 @@ public class LineLaser : MonoBehaviour, IHasTeam, ILaser
         var rDamage = damagePerSecond;
         if (_team == Team.Player && PlayerManager.instance) { rDamage *= PlayerManager.instance.coOpMod; }
 
-        for (int i = 0; i < positions.Count - 1; i++)
+        for (var i = 0; i < positions.Count - 1; i++)
         {
             var delta = positions[i + 1] - positions[i];
             var distance = delta.magnitude;
             var direction = delta.normalized;
             Physics2D.CircleCastNonAlloc(positions[i], width * 0.5f, direction, _damCastResults, distance, damageLayerMask);
 
-            for (int j = 0; j < _damCastResults.Length; j++)
+            for (var j = 0; j < _damCastResults.Length; j++)
             {
                 damHit = _damCastResults[j];
                 if (damHit.collider)

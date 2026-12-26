@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class ShootWithPlayer : Shooter
@@ -20,29 +19,28 @@ public class ShootWithPlayer : Shooter
     public IEnumerator WaitForPlayer()
     {
         var follower = GetComponent<Follower>();
-        if (follower)
+        if (!follower)
         {
-            while (!follower.player)
-            {
-                yield return null;
-            }
+            Debug.LogError(name + " has no player assigned and no Follower to take one from.");
+            yield break;
+        }
 
-            player = follower.player;
-            projectileStats.team = player.team;
-        }
-        else
+        while (!follower.player)
         {
-            player = PlayerManager.instance.player1;
+            yield return null;
         }
+
+        player = follower.player;
+        projectileStats.team = player.team;
     }
 
     public void Update()
     {
-        if(LayoutManager.instance && LayoutManager.instance.transitioning) { return; }
+        if(!player || LayoutManager.Transitioning(player)) { return; }
 
         if (player.state == DamageableState.Alive)
         {
-            bool attackDown = player.controller.GetButton(player.attackString);
+            var attackDown = player.controller.GetButton(player.attackString);
             if (!attacking && attackDown)
             {
                 StartCoroutine(Attack());

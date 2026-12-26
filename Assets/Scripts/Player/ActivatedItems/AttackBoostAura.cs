@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [CreateAssetMenu(fileName = "AttackBoostAura", menuName = "Player Activated Items/Attack Boost Aura", order = 1)]
 public class AttackBoostAura : PlayerActivatedItem
@@ -55,7 +53,7 @@ public class AttackBoostAura : PlayerActivatedItem
 
     public override ActivatedItemPickUp Unequip(Vector3 position, Transform parent, bool setJustSpawned = true)
     {
-        if (_active) { _player.bonusAttack -= bonusAttack; }
+        if (_active) { _stats.bonusAttack -= bonusAttack; }
         _active = false;
         _auraInstance.HideDestroy();
         return base.Unequip(position, parent, setJustSpawned);
@@ -64,20 +62,20 @@ public class AttackBoostAura : PlayerActivatedItem
     public void Activate()
     {
         _active = true;
-        _player.bonusAttack += bonusAttack;
+        _stats.bonusAttack += bonusAttack;
         _auraInstance.Show();
     }
 
     public void Deactivate()
     {
-        if(_active) _player.bonusAttack -= bonusAttack;
+        if(_active) _stats.bonusAttack -= bonusAttack;
         _active = false;
         _auraInstance.Hide();
     }
 
     public void OnDestroy()
     {
-        if (_player && _active) { _player.bonusAttack -= bonusAttack; }
+        if (_player && _active) { _stats.bonusAttack -= bonusAttack; }
         if (_auraInstance) { Destroy(_auraInstance.gameObject, 1); }
     }
 }

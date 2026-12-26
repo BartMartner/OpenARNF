@@ -19,7 +19,7 @@ public class FlamethrowerFlame : MonoBehaviour, IHasTeam, ILiquidSensitive
     private Team _team;
     public Team team
     {
-        get { return _team; }
+        get => _team;
         set
         {
             _team = value;
@@ -28,7 +28,7 @@ public class FlamethrowerFlame : MonoBehaviour, IHasTeam, ILiquidSensitive
     }
 
     public bool inLiquid { get; set; }
-    public bool electrifiesWater { get { return false; } }
+    public bool electrifiesWater => false;
 
     private float _origAnimSpeed;
 
@@ -81,7 +81,7 @@ public class FlamethrowerFlame : MonoBehaviour, IHasTeam, ILiquidSensitive
         var originalStartingPosition = startingPosition;
         var delta = Vector3.zero;
         var direction = (owner.target - transform.parent.position).normalized;
-        bool hitWall = false;
+        var hitWall = false;
         float timeMod;
 
         while (timer < movingTime && !hitWall)
@@ -168,13 +168,11 @@ public class FlamethrowerFlame : MonoBehaviour, IHasTeam, ILiquidSensitive
             }
             return 2;
         }
-        else
-        {
-            if (simpleAnimator) { simpleAnimator.fps = _origAnimSpeed; }
-            if (animator) { animator.speed = _origAnimSpeed; }
-            if (waterParticles) waterParticles.Stop();
-            return 1;
-        }
+
+        if (simpleAnimator) { simpleAnimator.fps = _origAnimSpeed; }
+        if (animator) { animator.speed = _origAnimSpeed; }
+        if (waterParticles) waterParticles.Stop();
+        return 1;
     }
 
     private IEnumerator WallFlameOn(Vector3 originalDirection, Vector3 direction, float timer, float speed, float movingTime, float totalTime)

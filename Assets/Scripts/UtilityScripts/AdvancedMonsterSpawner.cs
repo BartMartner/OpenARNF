@@ -23,15 +23,12 @@ public class AdvancedMonsterSpawner : MonoBehaviour
     public int monstersSpawned;
     public List<Transform> spawnPoints;
 
-    public EnemyEvent onSpawnEnemy = new EnemyEvent();
+    public EnemyEvent onSpawnEnemy = new();
 
     public float warmUpTime;
     public UnityEvent onEventWarmUp;
 
-    public bool maxedOut
-    {
-        get { return monstersSpawned > maxMonsters; }
-    }
+    public bool maxedOut => monstersSpawned > maxMonsters;
 
     public void SpawnMonster()
     {
@@ -58,18 +55,18 @@ public class AdvancedMonsterSpawner : MonoBehaviour
 
         Vector3 spawnPosition;
         Vector3 spawnDirection;
-        List<int> randomSpawnIndices = new List<int>(); ;
+        var randomSpawnIndices = new List<int>();
 
         if (randomOrder)
         {
-            for (int i = 0; i < quantity; i++)
+            for (var i = 0; i < quantity; i++)
             {
                 randomSpawnIndices.Add(i);
             }
             randomSpawnIndices = randomSpawnIndices.OrderBy(x => Random.value).ToList();
         }
 
-        for (int i = 0; i < quantity; i++)
+        for (var i = 0; i < quantity; i++)
         {
             if (spawnPoints.Count > 0)
             {
@@ -138,7 +135,7 @@ public class AdvancedMonsterSpawner : MonoBehaviour
 
             if (addToBossFight)
             {
-                var bossFight = FindObjectOfType<BossFight>();
+                var bossFight = FindAnyObjectByType<BossFight>();
                 if (bossFight)
                 {
                     bossFight.enemies.Add(monster);

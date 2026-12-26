@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class Gate : MonoBehaviour, IPathFindingSensitive
@@ -11,9 +10,9 @@ public class Gate : MonoBehaviour, IPathFindingSensitive
     private Vector3 _boundsSize;
     public float speedMod = 1;
     public bool m_pathFindingSenstive = true;
-    public bool pathFindingSensitive { get { return m_pathFindingSenstive; } }
+    public bool pathFindingSensitive => m_pathFindingSenstive;
 
-    GameObject IPathFindingSensitive.gameObject { get { return gameObject; } }
+    GameObject IPathFindingSensitive.gameObject => gameObject;
     public  Action pfTryRefresh { get; set; }
 
     private Collider2D[] _collider2Ds;

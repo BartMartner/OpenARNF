@@ -1,8 +1,4 @@
-﻿using UnityEngine;
-using System.Collections;
-using UnityEngine.UI;
-
-public class BossHealthBar : ValueBar
+﻿public class BossHealthBar : ValueBar
 {
     private BossFight _bossFight;
 

@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -13,6 +12,7 @@ public class ExterminatorUI : MonoBehaviour
 
     private int _lastCapIndex = 0;
     private Player _player;
+    private PlayerItems _items;
     private IEnumerator Start()
     {
         var game = SaveGameManager.activeGame;
@@ -22,23 +22,24 @@ public class ExterminatorUI : MonoBehaviour
             yield break;
         }
 
-        while (!PlayerManager.instance || !PlayerManager.instance.player1.started)
+        while (!PlayerManager.instance || !PlayerManager.instance.player1 || !PlayerManager.instance.player1.started)
         {
             yield return null;
         }
 
         _player = PlayerManager.instance.player1;
-        for (int i = 0; i < locks.Length; i++) { locks[i].color = lockColors[i]; }
-        _lastCapIndex = _player.GetPlayerCapabilitiesIndex();
-        _player.onCollectItem += Refresh;
+        _items = _player.GetComponent<PlayerItems>();
+        for (var i = 0; i < locks.Length; i++) { locks[i].color = lockColors[i]; }
+        _lastCapIndex = _items.GetPlayerCapabilitiesIndex();
+        _items.onCollectItem += Refresh;
         Refresh();
     }
 
     private void Refresh()
     {
-        var capIndex = _player.GetPlayerCapabilitiesIndex();
+        var capIndex = _items.GetPlayerCapabilitiesIndex();
 
-        for (int i = 0; i < locks.Length; i++)
+        for (var i = 0; i < locks.Length; i++)
         {
             if (i >= capIndex)
             {
@@ -63,7 +64,7 @@ public class ExterminatorUI : MonoBehaviour
     private IEnumerator ShowBuluc()
     {
         yield return new WaitForSeconds(1);
-        while(Time.timeScale != 1 || !PlayerManager.instance.player1.grounded) { yield return null; }
+        while(Time.timeScale != 1 || !_player.grounded) { yield return null; }
 
         var dialogueInfo = new DialogueInfo();
         dialogueInfo.NPCName = "Avatar of Buluc Chabtan";
@@ -93,6 +94,6 @@ public class ExterminatorUI : MonoBehaviour
                 dialogueInfo.dialogue = "Access to Pink Sector granted. [break] We believe a remnant of the Megabeast has found its way into the Buried City. Destroy this foul thing and stop its incessant breeding.";
                 break;
         }
-        NPCDialogueManager.instance.ShowDialogueScreen(dialogueInfo);
+        NPCDialogueManager.instance.ShowDialogueScreen(dialogueInfo, _player);
     }
 }

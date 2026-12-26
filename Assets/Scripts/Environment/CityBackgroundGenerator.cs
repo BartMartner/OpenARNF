@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using System.Collections.Generic;
 
 public class CityBackgroundGenerator : MonoBehaviour
@@ -39,7 +38,7 @@ public class CityBackgroundGenerator : MonoBehaviour
             return;
         }
 
-        List<GameObject> children = new List<GameObject>();
+        var children = new List<GameObject>();
         foreach (Transform child in transform)
         {
             children.Add(child.gameObject);
@@ -53,7 +52,7 @@ public class CityBackgroundGenerator : MonoBehaviour
         var minX = -Constants.roomWidth * 0.5f;
         var maxX = minX + room.roomInfo.size.x * Constants.roomWidth;
 
-        for (int i = 0; i < layers; i++)
+        for (var i = 0; i < layers; i++)
         {
             var layer = new GameObject();
             layer.name = "Layer " + i;
@@ -124,7 +123,7 @@ public class CityBackgroundGenerator : MonoBehaviour
 
                 var laserHeight = room.roomInfo.size.y * Constants.roomHeight;
 
-                for (int j = 0; j < laserCount; j++)
+                for (var j = 0; j < laserCount; j++)
                 {
                     var t = 1f/(laserCount+1) * (j+1);
                     //for t(lasertCount, j) 

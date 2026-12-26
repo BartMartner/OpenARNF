@@ -2,14 +2,12 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UI;
-using System.Linq;
 
 public class CollectionScreenState : GridMenuScreenState
 {
-    private List<MajorItem> _items = new List<MajorItem>();
+    private List<MajorItem> _items = new();
 
-    protected override IList _collection { get { return _items; } }
+    protected override IList _collection => _items;
 
     public void Awake()
     {
@@ -22,7 +20,7 @@ public class CollectionScreenState : GridMenuScreenState
 
     public override Sprite GetSprite(int collectionIndex)
     {
-        return Resources.Load<Sprite>("Sprites/Items/" + _items[collectionIndex].ToString());
+        return Resources.Load<Sprite>("Sprites/Items/" + _items[collectionIndex]);
     }
 
     public override bool GetEnabled(int collectionIndex)

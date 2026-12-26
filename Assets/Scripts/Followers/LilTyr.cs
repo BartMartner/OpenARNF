@@ -1,7 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
-using UnityEngine;
 
 public class LilTyr : LilShrine
 {
@@ -16,14 +13,14 @@ public class LilTyr : LilShrine
     protected IEnumerable TempDamage()
     {
         yield return null;
-        player.AddTempStatMod(PlayerStatType.Damage, Constants.defaultTempBuffRank);        
+        _powers.AddTempStatMod(PlayerStatType.Damage, Constants.defaultTempBuffRank);        
         FXManager.instance.SpawnFX(FXType.AnimeSplode, player.position);
     }
 
     protected IEnumerable TempShotSize()
     {
         yield return null;
-        player.AddTempStatMod(PlayerStatType.ShotSize, Constants.defaultTempBuffRank);
+        _powers.AddTempStatMod(PlayerStatType.ShotSize, Constants.defaultTempBuffRank);
         FXManager.instance.SpawnFX(FXType.AnimeSplode, player.position);
     }
 }

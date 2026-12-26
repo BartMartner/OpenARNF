@@ -4,17 +4,24 @@ using UnityEngine;
 
 public class TemporaryShieldOrbs : TemporaryPlayerEffect
 {
-    public List<Follower> followers = new List<Follower>();
+    public List<Follower> followers = new();
+    private PlayerFollowers _followerGroup;
 
-    public override void Equip(Player player, float duration)
+    protected override void Awake()
     {
-        base.Equip(player, duration);
+        base.Awake();
+        _followerGroup = GetComponent<PlayerFollowers>();
+    }
+
+    public override void Equip(float duration)
+    {
+        base.Equip(duration);
         StartCoroutine(EquipRoutine());
     }
 
-    public IEnumerator EquipRoutine()
+    private IEnumerator EquipRoutine()
     {
-        for (int i = 0; i < 3; i++)
+        for (var i = 0; i < 3; i++)
         {
             var followerPrefab = Resources.Load<Follower>("Followers/ShieldOrb");
             var follower = Instantiate(followerPrefab);
@@ -33,8 +40,8 @@ public class TemporaryShieldOrbs : TemporaryPlayerEffect
             paletteCyclingInstance.defaultPalette = Resources.Load<Texture2D>("Palettes/Followers/ShieldOrbPalettePurple");
             paletteCyclingInstance.cycleFrequency = 0.1f;
 
-            _player.followers.Add(follower);
-            _player.ReorderFollowers();
+            _followerGroup.Add(follower);
+            _followerGroup.ReorderFollowers();
             yield return new WaitForSeconds(0.5f);
         }
     }
@@ -49,12 +56,12 @@ public class TemporaryShieldOrbs : TemporaryPlayerEffect
         _equipped = false;
         foreach (var follower in followers)
         {
-            _player.followers.Remove(follower);
+            _followerGroup.Remove(follower);
             var animator = follower.GetComponent<Animator>();
             animator.Play("Disappear");
             yield return new WaitForSeconds(8f / 18f);
             Destroy(follower.gameObject);
-            _player.ReorderFollowers();
+            _followerGroup.ReorderFollowers();
         }
 
         Destroy(this);

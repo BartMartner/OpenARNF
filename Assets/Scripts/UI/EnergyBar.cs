@@ -9,11 +9,14 @@ public class EnergyBar : ValueBar
     public Sprite noItem;
     public Sprite item;
     public Player player;
+    private PlayerWeaponWheel _weaponWheel;
+    private PlayerItems _items;
+    private PlayerRegen _regen;
     private bool _playerSetup;
     private bool _started;
-    public bool started { get { return _started; } }
+    public bool started => _started;
 
-    protected Color _defaultColor = new Color32(210, 203, 8, 255);
+    private Color _defaultColor = new Color32(210, 203, 8, 255);
 
     public IEnumerator Start()
     {
@@ -24,12 +27,14 @@ public class EnergyBar : ValueBar
     public IEnumerator SetupPlayer()
     {
         if (!player || _playerSetup) { yield break; }
-
         while (!player.started) { yield return null; }
 
         _playerSetup = true;
-        player.onSelectedWeaponChanged += RefreshBar;
-        player.onCollectItem += RefreshBar;
+        _weaponWheel = player.GetComponent<PlayerWeaponWheel>();
+        _weaponWheel.onSelectedWeaponChanged += RefreshBar;
+        _items = player.GetComponent<PlayerItems>();
+        _regen = player.GetComponent<PlayerRegen>();
+        _items.onCollectItem += RefreshBar;
         player.onRespawn += RefreshBar;
         _value = GetValue();
         _maxValue = GetMaxValue();
@@ -40,6 +45,8 @@ public class EnergyBar : ValueBar
     public void UnassignPlayer()
     {
         player = null;
+        _items = null;
+        _regen = null;
         _playerSetup = false;
     }
 
@@ -47,36 +54,37 @@ public class EnergyBar : ValueBar
     {
         base.Update();
 
-        if (player && player.started)
+        if (!player || !player.started) return;
+        
+        if (!_flashing)
         {
-            if (!_flashing)
+            if (_regen.bonusEnergyRegenRate > 0 || _regen.itemEnergyRegenRate > 0)
             {
-                if (player.bonusEnergyRegenRate > 0 || player.itemEnergyRegenRate > 0)
-                {
-                    bar.material.SetColor("_FlashColor", gainFlash);
-                    bar.material.SetFloat("_FlashAmount", Mathf.PingPong(Time.time * 0.5f, 0.5f));
-                }
-                else
-                {
-                    bar.material.SetFloat("_FlashAmount", 0);
-                }
+                bar.material.SetColor("_FlashColor", gainFlash);
+                bar.material.SetFloat("_FlashAmount", Mathf.PingPong(Time.time * 0.5f, 0.5f));
             }
+            else
+            {
+                bar.material.SetFloat("_FlashAmount", 0);
+            }
+        }
 
-            if (player.selectedEnergyWeapon != null)
-            {
-                icon.color = player.selectedEnergyWeapon.Usable() ? Color.white : Color.gray;
-            }
+        if (_weaponWheel?.selected != null)
+        {
+            icon.color = _weaponWheel.selected.Usable() ? Color.white : Color.gray;
         }
     }
 
     public void OnDestroy()
     {
-        if (player != null)
+        if (_weaponWheel)
         {
-            player.onSelectedWeaponChanged -= RefreshBar;
-            player.onCollectItem -= RefreshBar;
-            player.onRespawn -= RefreshBar;
+            _weaponWheel.onSelectedWeaponChanged -= RefreshBar;
         }
+
+        if (player == null) return;
+        if (_items) { _items.onCollectItem -= RefreshBar; }
+        player.onRespawn -= RefreshBar;
     }
 
     protected override float GetValue()
@@ -89,7 +97,7 @@ public class EnergyBar : ValueBar
         return player ? player.maxEnergy : 0;
     }
 
-    protected virtual void RefreshBar()
+    private void RefreshBar()
     {
         _value = GetValue();
         _maxValue = GetMaxValue();
@@ -97,7 +105,7 @@ public class EnergyBar : ValueBar
 
         gameObject.SetActive(true);
 
-        if (player.selectedEnergyWeapon == null)
+        if (_weaponWheel?.selected == null)
         {
             icon.sprite = null;
             icon.color = Color.clear;
@@ -109,10 +117,10 @@ public class EnergyBar : ValueBar
         else
         {
             icon.color = Color.white;
-            icon.sprite = player.selectedEnergyWeapon.icon;
-            bar.color = player.selectedEnergyWeapon.barColor;
-            gainFlash = player.selectedEnergyWeapon.barColor;
-            lossFlash = player.selectedEnergyWeapon.barColor;
+            icon.sprite = _weaponWheel.selected.icon;
+            bar.color = _weaponWheel.selected.barColor;
+            gainFlash = _weaponWheel.selected.barColor;
+            lossFlash = _weaponWheel.selected.barColor;
             bottom.sprite = item;
         }
     }

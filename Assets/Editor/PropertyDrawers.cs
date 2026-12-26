@@ -16,10 +16,10 @@ public class Int2DDrawer :PropertyDrawer
         var x = property.FindPropertyRelative("x");
         var y = property.FindPropertyRelative("y");
 
-        Rect xLabelRect = new Rect(position.x, position.y, 15, position.height);
-        Rect xRect = new Rect(position.x + 15, position.y, 60, position.height);
-        Rect yLabelRect = new Rect(position.x + 80, position.y, 15, position.height);
-        Rect yRect = new Rect(position.x + 95, position.y, 60, position.height);
+        var xLabelRect = new Rect(position.x, position.y, 15, position.height);
+        var xRect = new Rect(position.x + 15, position.y, 60, position.height);
+        var yLabelRect = new Rect(position.x + 80, position.y, 15, position.height);
+        var yRect = new Rect(position.x + 95, position.y, 60, position.height);
 
         EditorGUI.PrefixLabel(xLabelRect, new GUIContent("X"));
         EditorGUI.PropertyField(xRect, x, GUIContent.none);
@@ -46,8 +46,8 @@ public class Int2DDirectionDrawer : PropertyDrawer
         var int2D = property.FindPropertyRelative("position");
         var direction = property.FindPropertyRelative("direction");
 
-        Rect int2DRect = new Rect(position.x, position.y, 160, position.height);
-        Rect directionRect = new Rect(position.x + 165, position.y, 60, position.height);        
+        var int2DRect = new Rect(position.x, position.y, 160, position.height);
+        var directionRect = new Rect(position.x + 165, position.y, 60, position.height);        
         EditorGUI.PropertyField(int2DRect, int2D, GUIContent.none);
         EditorGUI.PropertyField(directionRect, direction, GUIContent.none);
         EditorGUI.EndProperty();

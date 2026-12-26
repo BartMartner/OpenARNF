@@ -1,19 +1,13 @@
-﻿
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using Rewired;
-using cPlayer = Rewired.Player;
 using System.Linq;
-using UnityEngine.UI;
 using UnityEngine.SceneManagement;
-using UnityEngine.Events;
-using System;
 using Random = UnityEngine.Random;
 
 public class DeathmatchManager : MonoBehaviour
 {
-    public static readonly List<string> allMaps = new List<string>()
+    public static readonly List<string> allMaps = new()
     {
         "Deathmatch00", "Deathmatch01", "Deathmatch02", "Deathmatch03", "Deathmatch04", "Deathmatch05", "Deathmatch06", "Deathmatch07",
     };
@@ -32,25 +26,25 @@ public class DeathmatchManager : MonoBehaviour
         return valid;
     }
 
-    public const int maxMolemanSpawnRate = 10;
-    public const int maxMolemen = 30;
+    public const int MaxMolemanSpawnRate = 10;
+    public const int MaxMolemen = 30;
 
     public static DeathmatchManager instance;
     public DeathmatchScoreboard scoreboard;
     public DeathmatchPlayer playerPrefab;
-    public HashSet<int> idsJoined = new HashSet<int>();
-    public List<DeathmatchPlayer> players = new List<DeathmatchPlayer>();
+    public HashSet<int> idsJoined = new();
+    public List<DeathmatchPlayer> players = new();
     public GameObject[] screens;
     public MainCamera[] cameras;
     public DeathMatchUI[] ui;
     public GameObject[] spawnPoints;
     public MolemanDMSpawn[] molemanSpawnPoints;
     public Material[] materials;
-    public IntEvent onJoin = new IntEvent();
-    public IntEvent onDrop = new IntEvent();
+    public IntEvent onJoin = new();
+    public IntEvent onDrop = new();
     public bool allowPause = true;
 
-    public Dictionary<Team, int> totalScore = new Dictionary<Team, int>()
+    public Dictionary<Team, int> totalScore = new()
     {
         {Team.DeathMatch0, 0 },
         {Team.DeathMatch1, 0 },
@@ -58,7 +52,7 @@ public class DeathmatchManager : MonoBehaviour
         {Team.DeathMatch3, 0 },
     };
 
-    public Dictionary<Team, int> score = new Dictionary<Team, int>()
+    public Dictionary<Team, int> score = new()
     {
         {Team.DeathMatch0, 0 },
         {Team.DeathMatch1, 0 },
@@ -66,7 +60,7 @@ public class DeathmatchManager : MonoBehaviour
         {Team.DeathMatch3, 0 },
     };
 
-    public Dictionary<Team, int> deaths = new Dictionary<Team, int>()
+    public Dictionary<Team, int> deaths = new()
     {
         {Team.DeathMatch0, 0 },
         {Team.DeathMatch1, 0 },
@@ -75,24 +69,24 @@ public class DeathmatchManager : MonoBehaviour
     };
 
     private Team _lastLeader;
-    public Team leader { get { return _lastLeader; } }
+    public Team leader => _lastLeader;
     private int _lastHighScore;
 
-    private List<cPlayer> _controllers = new List<cPlayer>();
+    private List<IPlayerInput> _controllers = new();
     private int _playerCount;
     private int _lastSpawnPointUsed = 0;
-    public HashSet<MajorItem> itemPool = new HashSet<MajorItem>();
-    public HashSet<MajorItem> spawnRoomItems = new HashSet<MajorItem>();
+    public HashSet<MajorItem> itemPool = new();
+    public HashSet<MajorItem> spawnRoomItems = new();
     private Scene currentScene;
     private int currentArenaIndex;
     private float _time;
-    public float time { get { return _time; } }    
+    public float time => _time;
     private bool _oneMinuteRemaining;
     private int _countDown = 10;
     private bool _ready;
     private bool _playersActive;
     private bool _tie;
-    public bool tie { get { return _tie; } }
+    public bool tie => _tie;
 
     [Header("Audio")]
     public AudioClip tieAudio;
@@ -101,15 +95,15 @@ public class DeathmatchManager : MonoBehaviour
     public List<AudioClip> countdown;
     public AudioClip oneMinuteWarningAudio;
 
-    public List<MajorItem> itemsOnTheField = new List<MajorItem>();
+    public List<MajorItem> itemsOnTheField = new();
 
     [Header("Molemen")]
     public AdvancedAI[] molemenPrefabs;
     private float _molemanCounter;
     private Room _currentArena;
-    private HashSet<Transform> _molemen = new HashSet<Transform>();
+    private HashSet<Transform> _molemen = new();
 
-    private DeathmatchSettings _defaultSettings = new DeathmatchSettings()
+    private DeathmatchSettings _defaultSettings = new()
     {
         fragLimit = 10,
         itemMode = DeathmatchItemMode.EnergyOnly,
@@ -151,9 +145,9 @@ public class DeathmatchManager : MonoBehaviour
             instance = this;
         }
 
-        for (int i = 0; i < 4; i++)
+        for (var i = 0; i < 4; i++)
         {
-            _controllers.Add(ReInput.players.GetPlayer(i));
+            _controllers.Add(GameInput.GetPlayer(i));
         }
 
         totalScore = new Dictionary<Team, int>()
@@ -168,19 +162,19 @@ public class DeathmatchManager : MonoBehaviour
 
         //Preload some item spritesheets
         var items = new string[] { "Flamethrower", "RocketLauncher", "BuzzsawGun", "RailGun", "MachineGun", "ScatterGun", };
-        for (int i = 0; i < items.Length; i++)
+        for (var i = 0; i < items.Length; i++)
         {
             ResourcePrefabManager.instance.LoadTexture2D("PlayerParts/" + items[i] + "BackArm");
             ResourcePrefabManager.instance.LoadTexture2D("PlayerParts/" + items[i] + "FrontArm");
         }
         
-        for (int i = 0; i < SceneManager.sceneCount; i++)
+        for (var i = 0; i < SceneManager.sceneCount; i++)
         {
             var scene = SceneManager.GetSceneAt(i);
             if(scene.name != "DeathmatchCore")
             {
                 currentScene = SceneManager.GetSceneByName(scene.name);
-                _currentArena = FindObjectOfType<Room>();
+                _currentArena = FindAnyObjectByType<Room>();
                 needLoadArena = false;
                 break;
             }
@@ -265,7 +259,7 @@ public class DeathmatchManager : MonoBehaviour
         scoreboard.gameObject.SetActive(false);
         CheckForSpawnPoints();
         HandleSpawnRoomItems();
-        _currentArena = FindObjectOfType<Room>();
+        _currentArena = FindAnyObjectByType<Room>();
 
         foreach (var p in players)
         {
@@ -280,7 +274,7 @@ public class DeathmatchManager : MonoBehaviour
     {
         if (settings.spawnRoomItems)
         {
-            var starters = FindObjectsOfType<MajorItemRoulettePickUp>();
+            var starters = FindObjectsByType<MajorItemRoulettePickUp>();
             foreach (var item in starters) { spawnRoomItems.AddRange(item.possibleItems); }
             itemPool.RemoveWhere(i => spawnRoomItems.Contains(i));
         }
@@ -289,7 +283,7 @@ public class DeathmatchManager : MonoBehaviour
     public void CheckForSpawnPoints()
     {
         spawnPoints = GameObject.FindGameObjectsWithTag("DMSpawnPoint");
-        molemanSpawnPoints = FindObjectsOfType<MolemanDMSpawn>();
+        molemanSpawnPoints = FindObjectsByType<MolemanDMSpawn>();
     }
 
     public void Update()
@@ -297,7 +291,7 @@ public class DeathmatchManager : MonoBehaviour
         if (!_ready) return;
 
 #if DEBUG
-        if((Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && Input.GetKeyDown(KeyCode.K))
+        if((GameInput.GetKey(KeyCode.LeftShift) || GameInput.GetKey(KeyCode.RightShift)) && GameInput.GetKeyDown(KeyCode.K))
         {
             foreach (var p in players)
             {
@@ -308,7 +302,7 @@ public class DeathmatchManager : MonoBehaviour
 
         if (!PauseMenu.instance || !PauseMenu.instance.visible)
         {
-            for (int i = 0; i < _controllers.Count; i++)
+            for (var i = 0; i < _controllers.Count; i++)
             {
 #if ARCADE
                 if ((_controllers[i].GetButton("UISubmit") || _controllers[i].GetButton("Pause")) && !idsJoined.Contains(i))
@@ -414,8 +408,9 @@ public class DeathmatchManager : MonoBehaviour
 
         if (settings.rouletteItems)
         {
-            foreach (var item in ui[p.playerId].slotMachine.result) { p.CollectMajorItem(item, false); }
-            p.MatchItems(true);
+            var items = p.GetComponent<PlayerItems>();
+            foreach (var item in ui[p.playerId].slotMachine.result) { items.CollectMajorItem(item, false); }
+            items.MatchItems(true);
             yield return null;
             transition.FadeIn(0.5f);
         }
@@ -453,7 +448,8 @@ public class DeathmatchManager : MonoBehaviour
 
         if (settings.rouletteItems)
         {
-            foreach (var item in ui[player.playerId].slotMachine.result) { player.CollectMajorItem(item); }
+            var items = player.GetComponent<PlayerItems>();
+            foreach (var item in ui[player.playerId].slotMachine.result) { items.CollectMajorItem(item); }
             transition.FadeIn(0.5f);
         }
 
@@ -510,10 +506,10 @@ public class DeathmatchManager : MonoBehaviour
         
         var useless = new List<MajorItem>();
 
-        for (int i = 0; i < 3; i++)
+        for (var i = 0; i < 3; i++)
         {
             useless.Clear();
-            for (int j = 0; j < 5; j++)
+            for (var j = 0; j < 5; j++)
             {
                 var pick = items[Random.Range(0, items.Count)];
                 result[i][j] = pick.type;
@@ -536,10 +532,11 @@ public class DeathmatchManager : MonoBehaviour
         return result;
     }
 
-    public void RecycleItems(Player player)
+    private static void RecycleItems(Player player)
     {
-        var recycle = player.itemsPossessed.ToList();
-        if(player.activatedItem) { recycle.Add(player.activatedItem.item); }
+        var items = player.GetComponent<PlayerItems>();
+        var recycle = items.itemsPossessed.ToList();
+        if(items.activatedItem) { recycle.Add(items.activatedItem.item); }
     }
 
     public void RecycleItems(IEnumerable<MajorItem> items)
@@ -579,7 +576,7 @@ public class DeathmatchManager : MonoBehaviour
     {
         if (score.ContainsKey(team))
         {
-            bool win = false;
+            var win = false;
 
             var index = TeamToIndex(team);
             var color = IndexToRichTextColorString(index);
@@ -672,8 +669,10 @@ public class DeathmatchManager : MonoBehaviour
     {
         foreach (var p in players)
         {
-            if (p.activeSpecialMove) p.activeSpecialMove.DeathStop();
-            if (p.selectedEnergyWeapon) p.selectedEnergyWeapon.ImmediateStop();
+            var specialMoves = p.GetComponent<PlayerSpecialMoves>();
+            if (specialMoves.active) specialMoves.active.DeathStop();
+            var wheel = p.GetComponent<PlayerWeaponWheel>();
+            if (wheel.selected) wheel.selected.ImmediateStop();
         }
 
         var currentLeader = score.First().Key;
@@ -700,7 +699,7 @@ public class DeathmatchManager : MonoBehaviour
 
         _ready = false;
         allowPause = false;
-        for (int i = 0; i < ui.Length; i++)
+        for (var i = 0; i < ui.Length; i++)
         {
             ui[i].slotMachine.gameObject.SetActive(false);
             ui[i].blackOut.gameObject.SetActive(true);
@@ -716,7 +715,7 @@ public class DeathmatchManager : MonoBehaviour
         }
         else
         {
-            string wins = IndexToColorString(index) + " Wins!";
+            var wins = IndexToColorString(index) + " Wins!";
             AudioManager.instance.PlayOneShot(winsAudio[index]);
             StartCoroutine(scoreboard.Show(wins));
         }        
@@ -756,7 +755,7 @@ public class DeathmatchManager : MonoBehaviour
     public Player GetClosestPlayerInRange(Transform origin, float range, bool inFrontOnly)
     {
         Player closest = null;
-        float shortestDistance = range;
+        var shortestDistance = range;
         foreach (var player in players)
         {
             var distance = Vector3.Distance(player.transform.position, origin.position);
@@ -785,11 +784,11 @@ public class DeathmatchManager : MonoBehaviour
         var particlesCenter = new GameObject("particlesCenter");
         particlesCenter.transform.position = position;
 
-        for (int i = 0; i < 3; i++)
+        for (var i = 0; i < 3; i++)
         {
             var particleCount = 8f;
             var startingDistance = 0.25f;
-            for (int j = 0; j < particleCount; j++)
+            for (var j = 0; j < particleCount; j++)
             {
                 var progress = (j / particleCount) * 360 * Mathf.Deg2Rad;
                 var particle = Instantiate(players.First().playerDeathParticle);
@@ -811,7 +810,7 @@ public class DeathmatchManager : MonoBehaviour
 
     private IEnumerator RestartMatchRoutine()
     {
-        bool restart = false;
+        var restart = false;
         while(!restart)
         {
             foreach (var p in players)
@@ -829,7 +828,7 @@ public class DeathmatchManager : MonoBehaviour
 
         if (!settings.rouletteItems)
         {
-            for (int i = 0; i < ui.Length; i++)
+            for (var i = 0; i < ui.Length; i++)
             {
                 ui[i].blackOut.gameObject.SetActive(false);
             }
@@ -886,54 +885,38 @@ public class DeathmatchManager : MonoBehaviour
         }
     }
 
-    public Team IndexToTeam(int index)
+    private static Team IndexToTeam(int index)
     {
-        switch (index)
+        return index switch
         {
-            default:
-            case 0:
-                return Team.DeathMatch0;
-            case 1:
-                return Team.DeathMatch1;                
-            case 2:
-                return Team.DeathMatch2;
-            case 3:
-                return Team.DeathMatch3;
-        }
+            1 => Team.DeathMatch1,
+            2 => Team.DeathMatch2,
+            3 => Team.DeathMatch3,
+            _ => Team.DeathMatch0
+        };
     }
 
-    public string IndexToRichTextColorString(int index)
+    private static string IndexToRichTextColorString(int index)
     {
-        switch (index)
+        return index switch
         {
-            default:
-            case -1:
-                return "<color=#ffffffff>"+Constants.GetMolemanName()+"</color>";
-            case 0:
-                return "<color=#ff4444ff>Red</color>";
-            case 1:
-                return "<color=#4444ffff>Blue</color>";
-            case 2:
-                return "<color=yellow>Yellow</color>";
-            case 3:
-                return "<color=green>Green</color>";
-        }
+            0 => "<color=#ff4444ff>Red</color>",
+            1 => "<color=#4444ffff>Blue</color>",
+            2 => "<color=yellow>Yellow</color>",
+            3 => "<color=green>Green</color>",
+            _ => "<color=#ffffffff>" + Constants.GetMolemanName() + "</color>"
+        };
     }
 
-    public string IndexToColorString(int index)
+    private static string IndexToColorString(int index)
     {
-        switch (index)
+        return index switch
         {
-            default:
-            case 0:
-                return "Red";
-            case 1:
-                return "Blue";
-            case 2:
-                return "Yellow";
-            case 3:
-                return "Green";
-        }
+            1 => "Blue",
+            2 => "Yellow",
+            3 => "Green",
+            _ => "Red"
+        };
     }
 
     public string TeamToColorString(Team team)

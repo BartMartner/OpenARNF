@@ -18,10 +18,7 @@ public class RandomEventTimer : MonoBehaviour, IPausable
     private bool _paused;
 
     private bool _eventCycleActive;
-    public bool eventCycleActive
-    {
-        get { return _eventCycleActive; }
-    }
+    public bool eventCycleActive => _eventCycleActive;
 
     public void Start()
     {

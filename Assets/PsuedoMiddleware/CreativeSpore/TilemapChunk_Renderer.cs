@@ -156,14 +156,14 @@ namespace CreativeSpore.SuperTilemapEditor
 
         static TilemapChunk s_currUpdatedTilechunk;
         static int s_currUVVertex;
-        public static void RegisterAnimatedBrush(IBrush brush, int subTileIdx = -1)
+        public static void RegisterAnimatedBrush(IBrush brush, int subTileIdx = -1, uint flags = 0)
         {
             if (s_currUpdatedTilechunk)
             {
                 if (subTileIdx >= 0)
-                    s_currUpdatedTilechunk.m_animatedTiles.Add(new AnimTileData() { VertexIdx = s_currUVVertex + (subTileIdx << 2), Brush = brush, SubTileIdx = subTileIdx });
+                    s_currUpdatedTilechunk.m_animatedTiles.Add(new AnimTileData() { VertexIdx = s_currUVVertex + (subTileIdx << 2), Brush = brush, SubTileIdx = subTileIdx, Flags = flags });
                 else
-                    s_currUpdatedTilechunk.m_animatedTiles.Add(new AnimTileData() { VertexIdx = s_currUVVertex, Brush = brush, SubTileIdx = subTileIdx });
+                    s_currUpdatedTilechunk.m_animatedTiles.Add(new AnimTileData() { VertexIdx = s_currUVVertex, Brush = brush, SubTileIdx = subTileIdx, Flags = flags });
             }
         }
 
@@ -242,7 +242,7 @@ namespace CreativeSpore.SuperTilemapEditor
                                 // Collateral effects of supporting changing the brush id in Refresh:
                                 // - When the random brush select a tile data with another brush id, this tile won't be a random tile any more
                                 // - If the tilemap is refreshed several times, and at least a tile data contains another brush id, then all tiles will loose the brush id of the random brush
-                                if (BrushBehaviour.Instance.BrushTilemap == ParentTilemap) // avoid changing brushId when updating the BrushTilemap
+                                if (ParentTilemap.TryGetComponent(out BrushBehaviour _)) // avoid changing brushId when updating the BrushTilemap
                                 {
                                     tileData &= ~Tileset.k_TileDataMask_BrushId;
                                     tileData |= (uint)( brushId << 16 );
@@ -270,7 +270,7 @@ namespace CreativeSpore.SuperTilemapEditor
 
                         if (tileBrush != null && tileBrush.IsAnimated())
                         {
-                            m_animatedTiles.Add(new AnimTileData() { VertexIdx = s_vertices.Count, Brush = tileBrush, SubTileIdx = -1 });
+                            m_animatedTiles.Add(new AnimTileData() { VertexIdx = s_vertices.Count, Brush = tileBrush, SubTileIdx = -1, Flags = tileData & Tileset.k_TileDataMask_Flags });
                         }
                         
                         s_currUVVertex = s_vertices.Count;

@@ -1,5 +1,5 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 public class Teleporter : ButtonTriggerBounds
@@ -11,18 +11,12 @@ public class Teleporter : ButtonTriggerBounds
     {
         yield return base.Start();
 
-        _player = PlayerManager.instance.player1;
+        var room = GetComponentInParent<Room>();
+        StartCoroutine(AwaitArrivals(room));
 
-        if (_player.teleporting)
+        if (PlayerManager.instance.players.Any(p => p.teleporting && InRoom(p, room)))
         {
-            _player.enabled = false;
             animator.Play("OpenIdle");
-            yield return new WaitForSeconds(1f);
-            animator.Play("Close");
-            yield return new WaitForSeconds(3/18f);
-            yield return StartCoroutine(_player.FadeColor(1f, Constants.blasterGreen, 1, false));
-            _player.enabled = true;
-            _player.teleporting = false;
         }
         else if(SaveGameManager.activeGame != null)
         {
@@ -35,7 +29,7 @@ public class Teleporter : ButtonTriggerBounds
             else
             {
                 SaveGameManager.activeGame.discoveredTeleporters.Add(location);
-                while (LayoutManager.instance.transitioning) { yield return null; }
+                while (LayoutManager.RoomPaused(transform.position)) { yield return null; }
                 yield return new WaitForSeconds(0.5f);
                 animator.Play("Activate");
 
@@ -47,12 +41,38 @@ public class Teleporter : ButtonTriggerBounds
         }
     }
 
+    /// <summary>Plays out each teleport that lands a player in this room, which in co-op may already be loaded.</summary>
+    private IEnumerator AwaitArrivals(Room room)
+    {
+        while (true)
+        {
+            Player arrival;
+            while (!(arrival = PlayerManager.instance.players.FirstOrDefault(p =>
+                       p.teleporting && p.enabled && !LayoutManager.Transitioning(p) && InRoom(p, room))))
+            {
+                yield return null;
+            }
+
+            arrival.enabled = false;
+            animator.Play("OpenIdle");
+            yield return new WaitForSeconds(1f);
+            animator.Play("Close");
+            yield return new WaitForSeconds(3/18f);
+            yield return StartCoroutine(arrival.flasher.FadeColor(1f, Constants.blasterGreen, 1, false));
+            arrival.enabled = true;
+            arrival.teleporting = false;
+        }
+    }
+
+    private static bool InRoom(Player player, Room room) => !LayoutManager.instance || LayoutManager.instance.RoomFor(player) == room;
+
     public override void OnSubmit()
     {
-        if (SaveGameManager.instance)
+        if (SaveGameManager.instance && Automap.For(player) is { } map)
         {
+            _player = player;
             UISounds.instance.Confirm();
-            Automap.instance.OpenGridSelect(SaveGameManager.activeGame.discoveredTeleporters, SelectSpace);
+            map.OpenGridSelect(SaveGameManager.activeGame.discoveredTeleporters, SelectSpace);
             FadeOut();
         }
         base.OnSubmit();
@@ -70,7 +90,12 @@ public class Teleporter : ButtonTriggerBounds
         _player.teleporting = true;
         _player.enabled = false;
         yield return new WaitForSeconds(1f);
-        yield return StartCoroutine(_player.FadeColor(1, Constants.blasterGreen, 1, true));
-        LayoutManager.instance.TeleportToPosition(gridSpace, TransitionFadeType.Teleporter);
+        yield return StartCoroutine(_player.flasher.FadeColor(1, Constants.blasterGreen, 1, true));
+        var room = GetComponentInParent<Room>();
+        var traveller = _player;
+        LayoutManager.instance.TeleportPlayer(traveller, gridSpace);
+
+        while (traveller.teleporting && InRoom(traveller, room)) { yield return null; }
+        if (!InRoom(traveller, room)) { animator.Play("Close"); }
     }
 }

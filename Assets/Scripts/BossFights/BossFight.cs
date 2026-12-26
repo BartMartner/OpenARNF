@@ -9,10 +9,14 @@ public class BossFight : MonoBehaviour
     public List<GameObject> otherPausables;
 
     private Room _parentRoom;
+
+    //a starting boss fight overrides the music, even when the music is player one's
+    private bool leadsMusic => !_playerManager.rules.musicFollowsPlayerOne || !LayoutManager.instance ||
+                               LayoutManager.instance.RoomFor(_playerManager.player1) == _parentRoom;
     private bool _bossFightActive;
     private Collider2D _collider2D;
     private bool _allBossMonstersDead;
-    private List<IPausable> _actualPausables = new List<IPausable>();
+    private List<IPausable> _actualPausables = new();
 
     public bool panToBoss = true;
     public float currentHealth;
@@ -31,6 +35,7 @@ public class BossFight : MonoBehaviour
 
     private Transform _spawnPickUpsTransform;
     private Vector3 _spawnPickUpsPos;
+    private PlayerManager _playerManager;
 
     private void Awake()
     {
@@ -58,35 +63,39 @@ public class BossFight : MonoBehaviour
 
     private IEnumerator Start()
     {
+        //a room run directly loads Core, and with it the PlayerManager, a frame late
+        while (!PlayerManager.instance) { yield return null; }
+        _playerManager = PlayerManager.instance;
+
         if (LayoutManager.instance)
         {
-            while (LayoutManager.instance.transitioning)
+            while (LayoutManager.RoomPaused(transform.position))
             {
                 yield return null;
             }
         }
 
-        MusicController.instance.StartFadeOut(1f);
-        var player1 = PlayerManager.instance.player1;
+        if (leadsMusic) { MusicController.instance.StartFadeOut(1f); }
 
         while(!_bossFightActive)
         {
-            if (_collider2D.bounds.Contains(player1.transform.position))
+            if (AnyPlayerInArena())
             {
                 Debug.Log("Starting Boss Fight!");
                 _bossFightActive = true;
 
-                PlayerManager.instance.PauseAllPlayers();
+                var pauseForIntro = _playerManager.rules.worldPausesForOnePlayer;
+                if (pauseForIntro) { _playerManager.PauseAllPlayers(); }
 
                 foreach (var e in enemies)
                 {
-                    e.Pause();
+                    if (pauseForIntro) { e.Pause(); }
                     e.isBoss = true;
                 }
 
-                foreach (var p in _actualPausables)
+                if (pauseForIntro)
                 {
-                    p.Pause();
+                    foreach (var p in _actualPausables) { p.Pause(); }
                 }
 
                 _parentRoom.StartLockDown();
@@ -98,12 +107,13 @@ public class BossFight : MonoBehaviour
 
                 yield return new WaitForSeconds(1f);
 
-                var _originalPosition = MainCamera.instance.transform.position;
+                var bossCamera = MainCamera.Nearest(enemies[0].position);
+                var _originalPosition = bossCamera.transform.position;
 
                 if (panToBoss)
                 {
-                    MainCamera.instance.activeTracking = false;
-                    yield return StartCoroutine(MainCamera.instance.MoveToPosition(enemies[0].position, 10));
+                    bossCamera.activeTracking = false;
+                    yield return StartCoroutine(bossCamera.MoveToPosition(enemies[0].position, 10));
                 }
 
                 BossFightUI.instance.healthBar.Show(this);
@@ -124,8 +134,8 @@ public class BossFight : MonoBehaviour
 
                 if(panToBoss)
                 { 
-                    yield return StartCoroutine(MainCamera.instance.MoveToPosition(_originalPosition, 10));
-                    MainCamera.instance.activeTracking = true;
+                    yield return StartCoroutine(bossCamera.MoveToPosition(_originalPosition, 10));
+                    bossCamera.activeTracking = true;
                 }
                 else
                 {
@@ -135,16 +145,11 @@ public class BossFight : MonoBehaviour
                 _checkForEndOfFight = CheckForEndOfFight();
                 StartCoroutine(_checkForEndOfFight);
 
-                PlayerManager.instance.UnpauseAllPlayers();
-
-                foreach (var e in enemies)
+                if (pauseForIntro)
                 {
-                    e.Unpause();
-                }
-
-                foreach (var p in _actualPausables)
-                {
-                    p.Unpause();
+                    _playerManager.UnpauseAllPlayers();
+                    foreach (var e in enemies) { e.Unpause(); }
+                    foreach (var p in _actualPausables) { p.Unpause(); }
                 }
             }
             else
@@ -152,6 +157,17 @@ public class BossFight : MonoBehaviour
                 yield return null;
             }
         }
+    }
+
+    private bool AnyPlayerInArena()
+    {
+        var bounds = _collider2D.bounds;
+        foreach (var player in _playerManager.players)
+        {
+            if (player && bounds.Contains2D(player.transform.position)) { return true; }
+        }
+
+        return false;
     }
 
     private IEnumerator CheckForEndOfFight()

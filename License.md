@@ -42,11 +42,9 @@ You may modify and redistribute the Game and its Source Code under the following
 
 By accepting this license you are agreeing not to restrict or prevent Morningstar from modifying or adding to A Robot Named Fight in any way.
 
-This version of A Robot Named Fight contains stripped down code from two middleware assets listed below. This code has been included with permission from the creators.
-Rewired by Guavaman - https://assetstore.unity.com/packages/tools/utilities/rewired-21676
+This version of A Robot Named Fight contains stripped down code from the middleware asset listed below. This code has been included with permission from the creator.
 Super Tilemap Editor by Creative Spore - https://assetstore.unity.com/packages/tools/level-design/super-tilemap-editor-56339
 
-This license DOES NOT grant any rights to any use or redistribution of Rewired.
 This license DOES NOT grant any rights to any use or redistribution of Super Tilemap Editor.
 
 ----------------------------

@@ -1,7 +1,5 @@
-﻿using Rewired;
-using System;
+﻿using System.Collections.Generic;
 using System.Collections;
-using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -13,10 +11,10 @@ public class PauseMenu : MonoBehaviour
     public ScreenState[] otherStates;
     public GameObject restartConfirmPopup;
     public System.Action onHide;
-    public bool visible { get { return _visible; } }
+    public bool visible => _visible;
     private bool _visible;
     private bool _skipUpdate;
-    private Rewired.Player _controller;
+    private IPlayerInput _controller;
     private Player _player;
 
     private float _conventionTimer;
@@ -28,14 +26,14 @@ public class PauseMenu : MonoBehaviour
 
     public void Start()
     {
-        _player = PlayerManager.instance ? PlayerManager.instance.player1 : null;
+        _player = PlayerManager.instance && !DeathmatchManager.instance ? PlayerManager.instance.player1 : null;
         if (_player)
         {
             _controller = _player.controller;
         }
         else
         {
-            _controller = ReInput.players.SystemPlayer;
+            _controller = GameInput.systemPlayer;
         }
     }
 
@@ -43,13 +41,19 @@ public class PauseMenu : MonoBehaviour
     {
         if (_skipUpdate) return;
 
-        if(Input.GetKey(KeyCode.LeftShift) && Input.GetKeyDown(KeyCode.R))
+        if(GameInput.GetKey(KeyCode.LeftShift) && GameInput.GetKeyDown(KeyCode.R))
         {
             UISounds.instance.Confirm();
             StartCoroutine(RestartShortcut());
         }
 
-        if (CanPause() && (PausePressed() || Input.GetKeyDown(KeyCode.Escape)))
+        if (CanPause() && MapMakerPlaytest.active && GameInput.GetKeyDown(KeyCode.Escape))
+        {
+            ExitGame();
+            return;
+        }
+
+        if (CanPause() && (PausePressed() || GameInput.GetKeyDown(KeyCode.Escape)))
         {
             Show();
             return;
@@ -63,7 +67,7 @@ public class PauseMenu : MonoBehaviour
 
         if(SaveGameManager.instance && SaveGameManager.instance.saveFileData != null && SaveGameManager.instance.saveFileData.conventionMode)
         {
-            if (ReInput.controllers.GetAnyButton()) { _conventionTimer = 0; }
+            if (GameInput.GetAnyButton()) { _conventionTimer = 0; }
             _conventionTimer += Time.deltaTime;
             if (_conventionTimer > 120) { ExitGame(); }
         }
@@ -71,12 +75,15 @@ public class PauseMenu : MonoBehaviour
 
     public bool PausePressed()
     {
-        if(DeathmatchManager.instance)
+        var followsPauser = GameRules.current.pauseMenuFollowsPauser;
+        if(DeathmatchManager.instance || followsPauser)
         {
-            foreach (var player in DeathmatchManager.instance.players)
+            IEnumerable<Player> players = DeathmatchManager.instance ? DeathmatchManager.instance.players : PlayerManager.instance.players;
+            foreach (var player in players)
             {
                 if(player.controller.GetButtonDown("Pause"))
                 {
+                    if (followsPauser) { _player = player; }
                     _controller = player.controller;
                     var menuState = menuScreen.GetComponent<ScreenState>();
                     menuState.controller = _controller;
@@ -136,7 +143,7 @@ public class PauseMenu : MonoBehaviour
 
         SaveGameManager.instance.Save(true, true);
 
-        SceneManager.LoadScene("StartScreen");
+        MapMakerPlaytest.LeaveRun();
     }
 
     public void RestartConfirm()
@@ -152,7 +159,7 @@ public class PauseMenu : MonoBehaviour
 
         yield return null;
 
-        bool _finished = false;
+        var _finished = false;
         while (!_finished)
         {
             if (_controller.GetButtonDown("UISubmit"))
@@ -188,7 +195,7 @@ public class PauseMenu : MonoBehaviour
         Debug.Log("New Game on Slot: " + SaveGameManager.instance.selectedSaveSlot);
         var activeGame = SaveGameManager.activeGame;
         var enteredSeed = activeGame.password;
-        SaveGameManager.instance.NewGame(activeGame.gameMode, activeGame.raceMode); //this sets layout to null
+        SaveGameManager.instance.NewGame(activeGame.gameMode, activeGame.raceMode, activeGame.customMap); //this sets layout to null
         if (!string.IsNullOrEmpty(enteredSeed)) { SaveGameManager.activeGame.password = enteredSeed; }
         SaveGameManager.instance.Save(false, true);
         SceneManager.LoadScene("NewGame");
@@ -207,10 +214,10 @@ public class PauseMenu : MonoBehaviour
     public bool CanPause()
     {
         if (menuScreen.activeInHierarchy) return false;
-        if (Automap.instance && Automap.instance.gridSelectMode) return false;
+        if (Automap.all.Any(m => m.gridSelectMode)) return false;
 
         return (DeathmatchManager.instance || !_player || _player.state == DamageableState.Alive) &&
-           (!LayoutManager.instance || !LayoutManager.instance.transitioning) &&
+           (!LayoutManager.AnyTransitioning) &&
            (!DeathScreen.instance || !DeathScreen.instance.visible) &&
            (!ItemCollectScreen.instance || !ItemCollectScreen.instance.visible) &&
            (!NPCDialogueManager.instance || !NPCDialogueManager.instance.dialogueActive) &&

@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class LilOrphy : LilShrine
@@ -14,10 +13,10 @@ public class LilOrphy : LilShrine
 
     protected IEnumerable SpawnBots()
     {         
-        for (int i = 0; i < 9; i++)
+        for (var i = 0; i < 9; i++)
         {
             yield return new WaitForSeconds(1f / 12f);
-            player.SpawnNanobot(transform.position);
+            _followerGroup.SpawnNanobot(transform.position);
         }
         yield return new WaitForSeconds(1f / 12f);
     }
@@ -26,6 +25,6 @@ public class LilOrphy : LilShrine
     {
         yield return null;
         var tempOrbs = player.gameObject.AddComponent<TemporaryShieldOrbs>();
-        tempOrbs.Equip(player, 30 * player.blessingTimeMod);
+        tempOrbs.Equip(30 * _stats.blessingTimeMod);
     }
 }

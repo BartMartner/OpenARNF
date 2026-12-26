@@ -1,9 +1,6 @@
 ﻿using Newtonsoft.Json;
 using System;
-using System.Collections;
-using System.Collections.Generic;
 using System.Text;
-using UnityEngine;
 
 [Serializable]
 public class TraversalCapabilities
@@ -101,7 +98,7 @@ public class TraversalCapabilities
             var dTypes = damageTypes.GetFlags();
             foreach (var flags in dTypes)
             {
-                stringBuilder.AppendLine("-" + flags.ToString());
+                stringBuilder.AppendLine("-" + flags);
             }
         }
         if (jumps > 0) { stringBuilder.AppendLine("Jumps : " + jumps); }
@@ -121,7 +118,7 @@ public class TraversalCapabilities
             var eTypes = environmentalResistance.GetFlags();
             foreach (var flags in eTypes)
             {
-                stringBuilder.AppendLine("-" + flags.ToString());
+                stringBuilder.AppendLine("-" + flags);
             }
         }
         return stringBuilder.ToString();

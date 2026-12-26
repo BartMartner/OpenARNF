@@ -24,92 +24,58 @@ using UnityEngine;
 
 namespace Kino
 {
-    [ExecuteInEditMode]
     [RequireComponent(typeof(Camera))]
     [AddComponentMenu("Kino Image Effects/Analog Glitch")]
     public class AnalogGlitch : MonoBehaviour
     {
-        #region Public Properties
+        private static readonly int _scanLineJitterId = Shader.PropertyToID("_ScanLineJitter");
+        private static readonly int _verticalJumpId = Shader.PropertyToID("_VerticalJump");
+        private static readonly int _horizontalShakeId = Shader.PropertyToID("_HorizontalShake");
+        private static readonly int _colorDriftId = Shader.PropertyToID("_ColorDrift");
 
-        // Scan line jitter
+        [SerializeField, Range(0, 1)] float _scanLineJitter = 0;
+        [SerializeField, Range(0, 1)] float _verticalJump = 0;
+        [SerializeField, Range(0, 1)] float _horizontalShake = 0;
+        [SerializeField, Range(0, 1)] float _colorDrift = 0;
 
-        [SerializeField, Range(0, 1)]
-        float _scanLineJitter = 0;
-
-        public float scanLineJitter {
-            get { return _scanLineJitter; }
-            set { _scanLineJitter = value; }
-        }
-
-        // Vertical jump
-
-        [SerializeField, Range(0, 1)]
-        float _verticalJump = 0;
-
-        public float verticalJump {
-            get { return _verticalJump; }
-            set { _verticalJump = value; }
-        }
-
-        // Horizontal shake
-
-        [SerializeField, Range(0, 1)]
-        float _horizontalShake = 0;
-
-        public float horizontalShake {
-            get { return _horizontalShake; }
-            set { _horizontalShake = value; }
-        }
-
-        // Color drift
-
-        [SerializeField, Range(0, 1)]
-        float _colorDrift = 0;
-
-        public float colorDrift {
-            get { return _colorDrift; }
-            set { _colorDrift = value; }
-        }
-
-        #endregion
-
-        #region Private Properties
-
-        [SerializeField] Shader _shader;
-
-        Material _material;
+        [Tooltip("The renderer showing this camera's texture. Empty uses the MainCamera's screen.")]
+        [SerializeField] Renderer _screen;
 
         float _verticalJumpTime;
+        GlitchScreen _glitchScreen;
 
-        #endregion
+        public float scanLineJitter { get => _scanLineJitter; set => _scanLineJitter = value; }
+        public float verticalJump { get => _verticalJump; set => _verticalJump = value; }
+        public float horizontalShake { get => _horizontalShake; set => _horizontalShake = value; }
+        public float colorDrift { get => _colorDrift; set => _colorDrift = value; }
 
-        #region MonoBehaviour Functions
+        void Awake() => _glitchScreen = new GlitchScreen(this, _screen);
 
-        void OnRenderImage(RenderTexture source, RenderTexture destination)
+        void LateUpdate()
         {
-            if (_material == null)
-            {
-                _material = new Material(_shader);
-                _material.hideFlags = HideFlags.DontSave;
-            }
-
             _verticalJumpTime += Time.deltaTime * _verticalJump * 11.3f;
 
             var sl_thresh = Mathf.Clamp01(1.0f - _scanLineJitter * 1.2f);
             var sl_disp = 0.002f + Mathf.Pow(_scanLineJitter, 3) * 0.05f;
-            _material.SetVector("_ScanLineJitter", new Vector2(sl_disp, sl_thresh));
 
-            var vj = new Vector2(_verticalJump, _verticalJumpTime);
-            _material.SetVector("_VerticalJump", vj);
-
-            _material.SetFloat("_HorizontalShake", _horizontalShake * 0.2f);
-
-            var cd = new Vector2(_colorDrift * 0.04f, Time.time * 606.11f);
-            _material.SetVector("_ColorDrift", cd);
-
-            Graphics.Blit(source, destination, _material);
+            _glitchScreen.Set(block =>
+            {
+                block.SetVector(_scanLineJitterId, new Vector2(sl_disp, sl_thresh));
+                block.SetVector(_verticalJumpId, new Vector2(_verticalJump, _verticalJumpTime));
+                block.SetFloat(_horizontalShakeId, _horizontalShake * 0.2f);
+                block.SetVector(_colorDriftId, new Vector2(_colorDrift * 0.04f, Time.time * 606.11f));
+            });
         }
 
-        #endregion
+        void OnDisable()
+        {
+            _glitchScreen?.Set(block =>
+            {
+                block.SetVector(_scanLineJitterId, Vector4.zero);
+                block.SetVector(_verticalJumpId, Vector4.zero);
+                block.SetFloat(_horizontalShakeId, 0);
+                block.SetVector(_colorDriftId, Vector4.zero);
+            });
+        }
     }
 }

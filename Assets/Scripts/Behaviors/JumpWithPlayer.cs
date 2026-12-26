@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -12,10 +11,7 @@ public class JumpWithPlayer : MonoBehaviour
     public float delay = 0.1f;
 
     private Vector2 _velocity;
-    public Vector2 velocity
-    {
-        get { return _velocity; }
-    }
+    public Vector2 velocity => _velocity;
 
     public UnityEvent onJumpStart;
     public UnityEvent onJumpEnd;
@@ -24,34 +20,31 @@ public class JumpWithPlayer : MonoBehaviour
     private float _maxJumpVelocity;
     private float _minJumpVelocity;
     private Controller2D _controller2D;
-    private Player _player1;
+    private Room _room;
 
-    void Start ()
+    private void Start ()
     {
         _controller2D = GetComponent<Controller2D>();
-        _player1 = PlayerManager.instance.player1;
+        _room = GetComponentInParent<Room>() ?? LayoutManager.RoomAt(transform.position);
 	}
-	
-	void Update ()
+
+    private void Update ()
     {
-        if (_player1.state == DamageableState.Alive)
-        {
-            if(!jumping && _player1.controller.GetButton(_player1.jumpString))
-            {
-                Debug.Log("Jump");
-                StartCoroutine(Jump());
-            }
-        }
+        var player = LayoutManager.Entrant(_room);
+        if (!player || player.state != DamageableState.Alive) return;
+        if (jumping || !player.controller.GetButton(player.jumpString)) return;
+        Debug.Log("Jump");
+        StartCoroutine(Jump(player));
     }
 
-    public void CalculateJump()
+    private void CalculateJump()
     {
         _gravity = -(2 * maxJumpHeight) / Mathf.Pow(timeToJumpApex, 2);
         _maxJumpVelocity = Mathf.Abs(_gravity) * timeToJumpApex;
         _minJumpVelocity = Mathf.Sqrt(2 * Mathf.Abs(_gravity) * minJumpHeight);
     }
 
-    private IEnumerator Jump()
+    private IEnumerator Jump(Player player)
     {
         jumping = true;
 
@@ -63,7 +56,7 @@ public class JumpWithPlayer : MonoBehaviour
 
         _velocity.y = _maxJumpVelocity;
 
-        while(_player1.controller.GetButton(_player1.jumpString) && !_controller2D.topEdge.touching)
+        while(player && player.controller.GetButton(player.jumpString) && !_controller2D.topEdge.touching)
         {
             _velocity.y += _gravity * Time.deltaTime;
             _controller2D.Move(_velocity * Time.deltaTime);
@@ -77,7 +70,7 @@ public class JumpWithPlayer : MonoBehaviour
 
         while(!_controller2D.bottomEdge.touching)
         {
-            _velocity.y += _player1.gravity * Time.deltaTime;
+            _velocity.y += (player ? player.gravity : _gravity) * Time.deltaTime;
             _controller2D.Move(_velocity * Time.deltaTime);
             yield return null;
         }

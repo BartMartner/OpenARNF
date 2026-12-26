@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [CreateAssetMenu(fileName = "Arachnomorph", menuName = "Player Special Moves/Arachnomorph", order = 2)]
 public class PlayerArachnomorph : PlayerSpecialMovement
@@ -30,10 +28,8 @@ public class PlayerArachnomorph : PlayerSpecialMovement
             _player.ToggleSpiderForm();
             return true;
         }
-        else
-        {
-            return false;
-        }
+
+        return false;
     }
 
     public override void OnPause() { }

@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(Collider2D))]
@@ -8,7 +7,7 @@ public class ForceBounds : MonoBehaviour
     public float minVelocity;
     public float maxVelocity;
     public float oscillationTime;
-    public HashSet<IHasVelocity> _effected = new HashSet<IHasVelocity>();
+    public HashSet<IHasVelocity> _effected = new();
 
     public AnimationCurve xFallOff;
     public AnimationCurve yFallOff;
@@ -22,7 +21,7 @@ public class ForceBounds : MonoBehaviour
 
     public void FixedUpdate()
     {
-        float velocity = maxVelocity;
+        var velocity = maxVelocity;
         if (_effected.Count > 0 && oscillationTime > 0 && maxVelocity > minVelocity)
         {
             velocity = minVelocity + Mathf.PingPong(Time.time/oscillationTime, maxVelocity - minVelocity);
@@ -78,11 +77,11 @@ public class ForceBounds : MonoBehaviour
         var extentsX = _collider2D.size.x * 0.5f;
         var extentsY = _collider2D.size.y * 0.5f;
         
-        for (int x = 0; x <= marksX; x++)
+        for (var x = 0; x <= marksX; x++)
         {
-            for (int y = 0; y <= marksY; y++)
+            for (var y = 0; y <= marksY; y++)
             {
-                Vector3 pos = transform.position + transform.rotation * (Vector3)_collider2D.offset;
+                var pos = transform.position + transform.rotation * (Vector3)_collider2D.offset;
                 pos += transform.right * Mathf.Lerp(-extentsX, extentsX, x / marksX);
                 pos += transform.up * Mathf.Lerp(-extentsY, extentsY, y / marksY);
 

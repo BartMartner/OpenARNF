@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections;
 using UnityEngine;
 
 public class PlayerAura : MonoBehaviour, IHasTeam
@@ -14,8 +12,8 @@ public class PlayerAura : MonoBehaviour, IHasTeam
     public Team team = Team.Player;
     Team IHasTeam.team
     {
-        get { return team; }
-        set { team = value; }
+        get => team;
+        set => team = value;
     }
 
     private void Awake()

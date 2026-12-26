@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
@@ -184,8 +182,11 @@ public class WhiteWyrm : MonoBehaviour, IPausable
         foreach (var shooter in shootPoints)
         {
             var target = PlayerManager.instance.GetClosestPlayerTransform(shooter.position);
-            AimingInfo aim = new AimingInfo() { origin = shooter.position, direction = (target.position - shooter.position).normalized };
-            ProjectileManager.instance.Shoot(projectileStats, aim);
+            if (target)
+            {
+                var aim = new AimingInfo() { origin = shooter.position, direction = (target.position - shooter.position).normalized };
+                ProjectileManager.instance.Shoot(projectileStats, aim);
+            }
             yield return new WaitForSeconds(0.5f);
         }
 
@@ -211,8 +212,8 @@ public class WhiteWyrm : MonoBehaviour, IPausable
 
     public IEnumerator SpawnDangerRubble(float time, int amount)
     {
-        float delay = (time / amount) * 0.5f;
-        for (int i = 0; i < amount; i++)
+        var delay = (time / amount) * 0.5f;
+        for (var i = 0; i < amount; i++)
         {
             yield return new WaitForSeconds(delay);
             var point = Vector3.Lerp(rubbleLimitLeft.position, rubbleLimitRight.position, Random.value);
@@ -250,7 +251,7 @@ public class WhiteWyrm : MonoBehaviour, IPausable
     public IEnumerator Roar()
     {
         _animator.Play("Roar");
-        MainCamera.instance.Shake(3,0.2f);
+        MainCamera.ShakeAt(transform.position, 3,0.2f);
         yield return new WaitForSeconds(5f / 12f);
         yield return StartCoroutine(SpawnDangerRubble(1.5f, 8));
         yield return new WaitForSeconds(1f);
@@ -273,7 +274,7 @@ public class WhiteWyrm : MonoBehaviour, IPausable
         _currentAnchor = start;
 
         StartCoroutine(RumbleFadeIn(showTime + 1));
-        MainCamera.instance.Shake(showTime+1, 0.1f,4);
+        MainCamera.ShakeAt(transform.position, showTime+1, 0.1f,4);
         yield return new WaitForSeconds(1f);
         StartCoroutine(SpawnDangerRubble(showTime, 4));
         yield return StartCoroutine(Show());
@@ -281,7 +282,7 @@ public class WhiteWyrm : MonoBehaviour, IPausable
         yield return StartCoroutine(action);
 
         StartCoroutine(RumbleFadeOut(hideTime));
-        MainCamera.instance.Shake(hideTime, 0.1f, 4);
+        MainCamera.ShakeAt(transform.position, hideTime, 0.1f, 4);
         StartCoroutine(SpawnDangerRubble(hideTime-1, 3));
         yield return StartCoroutine(Hide());
         Debug.Log("ShowHide End!");

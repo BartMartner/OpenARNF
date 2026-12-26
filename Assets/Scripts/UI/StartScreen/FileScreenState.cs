@@ -13,11 +13,17 @@ public class FileScreenState : ScreenState
     public bool deleteSaveMode;
     public GameObject deleteConfirmPopup;
 
+    /// <summary>Beside the delete button; Left and Right move between the two.</summary>
+    public CanvasGroup mapMakerButton;
+    public bool mapMakerHighlighted;
+
     private bool _skipUpdate;
+
+    public void OpenMapMaker() => MapMakerPlaytest.OpenMapMaker();
 
     public override void OnEnable()
     {
-        for (int i = 0; i < fileSlots.Length; i++)
+        for (var i = 0; i < fileSlots.Length; i++)
         {
             fileSlots[i].SetSlotData(i);
         }
@@ -34,11 +40,20 @@ public class FileScreenState : ScreenState
             if (_controller.GetButtonDown("UIUp") || _controller.GetButtonDown("UIDown"))
             {
                 UISounds.instance.OptionChange();
+                var toButtons = !deleteSaveHighlighted && !mapMakerHighlighted;
+                deleteSaveHighlighted = toButtons;
+                mapMakerHighlighted = false;
+            }
+            else if ((deleteSaveHighlighted || mapMakerHighlighted) && mapMakerButton &&
+                     (_controller.GetButtonDown("UILeft") || _controller.GetButtonDown("UIRight")))
+            {
+                UISounds.instance.OptionChange();
                 deleteSaveHighlighted = !deleteSaveHighlighted;
+                mapMakerHighlighted = !mapMakerHighlighted;
             }
         }
 
-        if (!deleteSaveHighlighted)
+        if (!deleteSaveHighlighted && !mapMakerHighlighted)
         {
             if (_controller.GetButtonDown("UIRight"))
             {
@@ -81,6 +96,10 @@ public class FileScreenState : ScreenState
                 {
                     DeleteSaveMode();
                 }
+                else if (mapMakerHighlighted)
+                {
+                    MapMakerPlaytest.OpenMapMaker();
+                }
                 else
                 {
                     FileSlotSelected(highlightedSlot);
@@ -98,14 +117,17 @@ public class FileScreenState : ScreenState
     public void DeleteSaveMode()
     {
         deleteSaveButton.gameObject.SetActive(false);
+        if (mapMakerButton) mapMakerButton.gameObject.SetActive(false);
         deleteSavePrompt.gameObject.SetActive(true);
         deleteSaveMode = true;
         deleteSaveHighlighted = false;
+        mapMakerHighlighted = false;
     }
 
     public void DeleteSaveModeCancel()
     {
         deleteSaveButton.gameObject.SetActive(true);
+        if (mapMakerButton) mapMakerButton.gameObject.SetActive(true);
         deleteSavePrompt.gameObject.SetActive(false);
         deleteSaveMode = false;
         deleteSaveHighlighted = false;
@@ -115,7 +137,7 @@ public class FileScreenState : ScreenState
     {
         Debug.Log("Deleting Slot " + highlightedSlot);
         SaveGameManager.instance.DeleteSlot(highlightedSlot);
-        for (int i = 0; i < fileSlots.Length; i++)
+        for (var i = 0; i < fileSlots.Length; i++)
         {
             fileSlots[i].SetSlotData(i);
         }
@@ -133,7 +155,7 @@ public class FileScreenState : ScreenState
 
         yield return null;
 
-        bool _finished = false;
+        var _finished = false;
         while (!_finished)
         {
             if (_controller.GetButtonDown("UISubmit"))
@@ -157,9 +179,9 @@ public class FileScreenState : ScreenState
 
     public void RefreshHighlightedSlot()
     {
-        for (int i = 0; i < fileSlots.Length; i++)
+        for (var i = 0; i < fileSlots.Length; i++)
         {
-            if (deleteSaveHighlighted || i != highlightedSlot)
+            if (deleteSaveHighlighted || mapMakerHighlighted || i != highlightedSlot)
             {
                 fileSlots[i].canvasGroup.alpha = 0.33f;
             }
@@ -170,6 +192,7 @@ public class FileScreenState : ScreenState
         }
 
         deleteSaveButton.alpha = deleteSaveHighlighted ? 1 : 0.33f;
+        if (mapMakerButton) mapMakerButton.alpha = mapMakerHighlighted ? 1 : 0.33f;
     }
 
     public void FileSlotSelected(int index)
@@ -212,7 +235,7 @@ public class FileScreenState : ScreenState
             }
         }
 
-        //AchievementManager.instance.SyncAchievements();
+        AchievementManager.instance.SyncAchievements();
 
         gameObject.SetActive(false);
         newState.gameObject.SetActive(true);

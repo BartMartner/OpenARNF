@@ -8,10 +8,15 @@ using System;
 
 public class Automap : MonoBehaviour
 {
-    public static Automap instance;
+    private static readonly List<Automap> _all = new();
+    public static IReadOnlyList<Automap> all => _all;
+    /// <summary>The most segments any map has built; every map is of the same layout.</summary>
+    public static int builtSegmentCount => _all.Count == 0 ? 0 : _all.Max(m => m.segmentCount);
 
-    public static Vector2 roomUnit = new Vector2(7, 5);
+    public static Vector2 roomUnit = new(7, 5);
     public Player player;
+    private PlayerItems _items;
+    private PlayerMapTracker _mapTracker;
     public RectTransform mapContainer;
     public RectTransform playerDot;
     public RectTransform questionMarks;
@@ -28,26 +33,26 @@ public class Automap : MonoBehaviour
     public Sprite beastGutsGateLock;
     public Sprite beastGutsPreBoss;
     public Sprite highlight;
-    private Dictionary<string, Image> _mapSegments = new Dictionary<string, Image>();
-    public int segmentCount { get { return _mapSegments.Count; } }
-    private Dictionary<int, Image> _minorItems = new Dictionary<int, Image>();
-    private Dictionary<MajorItem, Image> _majorItems = new Dictionary<MajorItem, Image>();
-    private Dictionary<string, Image> _roomIcons = new Dictionary<string, Image>();
-    private Dictionary<string, EnvironmentType> _envTypes = new Dictionary<string, EnvironmentType>();
-    private Dictionary<string, Dictionary<int, Image>> _exits = new Dictionary<string, Dictionary<int, Image>>();
+    private Dictionary<string, Image> _mapSegments = new();
+    public int segmentCount => _mapSegments.Count;
+    private Dictionary<int, Image> _minorItems = new();
+    private Dictionary<MajorItem, Image> _majorItems = new();
+    private Dictionary<string, Image> _roomIcons = new();
+    private Dictionary<string, EnvironmentType> _envTypes = new();
+    private Dictionary<string, Dictionary<int, Image>> _exits = new();
     private Dictionary<string, int> _exterminatorSegmentColorIndex;
-    private HashSet<string> _unrevealableSegments = new HashSet<string>();
-    private HashSet<string> _waterSegments = new HashSet<string>();
-    private HashSet<string> _darkSegments = new HashSet<string>();
-    private HashSet<string> _heatSegments = new HashSet<string>();
-    private HashSet<string> _confuseSegments = new HashSet<string>();
-    private List<Image> highlightSquares = new List<Image>();
+    private HashSet<string> _unrevealableSegments = new();
+    private HashSet<string> _waterSegments = new();
+    private HashSet<string> _darkSegments = new();
+    private HashSet<string> _heatSegments = new();
+    private HashSet<string> _confuseSegments = new();
+    private List<Image> highlightSquares = new();
     public List<Sprite> autoMapTiles;
     public Color[] exterminatorColors;
 
     private RoomLayout _layout;
     private bool _expanded;
-    public bool expanded { get { return _expanded; } }
+    public bool expanded => _expanded;
     private Vector3 _originalPosition;
     private Vector3 _originalSize;
     private RectTransform _rectTransform;
@@ -55,21 +60,37 @@ public class Automap : MonoBehaviour
 
     private List<Int2D> _selectableGridSpaces;
     private bool _gridSelectMode;
-    public bool  gridSelectMode { get { return _gridSelectMode; } }
+    public bool  gridSelectMode => _gridSelectMode;
     private Image _highlightedImage;
     private Int2D _highlightedPos;
     private float _selectionDelay;
     private Action<Int2D> onSelectGridSpace;
     private IEnumerator _selectRoutine;
+    /// <summary>This map's own teleporter hint, as split screen gives each map; otherwise the scene's.</summary>
+    public UIConfirmCancel confirmCancelHint;
+    private UIConfirmCancel confirmCancel => confirmCancelHint ? confirmCancelHint : UIConfirmCancel.instance;
 
     private Vector2 _expandedOffset;
     private Vector2 _expandedOffsetRounded;
 
-    private void Awake() { instance = this; }
+    private void Awake()
+    {
+        _all.Add(this);
+    }
+
+    public static Automap For(Player player)
+    {
+        var map = Of(player);
+        if (!map) { Debug.LogError(player ? $"{player.name} has no map." : "No player to find a map for."); }
+        return map;
+    }
+
+    /// <summary><paramref name="player"/>'s map, or null without complaint when they have none.</summary>
+    public static Automap Of(Player player) => player ? _all.Find(m => m.player == player) : null;
 
     private void Start ()
     {
-        var layoutManager = FindObjectOfType<LayoutManager>();
+        var layoutManager = FindAnyObjectByType<LayoutManager>();
         if (layoutManager == null)
         {
             Debug.LogWarning("Automap could not find layoutManager so its destroying itself.");
@@ -98,7 +119,7 @@ public class Automap : MonoBehaviour
             exterminatorRoomIndices = new Dictionary<RoomAbstract, int>();
             _exterminatorSegmentColorIndex = new Dictionary<string, int>();
 
-            int eci = -1;
+            var eci = -1;
             foreach (var roomAbstract in _layout.roomAbstracts)
             {
                 foreach (var exit in roomAbstract.exits)
@@ -201,15 +222,15 @@ public class Automap : MonoBehaviour
                 roomIcon.enabled = false;
             }
 
-            int eci = -1;
+            var eci = -1;
             if (exterminator && exterminatorRoomIndices.ContainsKey(roomAbstract))
             {
                 eci = exterminatorRoomIndices[roomAbstract];
             }
 
-            for (int x = 0; x < roomAbstract.width; x++)
+            for (var x = 0; x < roomAbstract.width; x++)
             {
-                for (int y = 0; y < roomAbstract.height; y++)
+                for (var y = 0; y < roomAbstract.height; y++)
                 {
                     var position = new Vector2(roomAbstract.gridPosition.x + x, roomAbstract.gridPosition.y - y);
 
@@ -251,7 +272,7 @@ public class Automap : MonoBehaviour
                     foreach (var minorItem in minorItems)
                     {
                         var image = CreateSprite(itemUncollected, rectTransform);
-                        image.name = minorItem.type.ToString() + " " + minorItem.spawnInfo.localGridPosition;
+                        image.name = minorItem.type + " " + minorItem.spawnInfo.localGridPosition;
                         if (minorItem.globalID != -99)
                         {
                             _minorItems.Add(minorItem.globalID, image);
@@ -261,7 +282,7 @@ public class Automap : MonoBehaviour
                     if (roomAbstract.majorItem != 0 && roomAbstract.assignedRoomInfo.majorItemLocalPosition == localGridPosition)
                     {
                         var image = CreateSprite(itemUncollected, rectTransform);
-                        image.name = roomAbstract.majorItem.ToString() + " " + roomAbstract.assignedRoomInfo.majorItemLocalPosition;
+                        image.name = roomAbstract.majorItem + " " + roomAbstract.assignedRoomInfo.majorItemLocalPosition;
                         _majorItems.Add(roomAbstract.majorItem, image);
                     }
 
@@ -359,10 +380,12 @@ public class Automap : MonoBehaviour
             }
         }
 
-        RefreshItems();
+        RefreshAllItems();
 
-        player.onCollectItem += RefreshItems;
-        player.onGridPositionChanged += Refresh;
+        _items = player.GetComponent<PlayerItems>();
+        _mapTracker = player.GetComponent<PlayerMapTracker>();
+        _items.onCollectItem += RefreshAllItems;
+        _mapTracker.onGridPositionChanged += RefreshAll;
     }
 
     public void HighlightSquare(Int2D gridPosition, float time)
@@ -398,16 +421,19 @@ public class Automap : MonoBehaviour
         return highlight;
     }
 
-    private void OnDestroy() { if (instance == this) { instance = null; } }
+    private void OnDestroy()
+    {
+        _all.Remove(this);
+    }
 
     public void RevealMap(Vector2 gridPosition, int range, bool perimeterOnly)
     {
         if (LayoutManager.instance && SaveGameManager.activeGame != null)
         {
-            int minY = (int)Mathf.Clamp((gridPosition.y - range), 0, LayoutManager.instance.layout.height);
-            int maxY = (int)Mathf.Clamp((gridPosition.y + range), 0, LayoutManager.instance.layout.height);
-            int minX = (int)Mathf.Clamp((gridPosition.x - range), 0, LayoutManager.instance.layout.width);
-            int maxX = (int)Mathf.Clamp((gridPosition.x + range), 0, LayoutManager.instance.layout.width);
+            var minY = (int)Mathf.Clamp((gridPosition.y - range), 0, LayoutManager.instance.layout.height);
+            var maxY = (int)Mathf.Clamp((gridPosition.y + range), 0, LayoutManager.instance.layout.height);
+            var minX = (int)Mathf.Clamp((gridPosition.x - range), 0, LayoutManager.instance.layout.width);
+            var maxX = (int)Mathf.Clamp((gridPosition.x + range), 0, LayoutManager.instance.layout.width);
 
             var layout = SaveGameManager.activeGame.layout;
             var currentRoom = layout.GetRoomAtPositon(gridPosition);
@@ -416,9 +442,9 @@ public class Automap : MonoBehaviour
 
             if (currentRoom != null)
             {
-                for (int y = minY; y <= maxY; y++)
+                for (var y = minY; y <= maxY; y++)
                 {
-                    for (int x = minX; x <= maxX; x++)
+                    for (var x = minX; x <= maxX; x++)
                     {
                         if (perimeterOnly && (y != minY && y != maxY && x != minX && x != maxX))
                         {
@@ -439,7 +465,7 @@ public class Automap : MonoBehaviour
                 }
             }
         }
-        Refresh();
+        RefreshAll();
     }
 
     private IEnumerator HighlightSquare(Image highlight, float time)
@@ -490,7 +516,7 @@ public class Automap : MonoBehaviour
         if (activeGame != null && activeGame.automapSegmentStates.TryGetValue(mapSegment.name, out mapSegmentState))
         {
             EnvironmentType environmentType;            
-            if (LayoutManager.instance.currentEnvironment == EnvironmentType.Glitch && 
+            if (LayoutManager.instance.EnvironmentFor(player) == EnvironmentType.Glitch &&
                 _envTypes.TryGetValue(mapSegment.name, out environmentType) &&
                 environmentType != EnvironmentType.Glitch)
             {
@@ -566,7 +592,13 @@ public class Automap : MonoBehaviour
 #endif
     }
 
-    public void RefreshItems()
+    /// <summary>Refreshes every map; in split screen each player has one.</summary>
+    public static void RefreshAllItems()
+    {
+        foreach (var map in _all) { map.RefreshOwnItems(); }
+    }
+
+    private void RefreshOwnItems()
     {
         if (SaveGameManager.activeGame == null) { return; }
 
@@ -581,11 +613,18 @@ public class Automap : MonoBehaviour
         }
     }
 
-    public void Refresh()
+    /// <summary>Refreshes every map; in split screen each player has one.</summary>
+    public static void RefreshAll()
     {
-        if (SaveGameManager.activeGame == null) { return; }
+        foreach (var map in _all) { map.RefreshOwn(); }
+    }
 
-        bool allRevealed = true;
+    private void RefreshOwn()
+    {
+        //a map that hasn't built its segments yet would count as fully revealed
+        if (SaveGameManager.activeGame == null || _mapSegments.Count == 0) { return; }
+
+        var allRevealed = true;
         foreach (var keyValuePair in _mapSegments)
         {
             var segment = RefreshMapSegment(keyValuePair.Value);
@@ -624,8 +663,8 @@ public class Automap : MonoBehaviour
 
     public void Update()
     {
-        bool glitchWorld = LayoutManager.instance.currentEnvironment == EnvironmentType.Glitch;
-        bool blueKey = (player && player.blueKey);
+        var glitchWorld = LayoutManager.instance.EnvironmentFor(player) == EnvironmentType.Glitch;
+        var blueKey = (_items && _items.blueKey);
         if (glitchWorld && !blueKey)
         {
             mapContainer.gameObject.SetActive(false);
@@ -739,8 +778,8 @@ public class Automap : MonoBehaviour
             {
                 var xAxis = player.controller.GetAxis("UIHorizontal");
 
-                bool newSelection = false;
-                int currentIndex = 0;
+                var newSelection = false;
+                var currentIndex = 0;
 
                 if (Mathf.Abs(xAxis) > 0.33f)
                 {
@@ -783,9 +822,9 @@ public class Automap : MonoBehaviour
             }
         }
 
-        if (_highlightedPos != player.gridPosition.Int2D() && _selectRoutine == null)
+        if (_highlightedPos != _mapTracker.gridPosition.Int2D() && _selectRoutine == null)
         {
-            UIConfirmCancel.instance.confirm.SetActive(true);
+            confirmCancel.confirm.SetActive(true);
             if (player.controller.GetButtonDown("UISubmit"))
             {
                 UISounds.instance.Confirm();
@@ -795,7 +834,7 @@ public class Automap : MonoBehaviour
         }
         else
         {
-            UIConfirmCancel.instance.confirm.SetActive(false);
+            confirmCancel.confirm.SetActive(false);
         }
 
         if (player.controller.GetButtonDown("UICancel")) { StartCoroutine(EndTeleporterMode()); }
@@ -807,7 +846,7 @@ public class Automap : MonoBehaviour
         _highlightedPos = newPos;
         _highlightedImage.gameObject.SetActive(false);
         var direction = (_highlightedPos - oldPosition).Vector2().normalized;
-        Vector2 newPosition = oldPosition.Vector2();
+        var newPosition = oldPosition.Vector2();
         while (oldPosition != _highlightedPos)
         {
             newPosition = Vector2.MoveTowards(newPosition, _highlightedPos.Vector2(), direction.magnitude);
@@ -834,8 +873,8 @@ public class Automap : MonoBehaviour
             highlight.gameObject.SetActive(false);
         }
         UISounds.instance.Cancel();
-        UIConfirmCancel.instance.Hide();
-        Time.timeScale = 1;
+        confirmCancel.Hide();
+        if (GameRules.current.worldPausesForOnePlayer) { Time.timeScale = 1; }
         Retract();
         yield return null; //wait a frame to prevent retriggering teleporter bounds
         _gridSelectMode = false;
@@ -848,6 +887,11 @@ public class Automap : MonoBehaviour
         var size = _originalSize;
         size.x *= 4.5f;
         size.y *= 4.5f;
+
+        //a map already enlarged for split screen can only grow to fill its quadrant
+        var room = ((RectTransform)transform.parent).rect.size / transform.localScale.x - new Vector2(8, 8);
+        size.x = Mathf.Min(size.x, room.x);
+        size.y = Mathf.Min(size.y, room.y);
         _rectTransform.sizeDelta = size;
 
         CenterExpandedOn(player.mainCamera.transform.position);
@@ -858,7 +902,7 @@ public class Automap : MonoBehaviour
         var newCenter = TranslatePosition(-pos);
         var trueCenter = TranslatePosition(new Vector2(-_visibleLayoutWidth / 2 * Constants.roomWidth, -_layout.height / 2 * Constants.roomHeight));
         _expandedOffset = newCenter - trueCenter;
-        bool glitchWorld = LayoutManager.instance.currentEnvironment == EnvironmentType.Glitch;
+        var glitchWorld = LayoutManager.instance.EnvironmentFor(player) == EnvironmentType.Glitch;
         ProcessExpandedOffset(glitchWorld, false);
     }
 
@@ -875,11 +919,18 @@ public class Automap : MonoBehaviour
         _selectableGridSpaces = selectableGridSpaces != null ? new List<Int2D>(selectableGridSpaces) : null;
 
         Expand();
-        UIConfirmCancel.instance.Show(false, true);
+        SetImageForControl.ShowFor(confirmCancel.gameObject, player);
+        confirmCancel.Show(false, true);
         _gridSelectMode = true;
-        _highlightedPos = player.gridPosition.Int2D();
+        _highlightedPos = _mapTracker.gridPosition.Int2D();
         _highlightedImage = HighlightSquare(_highlightedPos, Color.yellow);
         CenterExpandedOn(Constants.LayoutToWorldPosition(_highlightedPos));
-        Time.timeScale = 0;
+        if (GameRules.current.worldPausesForOnePlayer) { Time.timeScale = 0; }
+        else { player.ResetAnimatorAndCollision(); }
+    }
+
+    public void CancelGridSelect()
+    {
+        if (_gridSelectMode) { StartCoroutine(EndTeleporterMode()); }
     }
 }

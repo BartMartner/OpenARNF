@@ -16,7 +16,7 @@ public class GrossPillar : MonoBehaviour
     private float _spawnTimer;
     private bool _spawning;
     private bool _shooting;
-    private List<Enemy> _enemiesSpawned = new List<Enemy>();
+    private List<Enemy> _enemiesSpawned = new();
 
     private void Awake()
     {
@@ -78,7 +78,7 @@ public class GrossPillar : MonoBehaviour
         _spawning = true;
         _animator.SetTrigger("Spawn");
         yield return new WaitForSeconds(7 / 12f);
-        for (int i = 0; i < spawnPoints.Length; i++)
+        for (var i = 0; i < spawnPoints.Length; i++)
         {
             yield return new WaitForSeconds(0.5f);
             var p = spawnPoints[i].position;

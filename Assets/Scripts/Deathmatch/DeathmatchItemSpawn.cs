@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class DeathmatchItemSpawn : MonoBehaviour
 {
@@ -24,7 +22,7 @@ public class DeathmatchItemSpawn : MonoBehaviour
                 if (item != MajorItem.None)
                 {
                     FXManager.instance.SpawnFX(FXType.AnimeSplode, transform.position, true);
-                    _currentPickUp = Instantiate(Resources.Load<PickUp>("MajorItemPickUps/" + item.ToString()), transform.position, Quaternion.identity, transform.parent);
+                    _currentPickUp = Instantiate(Resources.Load<PickUp>("MajorItemPickUps/" + item), transform.position, Quaternion.identity, transform.parent);
                     _currentPickUp.onPickUp.AddListener(OnPickUp);
                     _currentItem = item;
 

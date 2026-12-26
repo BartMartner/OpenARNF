@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
 using System.Collections;
 
-public class CirclePointAdvanced : BaseMovementBehaviour
+public class CirclePointAdvanced : BaseMovementBehaviour, IPlacementGizmos
 {
     public float cycleTime = 2;
     public float baseScale = 1;
@@ -35,7 +35,7 @@ public class CirclePointAdvanced : BaseMovementBehaviour
     public void Update()
     {
         if (BossFightUI.instance && BossFightUI.instance.getReadyVisible) { return; }
-        if (LayoutManager.instance && LayoutManager.instance.transitioning) { return; }
+        if (LayoutManager.RoomPaused(transform.position)) { return; }
 
         if (cycleTime == 0)
         {
@@ -57,9 +57,9 @@ public class CirclePointAdvanced : BaseMovementBehaviour
 
         if (_phase < 0) { _phase += _2PI; }
 
-        Vector3 nextPosition = _pivot;
-        nextPosition += _parallelDirection * Mathf.Cos(_phase) * baseScale * parallelScale;
-        nextPosition += _perpindicularDirection * Mathf.Sin(_phase) * baseScale * perpindicularScale;
+        var nextPosition = _pivot;
+        nextPosition += _parallelDirection * (Mathf.Cos(_phase) * baseScale * parallelScale);
+        nextPosition += _perpindicularDirection * (Mathf.Sin(_phase) * baseScale * perpindicularScale);
         transform.position = nextPosition;
     }
 
@@ -96,20 +96,20 @@ public class CirclePointAdvanced : BaseMovementBehaviour
 
     private void OnDrawGizmosSelected()
     {
+        DrawOrbit(_isRunning ? _pivot : transform.position);
+    }
+
+    public void DrawPlacementGizmos(Vector3 origin, Quaternion rotation)
+    {
+        DrawOrbit(origin);
+    }
+
+    private void DrawOrbit(Vector3 pivot)
+    {
         if (baseScale == 0) { return; }
 
-        _parallelDirection = Quaternion.Euler(0, 0, pivotAngle) * Vector3.up;
-        _perpindicularDirection = Vector3.Cross(_parallelDirection, Vector3.forward);
-
-        Vector3 pivot;
-        if (_isRunning)
-        {
-            pivot = _pivot;
-        }
-        else
-        {
-            pivot = transform.position;
-        }
+        var parallelDirection = Quaternion.Euler(0, 0, pivotAngle) * Vector3.up;
+        var perpindicularDirection = Vector3.Cross(parallelDirection, Vector3.forward);
 
         var frame = 1 / 30f;
         var timer = 0f;
@@ -133,9 +133,9 @@ public class CirclePointAdvanced : BaseMovementBehaviour
                 phase += _2PI;
             }
 
-            Vector3 nextPosition = pivot;
-            nextPosition += _parallelDirection * Mathf.Cos(phase) * baseScale * parallelScale;
-            nextPosition += _perpindicularDirection * Mathf.Sin(phase) * baseScale * perpindicularScale;
+            var nextPosition = pivot;
+            nextPosition += parallelDirection * Mathf.Cos(phase) * baseScale * parallelScale;
+            nextPosition += perpindicularDirection * Mathf.Sin(phase) * baseScale * perpindicularScale;
             Debug.DrawLine(start, nextPosition);
             start = nextPosition;
         }

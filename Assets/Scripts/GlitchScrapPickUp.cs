@@ -57,7 +57,7 @@ public class GlitchScrapPickUp : MinorItemPickUp
 
     public override void OnPickUp(Player player)
     {
-        bool everCollected = false;
+        var everCollected = false;
 
         var activeGame = SaveGameManager.activeGame;
         if (activeGame != null)
@@ -85,9 +85,9 @@ public class GlitchScrapPickUp : MinorItemPickUp
             Debug.LogWarning("SaveGameManager.instance.activeGame == null");
         }
 
-        ItemCollectScreen.instance.Show(ItemManager.GetMinorItemInfo(_currentType), everCollected);
+        ItemCollectScreen.instance.Show(ItemManager.GetMinorItemInfo(_currentType), player, everCollected);
 
-        player.CollectMinorItem(_currentType);
+        player.GetComponent<PlayerItems>().CollectMinorItem(_currentType);
 
         if (onPickUp != null) { onPickUp.Invoke(player); }
         if (pickUpSound) { UISounds.instance.PlayOneShotLowPriority(pickUpSound); }

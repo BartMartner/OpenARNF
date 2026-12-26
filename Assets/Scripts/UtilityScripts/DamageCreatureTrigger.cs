@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using UnityEngine.Events;
 using System.Collections.Generic;
 using System;
@@ -34,12 +33,12 @@ public class DamageCreatureTrigger : MonoBehaviour, IHasTeam, ILiquidSensitive
     /// </summary>
     public Team team
     {
-        get { return _team; }
-        set { _team = value; }
+        get => _team;
+        set => _team = value;
     }
 
     public bool inLiquid { get; set; }
-    public bool electrifiesWater { get { return damageType == DamageType.Electric; } }
+    public bool electrifiesWater => damageType == DamageType.Electric;
 
     public void OnTriggerStay2D(Collider2D other)
     {
@@ -51,29 +50,27 @@ public class DamageCreatureTrigger : MonoBehaviour, IHasTeam, ILiquidSensitive
         if (!enabled) return;
 
         var hasTeam = other.gameObject.GetComponent<IHasTeam>();
-        if (hasTeam == null || hasTeam.team != _team)
+        if (hasTeam != null && hasTeam.team == _team) return;
+        var damageable = other.gameObject.GetComponent<IDamageable>();
+        if (damageable == null || !damageable.enabled) { return; }
+        if (ignoreSwitches && (other.gameObject.GetComponent<ShootSwitch>())) { return; }
+
+        var layer = LayerMask.LayerToName(other.gameObject.layer);
+        if (ignoreDoors && (damageable is Door || layer == "Door")) { return; }
+
+        var rDamage = perSecond ? damage * Time.deltaTime : damage;
+        if (_team == Team.Player && PlayerManager.instance) { rDamage *= PlayerManager.instance.coOpMod; }
+
+        if (!damageable.Hurt(rDamage, gameObject, damageType, ignoreAegis)) return;
+
+        if (statusEffects is { Count: > 0 })
         {
-            var damagable = other.gameObject.GetComponent<IDamageable>();
-            if (damagable == null || !damagable.enabled) { return; }
-            if (ignoreSwitches && (other.gameObject.GetComponent<ShootSwitch>())) { return; }
-
-            var layer = LayerMask.LayerToName(other.gameObject.layer);
-            if (ignoreDoors && (damagable is Door || layer == "Door")) { return; }
-
-            var rDamage = perSecond ? damage * Time.deltaTime : damage;
-            if (_team == Team.Player && PlayerManager.instance) { rDamage *= PlayerManager.instance.coOpMod; }
-
-            if (damagable.Hurt(rDamage, gameObject, damageType, ignoreAegis))
-            {
-                if (statusEffects != null && statusEffects.Count > 0)
-                {
-                    damagable.ApplyStatusEffects(statusEffects, team);
-                }
-
-                if (onDamage != null) { onDamage.Invoke(); }
-                if (onDamageParam != null) { onDamageParam(damagable); }
-            }
+            //GetComponent on an interface has to walk the components, so it stays behind this check
+            other.gameObject.GetComponent<IReceivesStatusEffects>()?.ApplyStatusEffects(statusEffects, team);
         }
+
+        onDamage?.Invoke();
+        onDamageParam?.Invoke(damageable);
     }
 
     public bool OnEnterLiquid(Water water)

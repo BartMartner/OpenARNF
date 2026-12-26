@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class WallSmasher : MonoBehaviour
@@ -27,13 +26,7 @@ public class WallSmasher : MonoBehaviour
     private bool _smashing;
     private LayerMask _playerMask;
 
-    public bool connected
-    {
-        get
-        {
-            return minSmasher.transform.position == transform.position && maxSmasher.transform.position == transform.position;
-        }
-    }
+    public bool connected => minSmasher.transform.position == transform.position && maxSmasher.transform.position == transform.position;
 
     public void Awake()
     {
@@ -70,21 +63,21 @@ public class WallSmasher : MonoBehaviour
         {
             var player = hit.collider.GetComponent<Player>();
             if (player && player.targetable) return true;
-        };
+        }
 
         hit = Physics2D.Raycast(minSmasher.transform.position, _maxDir, distance, _playerMask);
         if (hit.collider != null)
         {
             var player = hit.collider.GetComponent<Player>();
             if (player && player.targetable) return true;
-        };
+        }
 
         hit = Physics2D.Raycast(bottom, _maxDir, distance, _playerMask);
         if (hit.collider != null)
         {
             var player = hit.collider.GetComponent<Player>();
             if (player && player.targetable) return true;
-        };
+        }
 
         return false;
     }
@@ -156,7 +149,7 @@ public class WallSmasher : MonoBehaviour
     {
         if (minSmasher && maxSmasher)
         {
-            bool moved = false;
+            var moved = false;
             if(vertical)
             {
                 _minDir = Vector2.down;

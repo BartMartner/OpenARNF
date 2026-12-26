@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -47,12 +45,20 @@ public class Shuffler : MonoBehaviour, IPausable, IReactsToStatusEffect
     public void FixedUpdate()
     {
         //face player
-        var playerDelta = Player.instance.transform.position - transform.position;
-        var playerDistance = playerDelta.magnitude;
-        bool tooClose = Mathf.Abs(playerDelta.x) - _controller2D.extents.x < minPlayerXDelta;
-        bool tooFar = Mathf.Abs(playerDelta.x) - _controller2D.extents.x > maxPlayerXDelta;
+        var player = PlayerManager.instance ? PlayerManager.instance.GetClosestPlayer(transform.position) : null;
+        if (!player)
+        {
+            TryStopMoving();
+            _controller2D.Move(transform.up * (Physics2D.gravity.y * Time.deltaTime));
+            return;
+        }
 
-        bool canMove = playerDistance < activeRange && !_turning;
+        var playerDelta = player.transform.position - transform.position;
+        var playerDistance = playerDelta.magnitude;
+        var tooClose = Mathf.Abs(playerDelta.x) - _controller2D.extents.x < minPlayerXDelta;
+        var tooFar = Mathf.Abs(playerDelta.x) - _controller2D.extents.x > maxPlayerXDelta;
+
+        var canMove = playerDistance < activeRange && !_turning;
         if (canMove)
         {
             if (_forward && _controller2D.rightEdge.touching)
@@ -141,11 +147,11 @@ public class Shuffler : MonoBehaviour, IPausable, IReactsToStatusEffect
 
             if (_forward)
             {
-                velocity += transform.right * speed * _slowMod;
+                velocity += transform.right * (speed * _slowMod);
             }
             else
             {
-                velocity -= transform.right * speed * _slowMod;
+                velocity -= transform.right * (speed * _slowMod);
             }
         }
 

@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class MegaBeastDoubleJaw : MonoBehaviour
@@ -56,13 +55,13 @@ public class MegaBeastDoubleJaw : MonoBehaviour
 
         _audioSource.PlayOneShot(jawLandSound);
 
-        for (int i = 0; i < 8; i++)
+        for (var i = 0; i < 8; i++)
         {
-            Vector3 position = doubleJaw.transform.position + raycastOffset + Vector3.Lerp(Vector3.left*2, Vector3.right*2, i/8f);
+            var position = doubleJaw.transform.position + raycastOffset + Vector3.Lerp(Vector3.left*2, Vector3.right*2, i/8f);
             FXManager.instance.SpawnFX(FXType.SmokePuffSmall, position, true);
         }
 
-        for (int i = 0; i < 3; i++)
+        for (var i = 0; i < 3; i++)
         {
             _animator.Play("Shoot");
             yield return new WaitForSeconds(7f / 12f); // start animation
@@ -72,7 +71,7 @@ public class MegaBeastDoubleJaw : MonoBehaviour
                 var shootTarget = PlayerManager.instance.GetClosestPlayerDamageable(shooter.position);
                 if (shootTarget != null)
                 {
-                    AimingInfo aim = new AimingInfo() { origin = shooter.position, direction = (shootTarget.position - shooter.position).normalized };
+                    var aim = new AimingInfo() { origin = shooter.position, direction = (shootTarget.position - shooter.position).normalized };
                     ProjectileManager.instance.Shoot(projectileStats, aim);
                 }
                 yield return new WaitForSeconds(3f / 12f);

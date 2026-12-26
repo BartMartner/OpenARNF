@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections;
 using UnityEngine;
 
 public class ColumnSpread : MonoBehaviour, IHasTeam
@@ -19,10 +17,7 @@ public class ColumnSpread : MonoBehaviour, IHasTeam
     private Team _team;
     public Team team
     {
-        get
-        {
-            return _team;
-        }
+        get => _team;
 
         set
         {
@@ -42,7 +37,7 @@ public class ColumnSpread : MonoBehaviour, IHasTeam
 
     public IEnumerator SpreadColumns()
     {
-        for (int i = 0; i < quantity+1; i++)
+        for (var i = 0; i < quantity+1; i++)
         {
             if(i== 0 || (!left && !right))
             {

@@ -1,22 +1,17 @@
-﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using System.Linq;
-//#if STEAM
-//using Steamworks;
-//#endif
+#if STEAM
+using Steamworks;
+#endif
 
 [DisallowMultipleComponent]
-public partial class AchievementManager : MonoBehaviour
+public class AchievementManager : MonoBehaviour
 {
     public static AchievementManager instance;
 
-    private List<AchievementID> _achievementQueue = new List<AchievementID>();
-    public int queuedAchievements
-    {
-        get { return _achievementQueue.Count; }
-    }
+    private List<(AchievementID id, Player earner)> _achievementQueue = new();
+    public int queuedAchievements => _achievementQueue.Count;
 
     public void Awake()
     {
@@ -40,51 +35,51 @@ public partial class AchievementManager : MonoBehaviour
     {
         if(_achievementQueue.Count > 0 && AchievementScreen.instance && !AchievementScreen.instance.visible && (!ItemCollectScreen.instance || !ItemCollectScreen.instance.visible))
         {
-            var achievement = _achievementQueue[0];
-            _achievementQueue.Remove(achievement);
-            TryEarnAchievement(achievement);
+            var (achievement, earner) = _achievementQueue[0];
+            _achievementQueue.RemoveAt(0);
+            TryEarnAchievement(achievement, earner);
         }
     }
 
-//    public void SyncAchievements()
-//    {
-//#if STEAM
-//        if (SaveGameManager.activeSlot != null)
-//        {
-//            StartCoroutine(SyncAchievementsRoutine(SaveGameManager.activeSlot.achievements));
-//        }
-//#endif
-//    }
+    public void SyncAchievements()
+    {
+#if STEAM
+        if (SaveGameManager.activeSlot != null)
+        {
+            StartCoroutine(SyncAchievementsRoutine(SaveGameManager.activeSlot.achievements));
+        }
+#endif
+    }
 
-//#if STEAM
-//    public IEnumerator SyncAchievementsRoutine(List<AchievementID> achievements)
-//    {
-//        if(!SteamManager.Initialized)
-//        {
-//            Debug.LogError("SteamManager is Not Initialized");
-//            yield break;
-//        }
+#if STEAM
+    public IEnumerator SyncAchievementsRoutine(List<AchievementID> achievements)
+    {
+        if(!SteamManager.Initialized)
+        {
+            Debug.LogError("SteamManager is Not Initialized");
+            yield break;
+        }
 
-//        bool earned;
-//        string achievementName;
-//        for (int i = 0; i < achievements.Count; i++)
-//        {
-//            achievementName = achievements[i].ToString();
-//            earned = false;
-//            SteamUserStats.GetAchievement(achievementName, out earned);
+        bool earned;
+        string achievementName;
+        for (var i = 0; i < achievements.Count; i++)
+        {
+            achievementName = achievements[i].ToString();
+            earned = false;
+            SteamUserStats.GetAchievement(achievementName, out earned);
 
-//            if (!earned)
-//            {
-//                SteamUserStats.SetAchievement(achievementName);
-//                yield return new WaitForSeconds(0.75f);
-//            }
-//            else
-//            {
-//                yield return null;
-//            }
-//        }
-//    }
-//#endif
+            if (!earned)
+            {
+                SteamUserStats.SetAchievement(achievementName);
+                yield return new WaitForSeconds(0.75f);
+            }
+            else
+            {
+                yield return null;
+            }
+        }
+    }
+#endif
 
     public bool CheckForKillAchievements()
     {
@@ -117,17 +112,17 @@ public partial class AchievementManager : MonoBehaviour
         return result;
     }
 
-    public bool TryEarnAchievement(AchievementID achievementID)
+    public bool TryEarnAchievement(AchievementID achievementID, Player earner = null)
     {
         var game = SaveGameManager.activeGame;
         if (DeathmatchManager.instance || (game != null && !game.allowAchievements)) { return false; }
 
-//#if STEAM
-//        if (SteamManager.Initialized && SteamUserStats.SetAchievement(achievementID.ToString()))
-//        {
-//            SteamUserStats.StoreStats();
-//        }
-//#endif
+#if STEAM
+        if (SteamManager.Initialized && SteamUserStats.SetAchievement(achievementID.ToString()))
+        {
+            SteamUserStats.StoreStats();
+        }
+#endif
 
         if (SaveGameManager.activeSlot != null && !SaveGameManager.activeSlot.achievements.Contains(achievementID))
         {
@@ -135,17 +130,16 @@ public partial class AchievementManager : MonoBehaviour
 
             if ((AchievementScreen.instance && AchievementScreen.instance.visible) || (ItemCollectScreen.instance && ItemCollectScreen.instance.visible))
             {
-                _achievementQueue.Add(achievementID);
+                _achievementQueue.Add((achievementID, earner));
                 return true;
             }
             else
             {
                 SaveGameManager.activeSlot.achievements.Add(achievementID);
 
-                AchievementInfo info;
-                if (achievements.TryGetValue(achievementID, out info) && AchievementScreen.instance)
+                if (AchievementCatalog.instance.TryGet(achievementID, out var info) && AchievementScreen.instance)
                 {
-                    AchievementScreen.instance.Show(info);
+                    AchievementScreen.instance.Show(info, earner);
                 }
 
                 SaveGameManager.instance.Save();
@@ -413,7 +407,7 @@ public partial class AchievementManager : MonoBehaviour
             result = true;
         }
 
-        //SyncAchievements();
+        SyncAchievements();
 
         return result;
     }
@@ -594,20 +588,8 @@ public partial class AchievementManager : MonoBehaviour
 
     private IEnumerator WaitEarnAchievement(float delay, AchievementID achievement)
     {
-        while (LayoutManager.instance && LayoutManager.instance.transitioning) { yield return null; }
+        while (LayoutManager.AnyTransitioning) { yield return null; }
         yield return new WaitForSeconds(delay);
         TryEarnAchievement(achievement);
     }
-}
-
-[Serializable]
-public class AchievementInfo
-{
-    public AchievementID achievementID;
-    public string name;
-    public string description;
-    public string collectMeans;
-    public MajorItem associatedItem;
-    public BossName associatedBoss;
-    public bool hidden;
 }

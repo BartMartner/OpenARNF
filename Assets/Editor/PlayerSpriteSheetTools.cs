@@ -1,6 +1,5 @@
 ﻿using Newtonsoft.Json;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -14,10 +13,10 @@ public class PlayerSpriteSheetTools : MonoBehaviour
     [MenuItem("Assets/SpriteSheetTools/Generate Parts Map")]
     public static void CompileTexture() //This is the one that analyzes my old sprites sheets and breaks them down into a smaller sheet with just 
     {
-        bool revertImportSettings = false;
+        var revertImportSettings = false;
         var path = AssetDatabase.GetAssetPath(Selection.activeObject);
         Debug.Log("path: " + path);
-        var importer = (TextureImporter)TextureImporter.GetAtPath(path);
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
 
         if (!importer.isReadable)
         {
@@ -33,10 +32,10 @@ public class PlayerSpriteSheetTools : MonoBehaviour
 
         var cellCountX = selected.width / cellSize.x;
         var cellCountY = selected.height / cellSize.y;
-        List<PlayerSpriteSheetPartMapData> parts = new List<PlayerSpriteSheetPartMapData>();
-        for (int cellX = 0; cellX < cellCountX; cellX++)
+        var parts = new List<PlayerSpriteSheetPartMapData>();
+        for (var cellX = 0; cellX < cellCountX; cellX++)
         {
-            for (int cellY = 0; cellY < cellCountY; cellY++)
+            for (var cellY = 0; cellY < cellCountY; cellY++)
             {
                 var cellMinX = cellX * cellSize.x;
                 var cellMaxX = cellMinX + cellSize.x;
@@ -47,9 +46,9 @@ public class PlayerSpriteSheetTools : MonoBehaviour
                 var maxX = 0;
                 var maxY = 0;
 
-                for (int x = cellMinX; x < cellMaxX; x++)
+                for (var x = cellMinX; x < cellMaxX; x++)
                 {
-                    for (int y = cellMinY; y < cellMaxY; y++)
+                    for (var y = cellMinY; y < cellMaxY; y++)
                     {
                         var pixel = pixelMatrix[x, y];
                         if (pixel.a > 0)
@@ -82,11 +81,11 @@ public class PlayerSpriteSheetTools : MonoBehaviour
         var partsMapCellHeight = 0;
         foreach (var part in parts)
         {
-            int rotations = 0;
+            var rotations = 0;
             PlayerSpriteSheetPartMapData matchingPart = null;
             var pixels = part.pixels.Clone() as Color32[,];
 
-            for (int i = 0; i < 4; i++)
+            for (var i = 0; i < 4; i++)
             {
                 if(i > 0)
                 {
@@ -125,9 +124,9 @@ public class PlayerSpriteSheetTools : MonoBehaviour
             currentCellX = index % partsMapDimensions;
             currentCellY = (int)(index / partsMapDimensions);
             part.coordinate = new Int2D(currentCellX * partsMapCellWidth, currentCellY * partsMapCellHeight);
-            for (int x = 0; x < part.pixels.GetLength(0); x++)
+            for (var x = 0; x < part.pixels.GetLength(0); x++)
             {
-                for (int y = 0; y < part.pixels.GetLength(1); y++)
+                for (var y = 0; y < part.pixels.GetLength(1); y++)
                 {
                     partsMapPixelMatrix[part.coordinate.x + x, part.coordinate.y + y] = part.pixels[x, y];
                 }
@@ -146,7 +145,7 @@ public class PlayerSpriteSheetTools : MonoBehaviour
         Debug.Log("Saving parts map image to " + partsMapPath);
         File.WriteAllBytes(partsMapPath, partsMapTexture.EncodeToPNG());
 
-        string json = JsonConvert.SerializeObject(partsMapCondensed);
+        var json = JsonConvert.SerializeObject(partsMapCondensed);
         savePath = Application.dataPath + path.Replace("Assets", string.Empty);
         savePath = Path.Combine(Path.GetDirectoryName(savePath), textureName + "PartsMapData.txt");
         Debug.Log("Saving parts map data to " + savePath);
@@ -160,13 +159,13 @@ public class PlayerSpriteSheetTools : MonoBehaviour
     {
         var path = AssetDatabase.GetAssetPath(Selection.activeObject);
         var selected = Selection.activeObject as TextAsset;
-        List<PlayerSpriteSheetPartMapData> data = JsonConvert.DeserializeObject<List<PlayerSpriteSheetPartMapData>>(selected.text);
+        var data = JsonConvert.DeserializeObject<List<PlayerSpriteSheetPartMapData>>(selected.text);
 
         var texturePath = path.Replace("Data.txt", ".png");
         var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
 
         var textureColors = texture.GetColor32Matrix();
-        Texture2D spriteSheet = new Texture2D(960, 480);
+        var spriteSheet = new Texture2D(960, 480);
         spriteSheet.SetPixels32(new Color32[960 * 480]);
 
         foreach (var partData in data)
@@ -176,7 +175,7 @@ public class PlayerSpriteSheetTools : MonoBehaviour
             foreach (var cellData in partData.sourceData)
             {
                 var colors = cellData.rotations > 0 ? partColors.Clone() as Color32[,] : partColors;
-                for (int i = 0; i < cellData.rotations; i++)
+                for (var i = 0; i < cellData.rotations; i++)
                 {
                     colors = RotateMatrix(colors, true);
                 }
@@ -197,12 +196,12 @@ public class PlayerSpriteSheetTools : MonoBehaviour
     [MenuItem("Assets/SpriteSheetTools/CopyToBlankFrames")]
     public static void CopyFromBaseToBlankFrames()
     {
-        bool revertImportSettings = false;
+        var revertImportSettings = false;
         var path = AssetDatabase.GetAssetPath(Selection.activeObject);
         Debug.Log("path: " + path);
-        var importer = (TextureImporter)TextureImporter.GetAtPath(path);
-        var sheetTypes = new string[] { "FrontArm", "BackArm", "Torso", "Legs", "Head", "ShoulderPad",};
-        string type = string.Empty;
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        var sheetTypes = new[] { "FrontArm", "BackArm", "Torso", "Legs", "Head", "ShoulderPad",};
+        var type = string.Empty;
 
         foreach (var t in sheetTypes)
         {
@@ -271,10 +270,10 @@ public class PlayerSpriteSheetTools : MonoBehaviour
             var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(p);
             var pixels = texture.GetColor32Matrix();
 
-            bool empty = true;
-            for (int x = cellMinX; x < cellMaxX; x++)
+            var empty = true;
+            for (var x = cellMinX; x < cellMaxX; x++)
             {
-                for (int y = cellMinY; y < cellMaxY; y++)
+                for (var y = cellMinY; y < cellMaxY; y++)
                 {
                     var pixel = pixels[x, y];
                     if (pixel.a > 0)
@@ -289,9 +288,9 @@ public class PlayerSpriteSheetTools : MonoBehaviour
 
             if (empty)
             {
-                for (int x = 0; x < framePixels.GetLength(0); x++)
+                for (var x = 0; x < framePixels.GetLength(0); x++)
                 {
-                    for (int y = 0; y < framePixels.GetLength(1); y++)
+                    for (var y = 0; y < framePixels.GetLength(1); y++)
                     {
                         pixels[cellMinX + x, cellMinY + y] = framePixels[x, y];
                     }
@@ -313,9 +312,9 @@ public class PlayerSpriteSheetTools : MonoBehaviour
         var p2y = pixels2.GetLength(1);
         if (p1x != p2x || p1y != p2y) return false;
 
-        for (int x = 0; x < p1x; x++)
+        for (var x = 0; x < p1x; x++)
         {
-            for (int y = 0; y < p1y; y++)
+            for (var y = 0; y < p1y; y++)
             {
                 if ((Color)pixels1[x, y] != (Color)pixels2[x, y])
                 {
@@ -330,11 +329,11 @@ public class PlayerSpriteSheetTools : MonoBehaviour
     public static Color32[] FlattenColorMatrix(Color32[,] matrix)
     {
         var pixels = new Color32[matrix.Length];
-        int i = 0;
+        var i = 0;
 
-        for (int y = 0; y < matrix.GetLength(1); y++)
+        for (var y = 0; y < matrix.GetLength(1); y++)
         {
-            for (int x = 0; x < matrix.GetLength(0); x++)
+            for (var x = 0; x < matrix.GetLength(0); x++)
             {
                 pixels[i] = matrix[x, y];
                 i++;
@@ -351,9 +350,9 @@ public class PlayerSpriteSheetTools : MonoBehaviour
         var rotated = new Color32[sourceHeight,sourceWidth];
 
         //rotate
-        for (int x = 0; x < sourceWidth; x++)
+        for (var x = 0; x < sourceWidth; x++)
         {
-            for (int y = 0; y < sourceHeight; y++)
+            for (var y = 0; y < sourceHeight; y++)
             {
                 if (clockwise)
                 {
@@ -379,9 +378,9 @@ public class PlayerSpriteSheetTools : MonoBehaviour
         var size = new Int2D(1 + maxX - minX, 1 + maxY - minY);
         var chunk = new Color32[size.x, size.y];
 
-        for (int x = minX; x <= maxX; x++)
+        for (var x = minX; x <= maxX; x++)
         {
-            for (int y = minY; y <= maxY; y++)
+            for (var y = minY; y <= maxY; y++)
             {
                 var chunkCoord = new Int2D(x - minX, y - minY);
                 var pixel = source[x, y];

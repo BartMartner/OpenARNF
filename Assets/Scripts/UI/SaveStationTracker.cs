@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -32,7 +31,7 @@ public class SaveStationTracker : MonoBehaviour
             return;
         }
 
-        int statesSet = 0;
+        var statesSet = 0;
 
         foreach (var save in SaveGameManager.activeGame.destroyedSaveRoomPositions)
         {
@@ -60,7 +59,7 @@ public class SaveStationTracker : MonoBehaviour
             statesSet++;
         }
 
-        for (int i = statesSet; i < _sprites.Length; i++)
+        for (var i = statesSet; i < _sprites.Length; i++)
         {
             _sprites[i].gameObject.SetActive(false);
             _sprites[i].sprite = null;

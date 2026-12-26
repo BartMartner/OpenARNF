@@ -1,9 +1,10 @@
-﻿using UnityEngine;
+﻿using System.Collections.Generic;
+using UnityEngine;
 using System.Collections;
 using UnityEngine.Events;
 
 [RequireComponent(typeof(Controller2D))]
-public class FloatingPacer : BaseMovementBehaviour
+public class FloatingPacer : BaseMovementBehaviour, IEntryThreat
 {
     public float speed = 5f;
     private Controller2D _controller2D;
@@ -23,15 +24,13 @@ public class FloatingPacer : BaseMovementBehaviour
             return;
         }
 
-        _controller2D.Move(transform.right * speed * _slowMod * Time.deltaTime);        
+        _controller2D.Move(transform.right * (speed * _slowMod * Time.deltaTime));
 
-        if (!_justChangedDirection && _controller2D.rightEdge.touching && Time.timeScale > 0)
-        {
-            var eulerRotation = transform.rotation.eulerAngles;
-            transform.rotation = Quaternion.Euler(eulerRotation.x, eulerRotation.y == 0 ? 180 : 0, eulerRotation.z);
-            onChangeDirection.Invoke();
-            if (changeDirectionLimit > 0) StartCoroutine(JustChangedDirection());
-        }
+        if (_justChangedDirection || !_controller2D.rightEdge.touching || !(Time.timeScale > 0)) return;
+        var eulerRotation = transform.rotation.eulerAngles;
+        transform.rotation = Quaternion.Euler(eulerRotation.x, eulerRotation.y == 0 ? 180 : 0, eulerRotation.z);
+        onChangeDirection.Invoke();
+        if (changeDirectionLimit > 0) StartCoroutine(JustChangedDirection());
     }
 
     private IEnumerator JustChangedDirection()
@@ -39,5 +38,10 @@ public class FloatingPacer : BaseMovementBehaviour
         _justChangedDirection = true;
         yield return new WaitForSeconds(changeDirectionLimit);
         _justChangedDirection = false;
+    }
+
+    public void DescribeEntryThreats(in EntryThreatContext context, List<EntryThreat> threats)
+    {
+        threats.Add(EntryThreat.Heading(this, context.origin, context.rotation * Vector3.right));
     }
 }

@@ -1,8 +1,8 @@
 ﻿using UnityEngine;
-using System.Collections;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using System.Collections.Generic;
+using UnityEngine.SceneManagement;
 
 [CustomEditor(typeof(Room))]
 public class RoomEditor : Editor
@@ -11,8 +11,8 @@ public class RoomEditor : Editor
     {
         DrawDefaultInspector();
 
-        Room room = (Room)target;
-        var activeScene = EditorSceneManager.GetActiveScene();
+        var room = (Room)target;
+        var activeScene = SceneManager.GetActiveScene();
         if (GUILayout.Button("Find and Assign Data"))
         {
             Undo.RecordObject(room, "FindAndAssignExits");
@@ -23,7 +23,7 @@ public class RoomEditor : Editor
                 room.roomInfo.traversalLimitations.requiredJumpHeight = Mathf.Floor(Constants.startingMaxJumpHeight);
             }
 
-            var neededPositionToggles = FindObjectsOfType<NeedLocalPositionToggle>();
+            var neededPositionToggles = FindObjectsByType<NeedLocalPositionToggle>();
             foreach (var p in neededPositionToggles)
             {
                 if (p.needed)
@@ -40,11 +40,11 @@ public class RoomEditor : Editor
             if (room.roomInfo.size == Int2D.zero)
             {
                 var cameraBounds = room.GetComponentsInChildren<CameraBoundsTrigger>();
-                Bounds totalBounds = cameraBounds[0].GetBounds();
+                var totalBounds = cameraBounds[0].GetBounds();
                 var min = totalBounds.min;
                 var max = totalBounds.max;
 
-                for (int j = 1; j < cameraBounds.Length; j++)
+                for (var j = 1; j < cameraBounds.Length; j++)
                 {
                     var bounds = cameraBounds[j].GetBounds();
                     if (bounds.min.x < min.x)
@@ -63,7 +63,7 @@ public class RoomEditor : Editor
                 room.roomInfo.size = new Int2D((int)(totalBounds.size.x / Constants.roomWidth), (int)(totalBounds.size.y / Constants.roomHeight));
             }
 
-            room.roomInfo.sceneName = EditorSceneManager.GetActiveScene().name;
+            room.roomInfo.sceneName = SceneManager.GetActiveScene().name;
             room.name = room.roomInfo.sceneName;
             room.roomInfo.possibleExits = new List<ExitLimitations>();
             room.roomInfo.requiredExits = new List<ExitLimitations>();
@@ -88,6 +88,7 @@ public class RoomEditor : Editor
                 limitations.direction = exit.direction;
                 limitations.localGridPosition = exit.localGridPosition;
                 limitations.toExit = exit.requiredExitLimitations;
+                limitations.unsafeEntry = exit.unsafeEntry;
                 
                 var parentToggle = exit.GetComponentInParent<ExitObjectToggle>();
 
@@ -112,7 +113,7 @@ public class RoomEditor : Editor
                 EditorUtility.SetDirty(toggle);
             }
 
-            int i = 0;
+            var i = 0;
             room.SetPermanentStateObjects();
 
             var minorItemSpawnPoints = room.GetComponentsInChildren<MinorItemSpawnPoint>(true);
@@ -144,30 +145,45 @@ public class RoomEditor : Editor
             EditorSceneManager.MarkSceneDirty(activeScene);
         }
 
-        if (!room.name.Contains("Template") && room.roomInfo.environmentType != EnvironmentType.GreyBox)
+        if (room.name.Contains("Template") || room.roomInfo.environmentType == EnvironmentType.GreyBox) return;
+        
+        if (GUILayout.Button("Save Room Info"))
         {
-            if (GUILayout.Button("Save Room Info"))
+            var isNewRoom = !System.IO.File.Exists(Constants.roomDataPath + activeScene.name + ".txt");
+            if (isNewRoom) { NewRoomSetup.Apply(room); }
+
+            room.SaveRoomInfo();
+            if (isNewRoom) { EditorSceneManager.MarkSceneDirty(activeScene); }
+
+            RoomTileMapExporter.ExportOpenRoom(room);
+
+            var sceneList = new List<string>();
+            foreach (var scene in EditorBuildSettings.scenes)
             {
-                room.SaveRoomInfo();
-
-                var sceneList = new List<string>();
-                foreach (var scene in EditorBuildSettings.scenes)
-                {
-                    var scenePath = scene.path;
-                    sceneList.Add(scenePath);
-                }
-
-                if (!sceneList.Contains(activeScene.path))
-                {
-                    Debug.Log("Adding Scene to BuildSettings");
-                    var original = EditorBuildSettings.scenes;
-                    var newSettings = new EditorBuildSettingsScene[original.Length + 1];
-                    System.Array.Copy(original, newSettings, original.Length);
-                    newSettings[newSettings.Length - 1] = new EditorBuildSettingsScene(activeScene.path, true);
-                    EditorBuildSettings.scenes = newSettings;
-                    EditorSceneManager.SaveScene(activeScene);
-                }
+                var scenePath = scene.path;
+                sceneList.Add(scenePath);
             }
+
+            if (sceneList.Contains(activeScene.path)) return;
+            Debug.Log("Adding Scene to BuildSettings");
+            var original = EditorBuildSettings.scenes;
+            var newSettings = new EditorBuildSettingsScene[original.Length + 1];
+            System.Array.Copy(original, newSettings, original.Length);
+            newSettings[^1] = new EditorBuildSettingsScene(activeScene.path, true);
+            EditorBuildSettings.scenes = newSettings;
+            EditorSceneManager.SaveScene(activeScene);
+            AssetDatabase.Refresh();
+        }
+
+        if (GUILayout.Button("Export Thumbnail"))
+        {
+            var path = RoomThumbnails.Capture(room);
+            if (path != null) Debug.Log($"Exported thumbnail for {activeScene.name} to {path}");
+        }
+
+        if (GUILayout.Button("Export Tile Map"))
+        {
+            RoomTileMapExporter.ExportOpenRoom(room);
         }
     }
 }

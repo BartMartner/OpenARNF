@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.SceneManagement;
 
 [CreateAssetMenu(fileName = "ToxinCloud", menuName = "Player Activated Items/Toxin Cloud", order = 1)]
@@ -21,9 +19,9 @@ public class ToxinCloud : PlayerActivatedItem
 
     public void DamageAllEnemies()
     {
-        EnemyManager.instance.HurtAllEnemies(damage * _player.damageMultiplier);
+        EnemyManager.instance.HurtAllEnemies(damage * _stats.damageMultiplier);
         var copy = StatusEffect.CopyOf(statusEffect);
-        copy.amount *= _player.damageMultiplier;
+        copy.amount *= _stats.damageMultiplier;
         EnemyManager.instance.StatusEffectAllEnemies(copy, _player.team);
     }
 

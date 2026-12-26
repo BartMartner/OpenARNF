@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [CreateAssetMenu(fileName = "PowerShield", menuName = "Player Activated Items/Power Shield", order = 1)]
 public class PowerShield : PlayerActivatedItem

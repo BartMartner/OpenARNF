@@ -1,5 +1,4 @@
 ﻿using CreativeSpore.SuperTilemapEditor;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -14,8 +13,8 @@ public class Water : MonoBehaviour
     public PaletteCycling electricCycling;
     public FXType splashFX = FXType.Splash32;
     public DamageCreatureTrigger damageCreatureTrigger;
-    private HashSet<ILiquidSensitive> _inactive = new HashSet<ILiquidSensitive>();
-    private HashSet<ILiquidSensitive> _presentObj = new HashSet<ILiquidSensitive>();
+    private HashSet<ILiquidSensitive> _inactive = new();
+    private HashSet<ILiquidSensitive> _presentObj = new();
     private BoxCollider2D _collider2D;
     private SpriteRenderer[] _renderers;
     private bool _electrified;
@@ -43,7 +42,7 @@ public class Water : MonoBehaviour
 
     protected virtual void Update()
     {
-        bool electric = false;
+        var electric = false;
 
         foreach (var obj in _presentObj)
         {
@@ -61,7 +60,7 @@ public class Water : MonoBehaviour
     public void Splash(Collider2D collision)
     {
         if (collision.CompareTag("IgnoreWater")) return;
-        if (LayoutManager.instance && LayoutManager.instance.transitioning) return;
+        if (LayoutManager.RoomPaused(collision.transform.position)) return;
 
         var d = collision.Distance(_collider2D);
 
@@ -71,18 +70,16 @@ public class Water : MonoBehaviour
                 collision.gameObject.GetComponentInParent<Door>()) { return; }
 
             var r = collision.attachedRigidbody;
-            if (r && (r.IsSleeping() || (!r.isKinematic && r.velocity.magnitude <= 1))) return;
+            if (r && (r.IsSleeping() || (r.bodyType != RigidbodyType2D.Kinematic && r.linearVelocity.magnitude <= 1))) return;
 
             var v = collision.gameObject.GetComponent<IHasVelocity>();
-            if (v != null && v.velocity.magnitude <= 1) return;
+            if (v is { velocity: { magnitude: <= 1 } }) return;
         }
 
-        if (Mathf.Abs(d.pointA.y - _collider2D.bounds.max.y) < 8f / 16f)
-        {
-            var point = d.isOverlapped ? d.pointA : (Vector2)collision.transform.position;
-            point.y = _collider2D.bounds.max.y;
-            FXManager.instance.SpawnFX(splashFX, point);
-        }
+        if (!(Mathf.Abs(d.pointA.y - _collider2D.bounds.max.y) < 8f / 16f)) return;
+        var point = d.isOverlapped ? d.pointA : (Vector2)collision.transform.position;
+        point.y = _collider2D.bounds.max.y;
+        FXManager.instance.SpawnFX(splashFX, point);
     }
 
     private void OnTriggerEnter2D(Collider2D collision)

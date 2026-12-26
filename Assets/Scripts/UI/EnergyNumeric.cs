@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -9,6 +8,9 @@ public class EnergyNumeric : ValueBar
     public Sprite noItem;
     public Image icon;
     public Player player;
+    private PlayerWeaponWheel _weaponWheel;
+    private PlayerItems _items;
+    private PlayerRegen _regen;
     private bool _setup;
 
     public IEnumerator Start()
@@ -20,8 +22,11 @@ public class EnergyNumeric : ValueBar
     private void Setup()
     {
         _setup = true;
-        player.onSelectedWeaponChanged += RefreshBar;
-        player.onCollectItem += RefreshBar;
+        _weaponWheel = player.GetComponent<PlayerWeaponWheel>();
+        _weaponWheel.onSelectedWeaponChanged += RefreshBar;
+        _items = player.GetComponent<PlayerItems>();
+        _regen = player.GetComponent<PlayerRegen>();
+        _items.onCollectItem += RefreshBar;
         player.onRespawn += RefreshBar;
         _value = GetValue();
         _maxValue = GetMaxValue();
@@ -42,7 +47,7 @@ public class EnergyNumeric : ValueBar
         {
             if (!_flashing)
             {
-                if (player.bonusEnergyRegenRate > 0 || player.itemEnergyRegenRate > 0)
+                if (_regen.bonusEnergyRegenRate > 0 || _regen.itemEnergyRegenRate > 0)
                 {
                     bar.material.SetColor("_FlashColor", gainFlash);
                     bar.material.SetFloat("_FlashAmount", Mathf.PingPong(Time.time * 0.5f, 0.5f));
@@ -53,9 +58,9 @@ public class EnergyNumeric : ValueBar
                 }
             }
 
-            if (player.selectedEnergyWeapon != null)
+            if (_weaponWheel.selected != null)
             {
-                icon.color = player.selectedEnergyWeapon.Usable() ? Color.white : Color.gray;
+                icon.color = _weaponWheel.selected.Usable() ? Color.white : Color.gray;
             }
         }
     }
@@ -64,8 +69,8 @@ public class EnergyNumeric : ValueBar
     {
         if (player != null)
         {
-            player.onSelectedWeaponChanged -= RefreshBar;
-            player.onCollectItem -= RefreshBar;
+            _weaponWheel.onSelectedWeaponChanged -= RefreshBar;
+            _items.onCollectItem -= RefreshBar;
             player.onRespawn -= RefreshBar;
         }
     }
@@ -82,7 +87,7 @@ public class EnergyNumeric : ValueBar
 
     public override void MatchValues()
     {
-        text.text = Mathf.CeilToInt(Mathf.Clamp(GetValue(), 0, GetMaxValue())).ToString() + "/" + _maxValue;
+        text.text = Mathf.CeilToInt(Mathf.Clamp(GetValue(), 0, GetMaxValue())) + "/" + _maxValue;
         bar.rectTransform.sizeDelta = new Vector2(24f * _value / _maxValue, 5);
     }
 
@@ -94,7 +99,7 @@ public class EnergyNumeric : ValueBar
 
         gameObject.SetActive(true);
 
-        if (player.selectedEnergyWeapon == null)
+        if (_weaponWheel.selected == null)
         {
             icon.sprite = noItem;            
             bar.color = new Color32(105, 101, 4, 255);
@@ -103,10 +108,10 @@ public class EnergyNumeric : ValueBar
         }
         else
         {            
-            icon.sprite = player.selectedEnergyWeapon.icon;
-            bar.color = player.selectedEnergyWeapon.barColor * 0.5f;
-            gainFlash = player.selectedEnergyWeapon.barColor;
-            lossFlash = player.selectedEnergyWeapon.barColor;
+            icon.sprite = _weaponWheel.selected.icon;
+            bar.color = _weaponWheel.selected.barColor * 0.5f;
+            gainFlash = _weaponWheel.selected.barColor;
+            lossFlash = _weaponWheel.selected.barColor;
         }
     }
 }

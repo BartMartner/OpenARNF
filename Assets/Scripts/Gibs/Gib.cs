@@ -55,9 +55,9 @@ public class Gib : MonoBehaviour
         _currentRoomBounds = null;
 
 #if UNITY_EDITOR
-        var currentRoom = LayoutManager.CurrentRoom ?? FindObjectOfType<Room>();
+        var currentRoom = LayoutManager.RoomAt(transform.position) ?? FindAnyObjectByType<Room>();
 #else
-        var currentRoom = LayoutManager.CurrentRoom;
+        var currentRoom = LayoutManager.RoomAt(transform.position);
 #endif
         if(currentRoom)
         {

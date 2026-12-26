@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class SuitBurst : MonoBehaviour
@@ -37,7 +36,7 @@ public class SuitBurst : MonoBehaviour
         if(player && _damageTrigger)
         {
             _damageTrigger.team = player.team;
-            _damageTrigger.damage = damage * (1f + (player.damageMultiplier - 1f) * 0.5f);
+            _damageTrigger.damage = damage * (1f + (player.GetComponent<PlayerStats>().damageMultiplier - 1f) * 0.5f);
         }
 
         if(_animator)

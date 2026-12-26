@@ -9,7 +9,7 @@ public class DisableAfterTime : MonoBehaviour
 	IEnumerator Start ()
     {
         yield return new WaitForSeconds(time);
-        for (int i = 0; i < behaviorsToDisable.Length; i++)
+        for (var i = 0; i < behaviorsToDisable.Length; i++)
         {
             behaviorsToDisable[i].enabled = false;
         }

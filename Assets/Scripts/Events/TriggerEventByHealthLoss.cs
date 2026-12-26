@@ -42,7 +42,7 @@ public class TriggerEventByHealthLoss : MonoBehaviour
             else
             {
                 var timesToTrigger = Mathf.FloorToInt(healthDelta / healthTheshold);
-                for (int i = 0; i < timesToTrigger; i++)
+                for (var i = 0; i < timesToTrigger; i++)
                 {
                     StartCoroutine(TriggerEvent());
                 }

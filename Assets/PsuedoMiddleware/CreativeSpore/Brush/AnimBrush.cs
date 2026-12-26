@@ -55,21 +55,11 @@ namespace CreativeSpore.SuperTilemapEditor
         }
 
         private int m_animTileIdx = 0;
-        private int m_currentFrame;
-        private int m_brushIdx;
         private float m_overrideTime;
-        private void UpdateAnimTime()
+        private void UpdateAnimTime(int index)
         {
             float time = Time.realtimeSinceStartup;
-            if (AnimDelay != 0f)
-            {
-                if (m_currentFrame != Time.renderedFrameCount)
-                {
-                    m_currentFrame = Time.renderedFrameCount;
-                    m_brushIdx = 0;
-                }
-                time += AnimDelay * m_brushIdx++;
-            }
+            time += AnimDelay * index;
             m_overrideTime = time;
         }
         private float GetTime()
@@ -108,10 +98,10 @@ namespace CreativeSpore.SuperTilemapEditor
             return Tileset.k_TileData_Empty;
         }
 
-        public override Vector2[] GetAnimUVWithFlags(float innerPadding = 0f)
+        public override Vector2[] GetAnimUVWithFlags(float innerPadding = 0f, int index = 0, uint flags = 0)
         {
-            UpdateAnimTime();
-            Vector2[] ret = base.GetAnimUVWithFlags();
+            UpdateAnimTime(index);
+            Vector2[] ret = base.GetAnimUVWithFlags(innerPadding, index, flags);
             m_overrideTime = 0f; // restore to normal time
             return ret;
         }

@@ -1,6 +1,5 @@
 ﻿using UnityEngine;
 using System.Collections;
-using System;
 
 [CreateAssetMenu(fileName = "Dash", menuName = "Player Special Moves/Dash", order = 1)]
 public class PlayerDash : PlayerSpecialMovement
@@ -57,7 +56,7 @@ public class PlayerDash : PlayerSpecialMovement
         _allowDeceleration = false;
 
         //slide synergy
-        var slide = _player.specialMoves.Find((m) => m is PlayerSlide) as PlayerSlide;
+        var slide = _specialMoves.Find<PlayerSlide>();
         if (slide)
         {
             slide.playerDash = this;
@@ -78,26 +77,19 @@ public class PlayerDash : PlayerSpecialMovement
         _complete = false;
         _allowMovement = false;
         _allowDeceleration = false;
-        _damagerTrigger.damage = damage * (1 + (_player.damageMultiplier-1) * 0.33f);
+        _damagerTrigger.damage = damage * (1 + (_stats.damageMultiplier-1) * 0.33f);
         _dashFXInstance.Start();
         _dashFXInstance.parentRenderer.enabled = true;
         _playerTrail.Start();
         _player.animator.SetTrigger("Dash");
         _player.animator.SetBool("SpecialMovement", true);
-        _player.PlayOneShot(dashSound);
+        _animatorAudio.PlayOneShot(dashSound);
         _player.DamageLatchers(_damagerTrigger.damage, _damagerTrigger.damageType);
 
-        if (_player.spinJumping)
-        {
-            _player.spinJumping = false;
-        }
+        if (_player.spinJumping) { _player.SetState(new AirPState()); }
+        if (_player.crouching) { _player.SetState(_player.grounded ? new StandPState() : new AirPState()); }
 
-        if(_player.crouching)
-        {
-            _player.crouching = false;
-        }
-
-        var speed = _baseSpeed + _player.speedUps * 0.5f;
+        var speed = _baseSpeed + _stats.speedUps * 0.5f;
 
         var timer = 0f;
         var dashTime = 0.33f;
@@ -107,7 +99,7 @@ public class PlayerDash : PlayerSpecialMovement
         _player.resistances = Constants.allDamageTypes;
         while ((_player.controller.GetButton("SpecialMove") || timer < mustDash) && timer < dashTime)
         {
-            if (!LayoutManager.instance || !LayoutManager.instance.transitioning)
+            if (!LayoutManager.Transitioning(_player))
             {
                 if(timer > 0.03 && timer <= mustDash && _player.controller.GetButtonDown(_player.jumpString))
                 {
@@ -162,11 +154,11 @@ public class PlayerDash : PlayerSpecialMovement
 
     public void StartSlideDash()
     {
-        _slideDamagerTrigger.damage = damage * (1 + (_player.damageMultiplier - 1) * 0.5f);
+        _slideDamagerTrigger.damage = damage * (1 + (_stats.damageMultiplier - 1) * 0.5f);
         _slideDashFXInstance.Start();
         _slideDashFXInstance.parentRenderer.enabled = true;
         _playerTrail.Start();
-        _player.PlayOneShot(dashSound);
+        _animatorAudio.PlayOneShot(dashSound);
     }
 
     public void StopSlideDash()

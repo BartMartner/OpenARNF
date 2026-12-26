@@ -1,7 +1,5 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
-using System.Linq;
 
 public class LaserLine : MonoBehaviour
 {
@@ -80,7 +78,7 @@ public class LaserLine : MonoBehaviour
         var end = transform.position + directon * distance * 0.5f * -sign;
         var count = distance / spacing;
 
-        for (int i = 0; i < count; i++)
+        for (var i = 0; i < count; i++)
         {
             if (laserFireSound) { _audioSource.PlayOneShot(laserFireSound); }
             var origin = Vector3.Lerp(start, end, i / (float)count) + directon * spacing * 0.5f * -sign;
@@ -163,7 +161,7 @@ public class LaserLine : MonoBehaviour
 
         var count = distance / spacing;
         var laserDirection = Vector3.Cross(directon, Vector3.forward);
-        for (int i = 0; i < count; i++)
+        for (var i = 0; i < count; i++)
         {
             var ratio = i / (float)count;
             var laserStart = Vector3.Lerp(start, end, ratio) + directon * spacing * 0.5f * -sign;

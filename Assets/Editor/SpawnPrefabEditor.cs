@@ -1,9 +1,9 @@
 ﻿using UnityEngine;
-using System.Collections;
 using UnityEditor;
 using System.Linq;
 using System.Collections.Generic;
 using UnityEditor.SceneManagement;
+using UnityEngine.SceneManagement;
 
 [CustomEditor(typeof(SpawnPrefab))]
 public class SpawnPrefabEditor : Editor
@@ -31,7 +31,7 @@ public class SpawnPrefabEditor : Editor
             }
 
             EditorUtility.SetDirty(target);
-            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
             serializedObject.ApplyModifiedProperties();
             Debug.LogWarning(spawnPrefab.name + "'s weights not equal to child count. Correcting");
             return;
@@ -41,14 +41,14 @@ public class SpawnPrefabEditor : Editor
 
         EditorGUI.BeginChangeCheck();
 
-        for (int i = 0; i < spawnPrefab.prefabs.Length; i++)
+        for (var i = 0; i < spawnPrefab.prefabs.Length; i++)
         {
             var child = spawnPrefab.prefabs[i];
             EditorGUILayout.LabelField(child.name);
 
             var weight = weights.GetArrayElementAtIndex(i);
-            float sumProbabilityFactor = spawnPrefab.weights.Sum();
-            float probability = sumProbabilityFactor >= 0 ? weight.floatValue * 100f / sumProbabilityFactor : 100f;
+            var sumProbabilityFactor = spawnPrefab.weights.Sum();
+            var probability = sumProbabilityFactor >= 0 ? weight.floatValue * 100f / sumProbabilityFactor : 100f;
             EditorGUILayout.BeginHorizontal();
             GUILayout.Label("Probability (" + Mathf.RoundToInt(probability) + "%)", GUILayout.ExpandWidth(false));
             weight.floatValue = EditorGUILayout.Slider(weight.floatValue, 0, 1);

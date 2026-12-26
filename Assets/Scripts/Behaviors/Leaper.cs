@@ -1,9 +1,10 @@
 ﻿using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine.Events;
 
 [RequireComponent(typeof(Controller2D))]
-public class Leaper : BaseMovementBehaviour
+public class Leaper : BaseMovementBehaviour, IPlacementGizmos, IEntryThreat
 { 
     public float leapForce = 5;
     public float leapPreWarmTime;
@@ -34,10 +35,10 @@ public class Leaper : BaseMovementBehaviour
         if (!_leaping && !_justLept && _controller2D.bottomEdge.touching)
         {
             var rayDirection = (transform.right);
-            for (int i = 0; i < rays; i++)
+            for (var i = 0; i < rays; i++)
             {
-                float angleMod = ((i / (rays - 1f)) * 2f) - 1f;
-                Vector3 direction = (Quaternion.AngleAxis(angleMod * rayArc / 2, Vector3.forward) * rayDirection).normalized;
+                var angleMod = ((i / (rays - 1f)) * 2f) - 1f;
+                var direction = (Quaternion.AngleAxis(angleMod * rayArc / 2, Vector3.forward) * rayDirection).normalized;
                 var hit = Physics2D.Raycast(transform.position, direction.normalized, checkDistance, LayerMask.GetMask("Player"));
                 if (hit)
                 {
@@ -69,7 +70,7 @@ public class Leaper : BaseMovementBehaviour
         yield return new WaitForSeconds(leapPreWarmTime);
         yield return new WaitForFixedUpdate();
 
-        Vector2 velocity = ((Vector2)transform.right + Vector2.up).normalized * leapForce * _slowMod;
+        var velocity = ((Vector2)transform.right + Vector2.up).normalized * (leapForce * _slowMod);
 
         while (velocity.y > 0 || !_controller2D.bottomEdge.touching)
         {
@@ -100,12 +101,22 @@ public class Leaper : BaseMovementBehaviour
 
     public void OnDrawGizmosSelected()
     {
-        var rayDirection = (transform.right);
-        for (int i = 0; i < rays; i++)
+        DrawPlacementGizmos(transform.position, transform.rotation);
+    }
+
+    public void DescribeEntryThreats(in EntryThreatContext context, List<EntryThreat> threats)
+    {
+        EntryThreat.Fan(threats, context.origin, context.rotation * Vector3.right, rays, rayArc, checkDistance);
+    }
+
+    public void DrawPlacementGizmos(Vector3 origin, Quaternion rotation)
+    {
+        var rayDirection = rotation * Vector3.right;
+        for (var i = 0; i < rays; i++)
         {
-            float angleMod = ((i / (rays - 1f)) * 2f) - 1f;
-            Vector3 direction = (Quaternion.AngleAxis(angleMod * rayArc / 2, Vector3.forward) * rayDirection).normalized;
-            Debug.DrawLine(transform.position, transform.position + direction * checkDistance, Color.green);
+            var angleMod = ((i / (rays - 1f)) * 2f) - 1f;
+            var direction = (Quaternion.AngleAxis(angleMod * rayArc / 2, Vector3.forward) * rayDirection).normalized;
+            Debug.DrawLine(origin, origin + direction * checkDistance, Color.green);
         }
     }
 

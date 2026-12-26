@@ -1,27 +1,16 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class BaseCamera : MonoBehaviour
 {
-    new public Camera camera;
+    public Camera camera;
     public const float defaultSize = 7;
     public const float defaultHalfWidth = 12;
 
-    public float currentZoomScale
-    {
-        get { return camera ? camera.orthographicSize / defaultSize : 1; }
-    }
+    public float currentZoomScale => camera ? camera.orthographicSize / defaultSize : 1;
 
-    public float boundsMaxY
-    {
-        get { return transform.position.y + (camera ? camera.orthographicSize : defaultSize); }
-    }
+    public float boundsMaxY => transform.position.y + (camera ? camera.orthographicSize : defaultSize);
 
-    public float orthographicSize
-    {
-        get { return camera ? camera.orthographicSize : defaultSize; }
-    }
+    public float orthographicSize => camera ? camera.orthographicSize : defaultSize;
 
     public float halfWidth
     {

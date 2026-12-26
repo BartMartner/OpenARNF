@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class CorruptedMinerTrack : MonoBehaviour
@@ -35,7 +34,7 @@ public class CorruptedMinerTrack : MonoBehaviour
         _velocity = _direction.ToVector2() * speed;
         transform.position += _velocity * Time.deltaTime;
 
-        bool changeDirection = _setDistance > 0 && Vector3.Distance(transform.position, (_direction.ToVector2().x > 0 ? _negativeLimit : _positiveLimit)) > _setDistance;
+        var changeDirection = _setDistance > 0 && Vector3.Distance(transform.position, (_direction.ToVector2().x > 0 ? _negativeLimit : _positiveLimit)) > _setDistance;
 
         if (changeDirection && Time.timeScale > 0)
         {

@@ -7,19 +7,16 @@ using UnityEngine.SceneManagement;
 public class Follower : MonoBehaviour, IDamageable, IHasTeam, IHasOnDestroy
 {
     private DamageableState _state = DamageableState.Alive;
-    public Vector3 position { get { return transform.position; } }
+    public Vector3 position => transform.position;
 
     public virtual DamageableState state
     {
-        get
-        {
-            return _state;
-        }
+        get => _state;
 
-        set { Debug.Log("A follower's DamageableState cannot change"); }
+        set => Debug.Log("A follower's DamageableState cannot change");
     }
 
-    public bool targetable { get { return true; } }
+    public bool targetable => true;
 
     public MajorItem type;
     public int followerIndex;
@@ -31,25 +28,23 @@ public class Follower : MonoBehaviour, IDamageable, IHasTeam, IHasOnDestroy
     public Renderer mainRenderer { get; private set; }
     public FloatEvent onHurt;
 
-    public virtual bool orbital
-    {
-        get { return false; }
-    }
+    public virtual bool orbital => false;
 
     public virtual Team team
     {
-        get
-        {
-            return (player && !skipAssignLayer) ? player.team : Team.None;
-        }
+        get => (player && !skipAssignLayer) ? player.team : Team.None;
 
-        set
-        {
-            Debug.LogWarning("Trying to set team on a Follower. This is not supported");
-        }
+        set => Debug.LogWarning("Trying to set team on a Follower. This is not supported");
     }
 
-    Transform IHasOnDestroy.transform { get { return transform; } }
+    protected PlayerAiming _aiming;
+    protected PlayerFollowers _followerGroup;
+    protected PlayerPowers _powers;
+    protected PlayerStats _stats;
+    protected PlayerAttack _attack;
+    protected PlayerMapTracker _mapTracker;
+    
+    Transform IHasOnDestroy.transform => transform;
 
     protected AudioSource _audioSource;
 
@@ -58,14 +53,21 @@ public class Follower : MonoBehaviour, IDamageable, IHasTeam, IHasOnDestroy
         _audioSource = GetComponent<AudioSource>();
         mainRenderer = GetComponentInChildren<Renderer>();
 
-        while (PlayerManager.instance == null && player == null)
+        if (!player)
         {
-            yield return null;
+            Debug.LogError(name + " was spawned without an owning player.", this);
+            Destroy(gameObject);
+            yield break;
         }
 
         transform.parent = null;
-
-        if (player == null) { player = PlayerManager.instance.player1; }
+        _aiming = player.GetComponent<PlayerAiming>();
+        _followerGroup = player.GetComponent<PlayerFollowers>();
+        _powers = player.GetComponent<PlayerPowers>();
+        _stats = player.GetComponent<PlayerStats>();
+        _attack = player.GetComponent<PlayerAttack>();
+        _mapTracker = player.GetComponent<PlayerMapTracker>();
+        
         if (!skipAssignLayer)
         {
             gameObject.layer = player.gameObject.layer;
@@ -86,7 +88,7 @@ public class Follower : MonoBehaviour, IDamageable, IHasTeam, IHasOnDestroy
     {
         if (damageType == DamageType.Hazard) { return false; }
 
-        var hasTeam = source.GetComponent<IHasTeam>();
+        var hasTeam = source?.GetComponent<IHasTeam>();
 
         if (hasTeam != null && hasTeam.team == team) { return false; }
 
@@ -98,10 +100,7 @@ public class Follower : MonoBehaviour, IDamageable, IHasTeam, IHasOnDestroy
         if (onHurt != null) { onHurt.Invoke(damage); }
         return true;
     }
-
-    public void ApplyStatusEffect(StatusEffect statusEffect, Team team) { }
-    public void ApplyStatusEffects(IEnumerable<StatusEffect> statusEffects, Team team) { }
-
+    
     public virtual void OnDestroy()
     {
         if(player) { player.onRespawn -= OnRespawn; }

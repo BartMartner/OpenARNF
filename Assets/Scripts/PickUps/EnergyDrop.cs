@@ -1,7 +1,4 @@
-﻿using UnityEngine;
-using System.Collections;
-
-public class EnergyDrop : Drop
+﻿public class EnergyDrop : Drop
 {
     public float amount;
 

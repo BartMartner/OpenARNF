@@ -1,10 +1,9 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public abstract class ObjectNabber : Follower
 {
-    public override bool orbital { get { return true; } }
+    public override bool orbital => true;
 
     public float offsetRatio;
     public float spotDistance = 10;
@@ -101,9 +100,9 @@ public abstract class ObjectNabber : Follower
 
     private float GetOrbitalAngle()
     {
-        if (player.orbitalFollowerCount > 0)
+        if (_followerGroup.orbitalFollowerCount > 0)
         {
-            offsetRatio = (float)positionNumber / player.orbitalFollowerCount;
+            offsetRatio = (float)positionNumber / _followerGroup.orbitalFollowerCount;
         }
 
         return (offsetRatio * 360) + ((Time.time % _rotationTime) / _rotationTime * 360);

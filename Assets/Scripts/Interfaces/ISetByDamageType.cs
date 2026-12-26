@@ -1,7 +1,4 @@
-﻿using UnityEngine;
-using System.Collections;
-
-public interface ISetByDamageType
+﻿public interface ISetByDamageType
 {
     void SetByDamageType(DamageType damageType);
 }

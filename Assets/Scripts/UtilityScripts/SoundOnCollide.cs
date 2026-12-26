@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 
 [RequireComponent(typeof(Rigidbody2D))]
 public class SoundOnCollide : MonoBehaviour
@@ -16,7 +15,7 @@ public class SoundOnCollide : MonoBehaviour
 
     public void OnCollisionEnter2D(Collision2D collision)
     {
-        if(_rigidbody2D.velocity.magnitude >= velocityThreshold)
+        if(_rigidbody2D.linearVelocity.magnitude >= velocityThreshold)
         {
             if (audioClips.Length > 0)
             {

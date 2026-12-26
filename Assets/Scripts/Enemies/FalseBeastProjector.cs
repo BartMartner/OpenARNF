@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class FalseBeastProjector : MonoBehaviour
@@ -134,7 +133,7 @@ public class FalseBeastProjector : MonoBehaviour
         lineRenderer.gameObject.SetActive(false);
 
         var active = true;
-        for (int i = 0; i < 10; i++)
+        for (var i = 0; i < 10; i++)
         {
             yield return new WaitForSeconds(0.05f);
             falseBeast.gameObject.SetActive(active);

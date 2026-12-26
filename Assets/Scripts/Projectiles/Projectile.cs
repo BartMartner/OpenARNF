@@ -8,7 +8,7 @@ using UnityEngine.Events;
 public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
 {    
     private bool _alive;
-    public bool alive { get { return _alive; } }
+    public bool alive => _alive;
     public float deathTime = 0.16667f;
     public AudioClip deathSound;
     public bool hasDeathAnimation;
@@ -19,32 +19,26 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
     private Animator _animator;
     private Collider2D _collider2D;
     private Vector3 _direction;
-    public Vector3 direction { get { return _direction; } }
+    public Vector3 direction => _direction;
     private Vector3 _realDirection;
     private Vector3 _tangentDirection;
     private Vector3 _origin;
     private float _speed;
     private float _gravity;
-    private ProjectileStats _stats = new ProjectileStats();
-    public ProjectileStats stats { get { return _stats; } }
+    private ProjectileStats _stats = new();
+    public ProjectileStats stats => _stats;
 
     private float _lifeCounter;
-    public float lifeCounter { get { return _lifeCounter; } }
+    public float lifeCounter => _lifeCounter;
 
     private SpriteRenderer _renderer;
-    new public SpriteRenderer renderer { get { return _renderer; } }
+    public SpriteRenderer renderer => _renderer;
 
-    public float currentSize
-    {
-        get
-        {
-            return stats.size + _lifeCounter * (stats.sizePerSecond + _envSizeChangePerSecond);
-        }
-    }
+    public float currentSize => stats.size + _lifeCounter * (stats.sizePerSecond + _envSizeChangePerSecond);
 
     public Team team
     {
-        get { return _stats.team; }
+        get => _stats.team;
         set
         {
             _stats.team = value;
@@ -53,7 +47,7 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
     }
 
     public bool inLiquid { get; set; }
-    public bool electrifiesWater { get { return stats != null && stats.damageType.HasFlag(DamageType.Electric); } }
+    public bool electrifiesWater => stats != null && stats.damageType.HasFlag(DamageType.Electric);
 
     private Material _material;
     private Color _orignalColor;
@@ -65,21 +59,41 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
     public Action onSize;
     public UnityEvent onBounce;
 
-    private Dictionary<float, Dictionary<string, Sprite>> _sizeSprites = new Dictionary<float, Dictionary<string, Sprite>>();
+    private Dictionary<float, Dictionary<string, Sprite>> _sizeSprites = new();
     private Dictionary<string, Sprite> _currentSizeSprites;
+    private readonly Dictionary<Sprite, Sprite> _sizeSpriteSwaps = new();
+    private Dictionary<string, Sprite> _sizeSpriteSwapsSource;
+
+    private static bool _layersCached;
+    private static int _defaultLayer, _projectileLayer, _enemyProjectileLayer;
+    private static int _projectileIgnoreTerrainLayer, _enemyProjectileIgnoreTerrainLayer, _doorLayer;
 
     private IEnumerator _deathRoutine;
     private IEnumerator _bounceRoutine;
     private bool _justDeflected;
     private ProjectileSubCollider _subCollider;
-    private HashSet<GameObject> _justCollided = new HashSet<GameObject>();
+    private HashSet<GameObject> _justCollided = new();
     private Rigidbody2D _rigidbody2D;
 
     private float _envSizeChangePerSecond;
     private float _envDamageGainPerSecond;
 
+    // NameToLayer cannot run from a static initializer on a MonoBehaviour, so the ids are filled on first use.
+    private static void CacheLayers()
+    {
+        if (_layersCached) return;
+        _defaultLayer = LayerMask.NameToLayer("Default");
+        _projectileLayer = LayerMask.NameToLayer("Projectile");
+        _enemyProjectileLayer = LayerMask.NameToLayer("EnemyProjectile");
+        _projectileIgnoreTerrainLayer = LayerMask.NameToLayer("ProjectileIgnoreTerrain");
+        _enemyProjectileIgnoreTerrainLayer = LayerMask.NameToLayer("EnemyProjectileIgnoreTerrain");
+        _doorLayer = LayerMask.NameToLayer("Door");
+        _layersCached = true;
+    }
+
     private void Awake()
     {
+        CacheLayers();
         _destroyDistance = 30;
         _renderer = GetComponentInChildren<SpriteRenderer>();
         _material = _renderer.material;
@@ -121,33 +135,45 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
 
     private void Update()
     {
-        if (_alive)
+        if (!_alive) return;
+        
+        _justCollided.Clear();
+        _justDeflected = false;
+        _lifeCounter += Time.deltaTime;
+
+        if (_stats.sizePerSecond + _envSizeChangePerSecond != 0) { SetSize(); }
+
+        if (MainCamera.AllFartherThan(transform.position, _destroyDistance))
         {
-            _justCollided.Clear();
-            _justDeflected = false;
-            _lifeCounter += Time.deltaTime;
+            Die(true);
+        }
 
-            if (_stats.sizePerSecond + _envSizeChangePerSecond != 0) { SetSize(); }
-
-            var dm = DeathmatchManager.instance;
-            var camDelta = PlayerManager.instance.cameraPosition - transform.position;
-            camDelta.z = 0;
-            var offScreen = !dm && (camDelta).sqrMagnitude > _destroyDistance * _destroyDistance;
-            if (offScreen || _lifeCounter > _stats.lifeSpan || stats.size + (stats.sizePerSecond + _envSizeChangePerSecond) * _lifeCounter < 0.01f )
-            {
-                Die(offScreen);
-            }
+        if (_lifeCounter > _stats.lifeSpan || stats.size + (stats.sizePerSecond + _envSizeChangePerSecond) * _lifeCounter < 0.01f )
+        {
+            Die();
         }
     }
 
     public void LateUpdate()
     {
-        Sprite sprite;
-        if (_currentSizeSprites != null && _renderer.sprite != null &&
-           _currentSizeSprites.TryGetValue(_renderer.sprite.name, out sprite))
+        if (_currentSizeSprites == null) return;
+        var current = _renderer.sprite;
+        if (current == null) return;
+
+        // Sprite.name allocates a string on every read, so each source sprite is looked up by name once.
+        if (_sizeSpriteSwapsSource != _currentSizeSprites)
         {
-            _renderer.sprite = sprite;
+            _sizeSpriteSwaps.Clear();
+            _sizeSpriteSwapsSource = _currentSizeSprites;
         }
+
+        if (!_sizeSpriteSwaps.TryGetValue(current, out var sprite))
+        {
+            _currentSizeSprites.TryGetValue(current.name, out sprite);
+            _sizeSpriteSwaps[current] = sprite;
+        }
+
+        if (sprite != null) { _renderer.sprite = sprite; }
     }
 
     private void FixedUpdate()
@@ -157,17 +183,19 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
             return;
         }
 
+        var position = transform.position;
+
         if(stats.projectileMotion)
         {
             var newPosition = _origin + (_direction*_speed*_lifeCounter) + (Vector3.down * stats.gravity * 0.5f * _lifeCounter * _lifeCounter);
             newPosition.z = 0;
 
-            if (!_stats.lockRotation && transform.position != newPosition)
+            if (!_stats.lockRotation && position != newPosition)
             {
-                transform.rotation = Quaternion.FromToRotation(Vector3.right, newPosition - transform.position);
+                transform.rotation = Quaternion.FromToRotation(Vector3.right, newPosition - position);
             }
 
-            _realDirection = (newPosition - transform.position).normalized;
+            _realDirection = (newPosition - position).normalized;
             if (_rigidbody2D) { _rigidbody2D.MovePosition(newPosition); }
             transform.position = newPosition;
         }
@@ -180,19 +208,19 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
             var newPosition = _origin + _direction * _lifeCounter * _speed + _tangentDirection * value;
             newPosition.z = 0;
 
-            if (!_stats.lockRotation && transform.position != newPosition)
+            if (!_stats.lockRotation && position != newPosition)
             {
-                transform.rotation = Quaternion.FromToRotation(Vector3.right, newPosition - transform.position);
+                transform.rotation = Quaternion.FromToRotation(Vector3.right, newPosition - position);
             }
 
             if (_rigidbody2D)
             {
-                _realDirection = (newPosition - transform.position).normalized;
+                _realDirection = (newPosition - position).normalized;
                 _rigidbody2D.MovePosition(newPosition);
             }
             else
             {
-                _realDirection = (newPosition - transform.position).normalized;
+                _realDirection = (newPosition - position).normalized;
                 transform.position = newPosition;
             }
         }
@@ -200,52 +228,53 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
         {
             if (_stats.homing > 0)
             {
-                Vector3 newDirection = _direction;
-                float distance;
+                var newDirection = _direction;
+                var player = _stats.team is Team.Enemy or Team.None && PlayerManager.instance ? PlayerManager.instance.GetClosestPlayer(position, false) : null;
 
                 if (_stats.team == Team.Enemy)
                 {
-                    var pPosition = Player.instance.position;
-                    pPosition.z = 0;
-                    var pAngle = Mathf.Abs(Quaternion.FromToRotation(_direction, (pPosition - transform.position).normalized).eulerAngles.z);
-                    if (pAngle > 180) { pAngle = 360 - pAngle; }
-                    var pDelta = pPosition - transform.position;
-                    pDelta.z = 0;
-
-                    distance = pDelta.magnitude;
-
-                    if (pAngle < _stats.homingArc * 0.5f && pDelta.magnitude < _stats.homingRadius)
+                    if (player)
                     {
-                        newDirection = pDelta.normalized;
+                        var pPosition = player.position;
+                        pPosition.z = 0;
+                        var pAngle = Mathf.Abs(Quaternion.FromToRotation(_direction, (pPosition - position).normalized).eulerAngles.z);
+                        if (pAngle > 180) { pAngle = 360 - pAngle; }
+                        var pDelta = pPosition - position;
+                        pDelta.z = 0;
+
+                        if (pAngle < _stats.homingArc * 0.5f && pDelta.magnitude < _stats.homingRadius)
+                        {
+                            newDirection = pDelta.normalized;
+                        }
                     }
                 }
                 else
                 {
-                    var closestEnemy = EnemyManager.instance.GetClosestInArc(transform.position, _direction, _stats.homingRadius, _stats.homingArc);
+                    var closestEnemy = EnemyManager.instance.GetClosestInArc(position, _direction, _stats.homingRadius, _stats.homingArc);
                     var closest = closestEnemy ? closestEnemy.position : Vector3.zero;
-                    float eDistance = closestEnemy ? Vector3.Distance(closest, transform.position) : _stats.homingRadius;
+                    var eDistance = closestEnemy ? Vector3.Distance(closest, position) : _stats.homingRadius;
                     Damageable closestDamageable = closestEnemy;
 
-                    if (_stats.team == Team.None)
+                    if (player)
                     {
-                        var pPosition = Player.instance.position;
+                        var pPosition = player.position;
                         pPosition.z = 0;
-                        var pAngle = Mathf.Abs(Quaternion.FromToRotation(_direction, (pPosition - transform.position).normalized).eulerAngles.z);
+                        var pAngle = Mathf.Abs(Quaternion.FromToRotation(_direction, (pPosition - position).normalized).eulerAngles.z);
                         if (pAngle > 180) { pAngle = 360 - pAngle; }
-                        var pDistance = Vector3.Distance(pPosition, transform.position);
+                        var pDistance = Vector3.Distance(pPosition, position);
 
                         if(pAngle < _stats.homingArc * 0.5f && pDistance < eDistance)
                         {
-                            closestDamageable = Player.instance;
+                            closestDamageable = player;
                             closest = pPosition;
                         }
                     }
 
-                    distance = Vector3.Distance(transform.position, closest);
+                    var distance = Vector3.Distance(position, closest);
 
                     if (closestDamageable != null && distance <= _stats.homingRadius)
                     {
-                        newDirection = (closest - transform.position);
+                        newDirection = (closest - position);
                         newDirection.z = 0;
                         newDirection.Normalize();
                     }
@@ -273,10 +302,10 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
                 }
             }
 
-            var newPosition = transform.position + _direction * _speed * Time.deltaTime;
+            var newPosition = position + _direction * _speed * Time.deltaTime;
             if (_rigidbody2D) { _rigidbody2D.MovePosition(newPosition); }
             //this has to happen regardless, _rigidbody2D.MovePosition seems to happen less frequently / or somehow make the bullet move slower
-            _realDirection = (newPosition - transform.position).normalized;
+            _realDirection = (newPosition - position).normalized;
             transform.position = newPosition;
         }
     }
@@ -328,7 +357,7 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
             }
         }
 
-        if (_stats.motionPattern != null && _stats.motionPattern.length > 0)
+        if (_stats.motionPattern is { length: > 0 })
         {
             _motionPattern = _stats.motionPattern;
             _tangentDirection = Vector3.Cross(Vector3.back, _direction);
@@ -364,9 +393,9 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
             {
                 float closestSize;
 
-                if (_sizeSprites != null && _sizeSprites.Count > 0)
+                if (_sizeSprites is { Count: > 0 })
                 {
-                    closestSize = _sizeSprites.Keys.OrderBy(k => Mathf.Abs(k - size)).First();
+                    closestSize = ClosestSpriteSize(size);
                     _currentSizeSprites = _sizeSprites[closestSize];
                 }
                 else
@@ -395,19 +424,39 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
                 }
                 else
                 {
-                    var closestSize = _sizeSprites.Keys.OrderBy(k => Mathf.Abs(k - size)).First();
+                    var closestSize = ClosestSpriteSize(size);
                     _currentSizeSprites = _sizeSprites[closestSize];
                     _renderer.transform.localScale = Vector2.one * (1 / closestSize);
                 }
             }
         }
 
-        if (onSize != null) onSize();
+        onSize?.Invoke();
+    }
+
+    // Ties go to the earliest key.
+    private float ClosestSpriteSize(float size)
+    {
+        var closest = 0f;
+        var closestDelta = 0f;
+        var first = true;
+        foreach (var key in _sizeSprites.Keys)
+        {
+            var delta = Mathf.Abs(key - size);
+            if (first || delta < closestDelta)
+            {
+                closest = key;
+                closestDelta = delta;
+                first = false;
+            }
+        }
+        return closest;
     }
 
     public void MatchStatsTeam()
     {
-        gameObject.layer = LayerMask.NameToLayer("Default");
+        CacheLayers();
+        gameObject.layer = _defaultLayer;
 
         if (_subCollider)
         {
@@ -415,10 +464,10 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
             switch (_stats.team)
             {
                 case Team.Enemy:
-                    _subCollider.gameObject.layer = LayerMask.NameToLayer("EnemyProjectileIgnoreTerrain");
+                    _subCollider.gameObject.layer = _enemyProjectileIgnoreTerrainLayer;
                     break;
                 default:
-                    _subCollider.gameObject.layer = LayerMask.NameToLayer("ProjectileIgnoreTerrain");
+                    _subCollider.gameObject.layer = _projectileIgnoreTerrainLayer;
                     break;
             }
         }
@@ -428,10 +477,10 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
             switch (_stats.team)
             {
                 case Team.Enemy:
-                    gameObject.layer = LayerMask.NameToLayer("EnemyProjectileIgnoreTerrain");
+                    gameObject.layer = _enemyProjectileIgnoreTerrainLayer;
                     break;
                 default:
-                    gameObject.layer = LayerMask.NameToLayer("ProjectileIgnoreTerrain");
+                    gameObject.layer = _projectileIgnoreTerrainLayer;
                     break;
             }
         }
@@ -440,15 +489,15 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
             switch (_stats.team)
             {
                 case Team.Enemy:
-                    gameObject.layer = LayerMask.NameToLayer("EnemyProjectile");
+                    gameObject.layer = _enemyProjectileLayer;
                     break;
                 default:
-                    gameObject.layer = LayerMask.NameToLayer("Projectile");
+                    gameObject.layer = _projectileLayer;
                     break;
             }
         }
 
-        if (stats.team >= Team.DeathMatch0 && stats.team <= Team.DeathMatch3)
+        if (stats.team is >= Team.DeathMatch0 and <= Team.DeathMatch3)
         {
             if (DeathmatchManager.instance)
             {
@@ -563,7 +612,7 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
             }
         }
 
-        if (onDeath != null) { onDeath(); }
+        onDeath?.Invoke();
 
         _alive = false;
 
@@ -622,7 +671,7 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
         transform.parent = ProjectileManager.instance.transform;
         gameObject.SetActive(false);
 
-        if(onRecycle != null) { onRecycle(); }
+        onRecycle?.Invoke();
     }
 
     public void HandleCollision(Collider2D collider)
@@ -640,14 +689,13 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
         _justCollided.Add(colliderGO);
 
         var deflector = colliderGO.GetComponent<ProjectileDeflector>();
-        var damagable = colliderGO.GetComponent<IDamageable>();        
+        var damageable = colliderGO.GetComponent<IDamageable>();
         var door = colliderGO.GetComponent<Door>();
         var projectile = colliderGO.GetComponent<IProjectile>();
-        var layer = LayerMask.LayerToName(colliderGO.layer);
-        bool ignore = (!stats.canOpenDoors && door) || (stats.ignoreDoorLayer && layer == "Door") || 
-            (damagable != null && !damagable.enabled) || (projectile != null && (!stats.shootable || !projectile.alive));
+        var ignore = (!stats.canOpenDoors && door) || (stats.ignoreDoorLayer && colliderGO.layer == _doorLayer) ||
+                     damageable is { enabled: false } || (projectile != null && (!stats.shootable || !projectile.alive));
 
-        if (ignore) { damagable = null; }
+        if (ignore) { damageable = null; }
 
         var damage = _stats.damage + (_stats.damageGainPerSecond + _envDamageGainPerSecond) * lifeCounter;
         if(_stats.team == Team.Player && PlayerManager.instance) { damage *= PlayerManager.instance.coOpMod; }
@@ -668,14 +716,17 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
                 if (!deflector.deflectDamage.HasFlag(d)) { deflect = false; }
             }
 
-            if(!deflect && damagable != null && damagable.state == DamageableState.Alive &&
-                deflector.enabled && deflector.deflectAllUntilDead)
+            if(!deflect && damageable is { state: DamageableState.Alive } &&
+               deflector.enabled && deflector.deflectAllUntilDead)
             {
-                if (damagable.Hurt(damage, gameObject, _stats.damageType, _stats.ignoreAegis))
+                if (damageable.Hurt(damage, gameObject, _stats.damageType, _stats.ignoreAegis))
                 {
-                    Debug.Log("Deflecting!");
-                    if (_stats.statusEffects != null && stats.statusEffects.Count > 0) damagable.ApplyStatusEffects(_stats.statusEffects, _stats.team);
-                    if (_stats.onHurt != null) { _stats.onHurt(damagable); }
+                    if (_stats.statusEffects != null && stats.statusEffects.Count > 0)
+                    {
+                        //GetComponent on an interface has to walk the components, so it stays behind this check
+                        colliderGO.GetComponent<IReceivesStatusEffects>()?.ApplyStatusEffects(_stats.statusEffects, _stats.team);
+                    }
+                    _stats.onHurt?.Invoke(damageable);
                     deflect = true;
                 }
             }
@@ -685,12 +736,14 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
                 var hit = GetContact(1 << deflector.gameObject.layer);
                 var angle = Vector2.Angle(hit.normal, Vector2.up);
 
-                _stats = new ProjectileStats(stats);
-                _stats.homing = 0;
+                _stats = new ProjectileStats(stats)
+                {
+                    homing = 0
+                };
 
                 if(_stats.projectileMotion)
                 {
-                    _stats.lifeSpan = _stats.lifeSpan - _lifeCounter;
+                    _stats.lifeSpan -= _lifeCounter;
                     _lifeCounter = 0;
                     _origin = transform.position;
                 }
@@ -720,44 +773,48 @@ public class Projectile : MonoBehaviour, IProjectile, IHasTeam, ILiquidSensitive
                 deflector.OnDeflect();
             }
             //otherwise ignore the deflector and check for damagable
-            else if (damagable != null && damagable.state == DamageableState.Alive)
+            else if (damageable is { state: DamageableState.Alive })
             {
-                if (damagable.Hurt(damage, gameObject, _stats.damageType, _stats.ignoreAegis) && !_stats.penetrative)
+                if (!damageable.Hurt(damage, gameObject, _stats.damageType, _stats.ignoreAegis) ||
+                    _stats.penetrative) return;
+                if (_stats.statusEffects != null && stats.statusEffects.Count > 0)
                 {
-                    if (_stats.statusEffects != null && stats.statusEffects.Count > 0) damagable.ApplyStatusEffects(_stats.statusEffects, _stats.team);
-                    if (_stats.onHurt != null) { _stats.onHurt(damagable); }
-                    Die(false, contact);
+                    colliderGO.GetComponent<IReceivesStatusEffects>()?.ApplyStatusEffects(_stats.statusEffects, _stats.team);
                 }
+                _stats.onHurt?.Invoke(damageable);
+                Die(false, contact);
             }
             return;
         }
 
-        if (damagable != null && damagable.state == DamageableState.Alive)
+        if (damageable is { state: DamageableState.Alive })
         {
-            if(damagable.Hurt(damage, gameObject, _stats.damageType, _stats.ignoreAegis))
+            if(damageable.Hurt(damage, gameObject, _stats.damageType, _stats.ignoreAegis))
             {
-                if(_stats.statusEffects != null && stats.statusEffects.Count > 0) damagable.ApplyStatusEffects(_stats.statusEffects, _stats.team);
-                if (_stats.onHurt != null) { _stats.onHurt(damagable); }
+                if(_stats.statusEffects != null && stats.statusEffects.Count > 0)
+                {
+                    colliderGO.GetComponent<IReceivesStatusEffects>()?.ApplyStatusEffects(_stats.statusEffects, _stats.team);
+                }
+                _stats.onHurt?.Invoke(damageable);
             }
         }
 
-        if (!ignore && (!_stats.penetrative || (damagable == null && !colliderGO.CompareTag("Penetrable"))))
+        if (ignore || (_stats.penetrative && (damageable != null || colliderGO.CompareTag("Penetrable")))) return;
+        
+        if (_stats.bounce && damageable == null && projectile == null)
         {
-            if (_stats.bounce && damagable == null && projectile == null)
+            //Debug.Log("Bounce off " + colliderGO.name);
+            if (_bounceRoutine != null) { StopCoroutine(_bounceRoutine); }
+            _bounceRoutine = HandleBounce(colliderGO);
+            StartCoroutine(_bounceRoutine);
+        }
+        else
+        {
+            if (stats.spawnCreep)
             {
-                //Debug.Log("Bounce off " + colliderGO.name);
-                if (_bounceRoutine != null) { StopCoroutine(_bounceRoutine); }
-                _bounceRoutine = HandleBounce(colliderGO);
-                StartCoroutine(_bounceRoutine);
+                FXManager.instance.TrySpawnCreep(transform.position, _direction, 1, stats.creepStats, _collider2D.bounds.extents.y);
             }
-            else
-            {
-                if (stats.spawnCreep)
-                {
-                    FXManager.instance.TrySpawnCreep(transform.position, _direction, 1, stats.creepStats, _collider2D.bounds.extents.y);
-                }
-                Die(false, contact);
-            }
+            Die(false, contact);
         }
     }
 

@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -40,12 +39,12 @@ public class DeathmatchScoreboard : MonoBehaviour
 
         //show match Scores
         var sorted = scores.OrderByDescending(kvp => kvp.Value).ToList();
-        for (int i = 0; i < sorted.Count; i++)
+        for (var i = 0; i < sorted.Count; i++)
         {
             var team = sorted[i].Key;
-            Text[] teamText = GetTeamText(team);
-            GameObject row = GetTeamRow(team);
-            int id = DeathmatchManager.instance.TeamToIndex(team);
+            var teamText = GetTeamText(team);
+            var row = GetTeamRow(team);
+            var id = DeathmatchManager.instance.TeamToIndex(team);
 
             row.transform.SetSiblingIndex(i + 1);
             row.SetActive(idsJoined.Contains(id));
@@ -57,10 +56,10 @@ public class DeathmatchScoreboard : MonoBehaviour
 
         //change total Scores
         sorted = totalScores.OrderByDescending(kvp => kvp.Value).ToList();
-        for (int i = sorted.Count-1; i >= 0; i--)
+        for (var i = sorted.Count-1; i >= 0; i--)
         {
             var team = sorted[i].Key;
-            int id = DeathmatchManager.instance.TeamToIndex(team);
+            var id = DeathmatchManager.instance.TeamToIndex(team);
 
             if (idsJoined.Contains(id))
             {

@@ -1,6 +1,4 @@
-﻿using Rewired;
-using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -9,10 +7,11 @@ public class AchievementScreen : MonoBehaviour
     public static AchievementScreen instance;
     public AnimationCurve easing;
     public GameObject wallJump;
-    public bool visible { get { return _visible; } }
+    public bool visible => _visible;
     private bool _visible;
     private RectTransform _rectTransform;
     private CanvasGroup _canvasGroup;
+    private Player _earner;
 
     public Text achievementName;
     public Text achievementDescription;
@@ -29,18 +28,20 @@ public class AchievementScreen : MonoBehaviour
         gameObject.SetActive(false);
     }
 
-    public void Show(AchievementInfo achievementInfo)
+    /// <param name="earner">The player whose view shows any effect that comes with the achievement.</param>
+    public void Show(AchievementInfo achievementInfo, Player earner = null)
     {
+        _earner = earner;
         _visible = true;
-        achievementName.text = achievementInfo.name;
+        achievementName.text = achievementInfo.displayName;
 
         if(achievementInfo.associatedItem != MajorItem.None)
         {
-            achievementIcon.sprite = Resources.Load<Sprite>("Sprites/Items/" + achievementInfo.associatedItem.ToString());
+            achievementIcon.sprite = Resources.Load<Sprite>("Sprites/Items/" + achievementInfo.associatedItem);
         }
         else
         {
-            achievementIcon.sprite = Resources.Load<Sprite>("Sprites/AchievementIcons/" + achievementInfo.achievementID.ToString());
+            achievementIcon.sprite = Resources.Load<Sprite>("Sprites/AchievementIcons/" + achievementInfo.achievementID);
         }
 
         if(string.IsNullOrEmpty(achievementInfo.description))
@@ -65,6 +66,16 @@ public class AchievementScreen : MonoBehaviour
         StartCoroutine(WaitForJingle(achievementInfo));
     }
 
+    private bool AnyButtonDown()
+    {
+        if (isTitleScreen) return GameInput.systemPlayer.GetAnyButtonDown();
+        foreach (var player in PlayerManager.instance.players)
+        {
+            if (player.controller.GetAnyButtonDown()) return true;
+        }
+        return false;
+    }
+
     public IEnumerator WaitForJingle(AchievementInfo achievementInfo)
     {
         var zeroY = new Vector3(1, 0, 1);
@@ -72,7 +83,6 @@ public class AchievementScreen : MonoBehaviour
         _canvasGroup.alpha = 0;
 
         Time.timeScale = 0;
-        var controller = isTitleScreen ? ReInput.players.SystemPlayer : PlayerManager.instance.player1.controller;
 
         float waitTime;
         if (MusicController.instance.maxMusicVolume <= 0.1f)
@@ -87,7 +97,7 @@ public class AchievementScreen : MonoBehaviour
         }
 
         //give 3 frames for achievement collect code to run
-        for (int i = 0; i < 3; i++) { yield return null; }
+        for (var i = 0; i < 3; i++) { yield return null; }
 
         var buttonsPressed = 0;
 
@@ -99,7 +109,7 @@ public class AchievementScreen : MonoBehaviour
             var t = timer / appearTime;
             _rectTransform.localScale = Vector3.Lerp(zeroY, Vector3.one, easing.Evaluate(t));
             _canvasGroup.alpha = Mathf.Lerp(0, 1, t);
-            if (controller.GetAnyButtonDown()) { buttonsPressed++; }
+            if (AnyButtonDown()) { buttonsPressed++; }
             yield return null;
         }
 
@@ -112,11 +122,11 @@ public class AchievementScreen : MonoBehaviour
         while (timer < waitTime)
         {
             timer += Time.unscaledDeltaTime;
-            if (controller.GetAnyButtonDown()) { buttonsPressed++; }
+            if (AnyButtonDown()) { buttonsPressed++; }
             yield return null;
         }
 
-        while (!controller.GetAnyButtonDown() && buttonsPressed < 5) { yield return null; }
+        while (!AnyButtonDown() && buttonsPressed < 5) { yield return null; }
 
 
         if (achievementInfo.achievementID == AchievementID.WallJump)
@@ -130,8 +140,9 @@ public class AchievementScreen : MonoBehaviour
                 yield return null;
             }
 
+            var camera = MainCamera.For(_earner);
             var w = Instantiate(wallJump);
-            var p = PlayerManager.instance.cameraPosition;
+            var p = camera ? camera.transform.position : Vector3.zero;
             p.z = 0;
             w.transform.position = p;                        
             yield return new WaitForSecondsRealtime(273f / 48f);

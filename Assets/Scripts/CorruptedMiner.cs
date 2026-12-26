@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class CorruptedMiner : MonoBehaviour
@@ -78,7 +77,7 @@ public class CorruptedMiner : MonoBehaviour
         bot.pacer.enabled = false;
         bot.busy = true;
         var player = PlayerManager.instance.GetClosestPlayer(transform.position);
-        var start = Vector3.SqrMagnitude(player.position - trackStartLeft.position) < Vector3.SqrMagnitude(player.position - trackStartRight.position) ? trackStartLeft.position : trackStartRight.position;
+        var start = !player || Vector3.SqrMagnitude(player.position - trackStartLeft.position) < Vector3.SqrMagnitude(player.position - trackStartRight.position) ? trackStartLeft.position : trackStartRight.position;
         var door = start == trackStartLeft.position ? leftBayDoor : rightBayDoor;
         door.Play("Open");
         yield return new WaitForSeconds(2);
@@ -100,6 +99,7 @@ public class CorruptedMiner : MonoBehaviour
         var time = 3f;
         var start = bot.transform.position;
         var fadeStarted = false;
+        var fades = TransitionFade.At(transform.position);
 
         while (timer < time)
         {
@@ -109,7 +109,7 @@ public class CorruptedMiner : MonoBehaviour
             if (timer > 2.5f && ! fadeStarted)
             {
                 fadeStarted = true;
-                TransitionFade.instance.FadeOut(0.5f, Color.white);
+                foreach (var fade in fades) { fade.FadeOut(0.5f, Color.white); }
             }
         }
 
@@ -118,8 +118,8 @@ public class CorruptedMiner : MonoBehaviour
         GibManager.instance.SpawnGibs(GibType.GreenTech, rect, 30);
         GibManager.instance.SpawnGibs(GibType.Meat, rect, 20);
         FXManager.instance.SpawnFXsOverTime(FXType.ExplosionMedium, new Bounds(track.transform.position, size), 20, 0.5f);
-        TransitionFade.instance.FadeIn(0.25f, Color.white);
-        MainCamera.instance.Shake(0.5f);
+        foreach (var fade in fades) { fade.FadeIn(0.25f, Color.white); }
+        MainCamera.ShakeAt(transform.position, 0.5f);
         AudioManager.instance.PlayOneShot(deathSound);
         Destroy(gameObject);
     }

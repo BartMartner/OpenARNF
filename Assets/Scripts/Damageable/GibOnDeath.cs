@@ -1,7 +1,5 @@
 ﻿using UnityEngine;
-using System.Collections;
 
-[RequireComponent(typeof(Damageable))]
 public class GibOnDeath : MonoBehaviour
 {
     public GibType gibType;
@@ -10,7 +8,7 @@ public class GibOnDeath : MonoBehaviour
     public float force = 10;
     public float bloodSplatter;
     public bool glitchSplatter;
-    new public Collider2D collider2D;
+    public Collider2D collider2D;
 
     public void Start()
     {
@@ -32,7 +30,7 @@ public class GibOnDeath : MonoBehaviour
         {
             if (collider2D)
             {
-                Rect area = new Rect();
+                var area = new Rect();
                 area.center = collider2D.transform.position;
                 area.width = collider2D.bounds.extents.x * 2;
                 area.height = collider2D.bounds.extents.y * 2;

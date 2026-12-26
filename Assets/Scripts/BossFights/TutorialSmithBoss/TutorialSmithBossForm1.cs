@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
@@ -13,7 +11,7 @@ public class TutorialSmithBossForm1 : TutorialSmithBossForm
     public AudioClip summonAudio;
 
     private SpriteRenderer[] _spriteRenderers;
-    private ChildDamagable _childDamagable;
+    private ChildDamageable _childDamageable;
     private BoxCollider2D _boxCollider2D;
     private Figure8Movement _figure8Movement;
 
@@ -26,7 +24,7 @@ public class TutorialSmithBossForm1 : TutorialSmithBossForm
     {
         base.Awake();
         _spriteRenderers = GetComponentsInChildren<SpriteRenderer>();
-        _childDamagable = GetComponent<ChildDamagable>();
+        _childDamageable = GetComponent<ChildDamageable>();
         _boxCollider2D = GetComponent<BoxCollider2D>();
         _figure8Movement = GetComponentInChildren<Figure8Movement>();
 
@@ -34,7 +32,7 @@ public class TutorialSmithBossForm1 : TutorialSmithBossForm
 
         //set to faded out
         _fadedOut = true;
-        _childDamagable.enabled = false;
+        _childDamageable.enabled = false;
         _boxCollider2D.enabled = false;
         SetSpriteColors(Color.clear);
 
@@ -148,7 +146,7 @@ public class TutorialSmithBossForm1 : TutorialSmithBossForm
         _animator.SetTrigger("Shoot");
         yield return new WaitForSeconds(animationWarmUp);
         shootPlayerBurst.Shoot();
-        for (int i = 0; i < shootPlayerBurst.burstCount -1; i++)
+        for (var i = 0; i < shootPlayerBurst.burstCount -1; i++)
         {
             yield return new WaitForSeconds(shootInterval-animationWarmUp);
             _animator.SetTrigger("Shoot");
@@ -169,7 +167,7 @@ public class TutorialSmithBossForm1 : TutorialSmithBossForm
         var time = _figure8Movement.cycleTime * 2;
         var timer = 0f;
         var shotInterval = time / 12f;
-        int shotsFired = 0;
+        var shotsFired = 0;
         while(timer < time)
         {
             timer += Time.deltaTime;
@@ -207,7 +205,7 @@ public class TutorialSmithBossForm1 : TutorialSmithBossForm
         _animator.SetTrigger("FadeOut");
         yield return new WaitForSeconds(1f);
 
-        _childDamagable.enabled = false;
+        _childDamageable.enabled = false;
         _boxCollider2D.enabled = false;
         _parentController.enemy.notTargetable = true;
         var timer = 0f;
@@ -238,7 +236,7 @@ public class TutorialSmithBossForm1 : TutorialSmithBossForm
 
         yield return new WaitForSeconds(1f);
 
-        _childDamagable.enabled = true;
+        _childDamageable.enabled = true;
         _boxCollider2D.enabled = true;
         _parentController.enemy.notTargetable = false;
         _fadedOut = false;
@@ -258,7 +256,7 @@ public class TutorialSmithBossForm1 : TutorialSmithBossForm
         {
             _parentController.enemies.RemoveAll(e => !e);
             yield return null;
-        };
+        }
 
         yield return StartCoroutine(FadeIn());
         _acting = false;

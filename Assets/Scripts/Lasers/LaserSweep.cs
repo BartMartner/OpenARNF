@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 
 public class LaserSweep : MonoBehaviour
 {
@@ -36,7 +35,8 @@ public class LaserSweep : MonoBehaviour
 
     public void LookAtPlayer()
     {
-        LookAtObject(PlayerManager.instance.player1.transform);
+        var player = PlayerManager.instance.GetClosestPlayer(transform.position);
+        if (player) { LookAtObject(player.transform); }
     }
 
     public void LookAtObject(Transform target)

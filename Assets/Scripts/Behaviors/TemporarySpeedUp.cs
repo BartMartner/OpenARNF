@@ -30,7 +30,7 @@ public class TemporarySpeedUp : BaseMovementBehaviour
         if (!_spedUp) { StartCoroutine(SpeedUpCoroutine()); }
     }
 
-    public IEnumerator SpeedUpCoroutine()
+    private IEnumerator SpeedUpCoroutine()
     {
         _spedUp = true;
 

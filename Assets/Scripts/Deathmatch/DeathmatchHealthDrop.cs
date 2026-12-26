@@ -1,8 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-
-public class DeathmatchHealthDrop : DeathmatchDrop
+﻿public class DeathmatchHealthDrop : DeathmatchDrop
 {
     public float amount;
 

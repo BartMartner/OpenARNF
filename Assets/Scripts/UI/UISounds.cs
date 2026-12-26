@@ -21,7 +21,7 @@ public class UISounds : MonoBehaviour
     public AudioSource audioSource;
     public AudioSource audioSourceLowPriority;
 
-    private HashSet<string> _lastLimitedClips = new HashSet<string>();
+    private HashSet<string> _lastLimitedClips = new();
 
     void Awake ()
     {

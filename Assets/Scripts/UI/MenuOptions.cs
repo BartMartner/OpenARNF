@@ -1,36 +1,28 @@
 ﻿using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine.UI;
-using Rewired;
 
 public class MenuOptions : MonoBehaviour
 {
-    public List<Button> menuOptions = new List<Button>();
+    public List<Button> menuOptions = new();
     protected int _selectedMenuOptionIndex;
-    protected Rewired.Player _controller;
-    public Rewired.Player controller
+    protected IPlayerInput _controller;
+    public IPlayerInput controller
     {
-        get { return _controller; }
-        set { _controller = value; }
+        get => _controller;
+        set => _controller = value;
     }
 
     public bool useSystemPlayer;
 
-    public Button selectedMenuOption
-    {
-        get
-        {
-            return menuOptions[_selectedMenuOptionIndex];
-        }
-    }
+    public Button selectedMenuOption => menuOptions[_selectedMenuOptionIndex];
 
     public ScreenState parentScreenState;
 
     public virtual IEnumerator Start()
     {
-        if (_controller == null) { _controller = useSystemPlayer ? ReInput.players.SystemPlayer : ReInput.players.GetPlayer(0); }
+        if (_controller == null) { _controller = useSystemPlayer ? GameInput.systemPlayer : GameInput.GetPlayer(0); }
 
         yield return null;
 
@@ -60,16 +52,17 @@ public class MenuOptions : MonoBehaviour
     public void Update()
     {
         if (parentScreenState && !parentScreenState.ready) return;
+        if (menuOptions.Count == 0) return;
 
         var up = _controller.GetButtonDown("UIUp");
         var down = _controller.GetButtonDown("UIDown");
 
         if (up || down)
         {
-            bool success = false;
+            var success = false;
 
             var initialSelection = _selectedMenuOptionIndex;
-            bool started = false;
+            var started = false;
 
             while (!success && !(started && _selectedMenuOptionIndex == initialSelection))
             {
@@ -105,7 +98,7 @@ public class MenuOptions : MonoBehaviour
 
     public void SelectOption(Button button)
     {
-        for (int i = 0; i < menuOptions.Count; i++)
+        for (var i = 0; i < menuOptions.Count; i++)
         {
             var option = menuOptions[i];
             if(option == button)
@@ -119,8 +112,8 @@ public class MenuOptions : MonoBehaviour
 
     public virtual void RefreshSelectedOption()
     {
-        bool needRemoveDestroyed = false;
-        for (int i = 0; i < menuOptions.Count; i++)
+        var needRemoveDestroyed = false;
+        for (var i = 0; i < menuOptions.Count; i++)
         {
             var option = menuOptions[i];
             if (option)
@@ -145,7 +138,7 @@ public class MenuOptions : MonoBehaviour
         if (menuOptions.Count > 0)
         {
             var optionsDestroyed = new List<Button>();
-            for (int i = 0; i < menuOptions.Count; i++)
+            for (var i = 0; i < menuOptions.Count; i++)
             {
                 var option = menuOptions[i];
                 if (!option) { optionsDestroyed.Add(option); }

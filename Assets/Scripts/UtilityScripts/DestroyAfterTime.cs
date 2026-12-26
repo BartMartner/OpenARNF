@@ -21,7 +21,7 @@ public class DestroyAfterTime : MonoBehaviour
                 while(timer < fadeTime)
                 {
                     timer += Time.deltaTime;
-                    for (int i = 0; i < spriteRenderers.Length; i++)
+                    for (var i = 0; i < spriteRenderers.Length; i++)
                     {
                         var r = spriteRenderers[i];
                         if(i >= originalColors.Count)

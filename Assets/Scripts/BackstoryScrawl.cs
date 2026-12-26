@@ -1,6 +1,4 @@
-﻿using Rewired;
-using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -9,11 +7,11 @@ public class BackstoryScrawl : MonoBehaviour
     private bool _ready;
     // Use this for initialization
 
-    protected Rewired.Player _controller;
+    protected IPlayerInput _controller;
 
     public IEnumerator Start()
     {
-        _controller = ReInput.players.SystemPlayer;
+        _controller = GameInput.systemPlayer;
         yield return new WaitForSeconds(0.25f);
         _ready = true;
     }

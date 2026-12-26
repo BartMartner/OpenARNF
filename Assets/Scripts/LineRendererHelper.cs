@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [ExecuteInEditMode]
 [RequireComponent(typeof(LineRenderer))]
@@ -19,7 +17,7 @@ public class LineRendererHelper : MonoBehaviour
         if (nodes != null)
         {
             _lineRenderer.positionCount = nodes.Length;
-            for (int i = 0; i < nodes.Length; i++)
+            for (var i = 0; i < nodes.Length; i++)
             {
                 _lineRenderer.SetPosition(i, nodes[i].position);
             }

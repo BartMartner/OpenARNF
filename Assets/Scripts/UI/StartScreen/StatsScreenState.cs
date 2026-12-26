@@ -1,8 +1,6 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using UnityEngine;
 using UnityEngine.UI;
 
 public class StatsScreenState : ScreenState
@@ -159,7 +157,7 @@ public class StatsScreenState : ScreenState
             bossKeySet.AddRange(Constants.buriedCityBosses);
             var bossKeys = bossKeySet.ToArray();
 
-            for (int i = 0; i < bosses.Length; i++)
+            for (var i = 0; i < bosses.Length; i++)
             {
                 var entry = bosses[i];
                 if(i < bossKeys.Length)

@@ -109,6 +109,7 @@ namespace CreativeSpore.SuperTilemapEditor
             public int VertexIdx;
             public int SubTileIdx;
             public IBrush Brush;
+            public uint Flags;
         }
         private List<AnimTileData> m_animatedTiles = new List<AnimTileData>();
 #endregion
@@ -162,7 +163,7 @@ namespace CreativeSpore.SuperTilemapEditor
                 for (int i = 0; i < m_animatedTiles.Count; ++i)
                 {
                     AnimTileData animTileData = m_animatedTiles[i];
-                    Vector2[] uvs = animTileData.Brush.GetAnimUVWithFlags(InnerPadding);
+                    Vector2[] uvs = animTileData.Brush.GetAnimUVWithFlags(InnerPadding, i, animTileData.Flags);
                     if (animTileData.SubTileIdx >= 0)
                     {
                         for (int j = 0; j < 4; ++j)

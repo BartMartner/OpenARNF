@@ -1,44 +1,30 @@
 ﻿using UnityEngine;
-using System.Collections.Generic;
-using System.Collections;
 using System;
-using System.IO;
 using Newtonsoft.Json;
 using Random = UnityEngine.Random;
 using System.Threading;
 
 public class SaveGameManager : MonoBehaviour
 {
-    public static readonly Version version = new Version(1, 6, 1, 35);
+    public static readonly Version version = new(1, 7, 0, 38);
     public static SaveGameManager instance;
-    private SaveFileData _saveFileData = new SaveFileData();
-    public SaveFileData saveFileData
-    {
-        get
-        {
-            return _saveFileData;
-        }
-    }
+    private SaveFileData _saveFileData = new();
+    public SaveFileData saveFileData => _saveFileData;
 
     private int _selectedSaveSlot = -1;
     public Action OnSelectedSaveSlotChanged;
     public int selectedSaveSlot
     {
-        get { return _selectedSaveSlot; }
+        get => _selectedSaveSlot;
         set
         {
             _selectedSaveSlot = value;
-            if (OnSelectedSaveSlotChanged != null)
-            {
-                OnSelectedSaveSlotChanged();
-            }
+            OnSelectedSaveSlotChanged?.Invoke();
+            GameInput.LoadBindings();
         }
     }
 
-    public static bool beastGutsUnlocked
-    {
-        get { return activeSlot != null && activeSlot.achievements.Contains(AchievementID.BeastGuts); }
-    }
+    public static bool beastGutsUnlocked => activeSlot != null && activeSlot.achievements.Contains(AchievementID.BeastGuts);
 
     private float timeSinceLastSave;
 
@@ -117,7 +103,7 @@ public class SaveGameManager : MonoBehaviour
     public Action onSave;
 
     private bool _saving;
-    public bool saving { get { return _saving; } }
+    public bool saving => _saving;
     private bool _needToSave;
     private bool _forceSave;
     private bool _needSaveLayout;
@@ -143,13 +129,11 @@ public class SaveGameManager : MonoBehaviour
             return;
         }
 
-//#if UNITY_SWITCH
-//        _fileService = new SwitchFileService();
-//#elif STEAM
-//        _fileService = new SteamFileService();
-//#else
+#if STEAM
+        _fileService = new SteamFileService();
+#else
         _fileService = new FileService();
-//#endif
+#endif
 
         _fileService.Initialize();
 
@@ -161,94 +145,18 @@ public class SaveGameManager : MonoBehaviour
     {
         sessionStart = DateTime.UtcNow;
 
-        var jsonSerializerSettings = new JsonSerializerSettings()
-        {
-            ObjectCreationHandling = ObjectCreationHandling.Replace,
-            Error = (s, e) => e.ErrorContext.Handled = true,
-        };
-
         var json = _fileService.Read(_saveGameFileKey);
         if (!string.IsNullOrEmpty(json))
         {
-            _saveFileData = JsonConvert.DeserializeObject<SaveFileData>(json, jsonSerializerSettings);
+            _saveFileData = SaveFileLoader.ReadSaveFile(json);
+            var wiped = SaveFileLoader.LoadSlots(_saveFileData,
+                i => _fileService.Read(SlotFileName(i)),
+                i => _fileService.Read(SlotLayoutFileName(i)));
 
-            bool needAchievementUpdate = true; //false;
-#if !UNITY_SWITCH
-            bool clearActiveGames = false;
-#endif            
-            bool version25CleanUp = false;
-            bool version31CleanUp = false;
-
-            if (_saveFileData.lastVersion != version.ToString())
+            foreach (var i in wiped)
             {
-                //needAchievementUpdate = true;
-                Debug.Log("Save File Version Mismatch");
-                Version last = new Version(_saveFileData.lastVersion);
-
-                if (last.MinorRevision < 31) { version31CleanUp = true; }
-                if (last.MinorRevision < 25) { version25CleanUp = true; }
-#if !UNITY_SWITCH
-                if (last.MinorRevision < 22) { clearActiveGames = true; }
-#endif
-            }
-
-            for (int i = 0; i < 3; i++)
-            {
-                var slotJSON = _fileService.Read(SlotFileName(i));
-                if (!string.IsNullOrEmpty(slotJSON))
-                {
-                    try
-                    {            
-                        _saveFileData.saveSlots[i] = JsonConvert.DeserializeObject<SaveSlotData>(slotJSON, jsonSerializerSettings);
-                        var slot = _saveFileData.saveSlots[i];
-
-                        var layoutJson = _fileService.Read(SlotLayoutFileName(i));
-                        if (!string.IsNullOrEmpty(layoutJson) && slot.activeGameData != null)
-                        {
-                            slot.activeGameData.layout = JsonConvert.DeserializeObject<RoomLayout>(layoutJson, jsonSerializerSettings);
-                        }
-                        else
-                        {
-                            slot.activeGameData = null;
-                        }
-
-                        if(version25CleanUp)
-                        {
-                            slot.secretSeeds.Remove("JAMESBONDGOLDENEYE111111");
-                            if(slot.lowestCompletionRate == 0 && slot.victories == 0 && slot.highestCompletionRate == 0)
-                            {
-                                slot.lowestCompletionRate = -1;
-                            }
-                        }
-
-                        if(version31CleanUp)
-                        {
-                            slot.secretSeeds.Remove("MAPSONMAPSONMAPSONMAPSYO");
-                            slot.secretSeeds.Remove("MISSINGBOYISAACFOUNDDEAD");
-                            slot.pastSeeds.Clear();
-                        }
-
-                        //Will need code later to add new Deathmatch Maps
-                        if(slot.deathmatchSettings.mapRotation == null || slot.deathmatchSettings.mapRotation.Count == 0)
-                        {
-                            slot.deathmatchSettings.mapRotation = new List<string>(DeathmatchManager.allMaps);
-                        }
-
-#if !UNITY_SWITCH
-                        if (clearActiveGames)
-                        {
-                            clearActiveGames = false;
-                            slot.activeGameData = null;
-                        }
-#endif
-
-                        if (needAchievementUpdate) slot.needAchievementUpdate = needAchievementUpdate;
-                    }
-                    catch (Exception exc)
-                    {
-                        Debug.LogError(exc);
-                    }
-                }
+                _fileService.Write(SlotFileName(i), JsonConvert.SerializeObject(_saveFileData.saveSlots[i], Formatting.None, JsonSettings.write));
+                _fileService.Delete(SlotLayoutFileName(i));
             }
         }
         else
@@ -258,10 +166,6 @@ public class SaveGameManager : MonoBehaviour
             SaveData();
         }
 
-#if UNITY_SWITCH
-        Application.targetFrameRate = 60;
-        QualitySettings.vSyncCount = 1;
-#else
         var currentResolution = Screen.currentResolution;
         if (_saveFileData.fullScreen)
         {
@@ -288,11 +192,47 @@ public class SaveGameManager : MonoBehaviour
             Application.targetFrameRate = -1;
             QualitySettings.vSyncCount = 0;
         }
-#endif
 
         AudioListener.volume = SaveGameManager.instance.saveFileData.soundVolume;
 
         _saveFileData.saveSlots[-1] = null;
+    }
+
+    /// <summary>
+    /// The hidden slot playtests run in. It lives only in memory: never loaded, never written, never listed.
+    /// </summary>
+    public const int PlaytestSlot = 3;
+
+    private int _slotBeforePlaytest = -1;
+
+    public bool playtesting => selectedSaveSlot == PlaytestSlot;
+
+    /// <summary>
+    /// Selects a fresh playtest slot copied from the selected slot, so a playtest sees the player's unlocks and
+    /// settings and nothing it does reaches their own slot. With no slot selected the playtest slot starts empty.
+    /// Starting another playtest discards the last one.
+    /// </summary>
+    public bool BeginPlaytest()
+    {
+        EndPlaytest();
+
+        var source = activeSlot;
+        saveFileData.saveSlots[PlaytestSlot] = source != null
+            ? source.CopyWithoutRun(PlaytestSlot)
+            : new SaveSlotData { slotNumber = PlaytestSlot };
+        _slotBeforePlaytest = selectedSaveSlot;
+        selectedSaveSlot = PlaytestSlot;
+        return true;
+    }
+
+    /// <summary>Discards the playtest slot and selects the slot it was copied from.</summary>
+    public void EndPlaytest()
+    {
+        if (!playtesting) return;
+
+        saveFileData.saveSlots.Remove(PlaytestSlot);
+        selectedSaveSlot = _slotBeforePlaytest;
+        _slotBeforePlaytest = -1;
     }
 
     public string SlotFileName(int slotNumber)
@@ -306,13 +246,14 @@ public class SaveGameManager : MonoBehaviour
     }
 
     //TODO: add option to pass in seed
-    public void NewGame(GameMode gameMode, bool raceMode = false)
+    public void NewGame(GameMode gameMode, bool raceMode = false, string customMap = null)
     {
-        if (Player.instance) { onSave -= Player.instance.OnSave; }
+        onSave = null;
 
         activeSlot.activeGameData = new SaveGameData();
         activeSlot.activeGameData.gameMode = gameMode;
         activeSlot.activeGameData.raceMode = raceMode;
+        activeSlot.activeGameData.customMap = customMap;
 
         if(gameMode == GameMode.BossRush)
         {
@@ -325,9 +266,11 @@ public class SaveGameManager : MonoBehaviour
         }
 
         activeSlot.activeGameData.seed = Random.Range(0, Constants.maxSeed);
-        activeSlot.activeGameData.playerHealth = Constants.startingHealth * 0.5f;
+        activeSlot.activeGameData.playerHealth = gameMode == GameMode.TrueCoOp
+            ? Constants.startingHealth * PlayerStats.StartingHealthMultiplier(gameMode)
+            : Constants.startingHealth * 0.5f;
 
-        if (activeSlot.totalRuns < uint.MaxValue)
+        if (customMap == null && activeSlot.totalRuns < uint.MaxValue)
         {
             activeSlot.totalRuns++;
         }
@@ -355,7 +298,7 @@ public class SaveGameManager : MonoBehaviour
         if (_saving) return;
 
 #if ARCADE
-        if (Input.GetKeyDown(KeyCode.Alpha5))
+        if (GameInput.GetKeyDown(KeyCode.Alpha5))
         {
             Debug.Log("EXTRA LIFE!");
             credits++;
@@ -388,12 +331,8 @@ public class SaveGameManager : MonoBehaviour
                     saveFileData.resolution = new Int2D(Screen.width, Screen.height);
                 }
 
-#if UNITY_SWITCH
-                SaveData();
-#else
-                Thread saveThread = new Thread(SaveData);
+                var saveThread = new Thread(SaveData);
                 saveThread.Start();
-#endif
             }
             catch (Exception exc)
             {
@@ -420,7 +359,7 @@ public class SaveGameManager : MonoBehaviour
                 Debug.Log("Saving " + _saveGameFileKey);
                 lock (saveFileData)
                 {
-                    json = JsonConvert.SerializeObject(saveFileData, Formatting.None, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
+                    json = JsonConvert.SerializeObject(saveFileData, Formatting.None, JsonSettings.write);
                 }
 
                 _fileService.Write(_saveGameFileKey, json);
@@ -428,11 +367,12 @@ public class SaveGameManager : MonoBehaviour
             }
 
             SaveSlotData data;
-            if (saveFileData.saveSlots.TryGetValue(selectedSaveSlot, out data) && data != null)
+            if (saveFileData.saveSlots.TryGetValue(selectedSaveSlot, out data) && data != null &&
+                data.slotNumber != PlaytestSlot)
             {
                 lock (data)
                 {
-                    json = JsonConvert.SerializeObject(data, Formatting.None, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
+                    json = JsonConvert.SerializeObject(data, Formatting.None, JsonSettings.write);
                 }
 
                 _fileService.Write(SlotFileName(data.slotNumber), json);
@@ -441,7 +381,7 @@ public class SaveGameManager : MonoBehaviour
                 {
                     lock(data.activeGameData.layout)
                     {
-                        json = JsonConvert.SerializeObject(data.activeGameData.layout, Formatting.None, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
+                        json = JsonConvert.SerializeObject(data.activeGameData.layout, Formatting.None, JsonSettings.write);
                     }
                     _fileService.Write(SlotLayoutFileName(data.slotNumber), json);
                     _needSaveLayout = false;

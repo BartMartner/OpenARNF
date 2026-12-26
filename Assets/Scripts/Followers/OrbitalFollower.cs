@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class OrbitalFollower : Follower
 {
@@ -10,10 +8,7 @@ public class OrbitalFollower : Follower
 
     public bool matchPlayerFacing = true;
 
-    public override bool orbital
-    {
-        get { return true; }
-    }
+    public override bool orbital => true;
 
     public virtual void Update()
     {
@@ -37,9 +32,9 @@ public class OrbitalFollower : Follower
     private Vector3 GetTargetPosition()
     {
         var position = player.transform.position;
-        if (player.orbitalFollowerCount > 0)
+        if (_followerGroup.orbitalFollowerCount > 0)
         {
-            var offsetAngle = ((float)positionNumber / player.orbitalFollowerCount) * 360;
+            var offsetAngle = ((float)positionNumber / _followerGroup.orbitalFollowerCount) * 360;
             offsetAngle += (Time.time % _rotationTime) / _rotationTime * 360;
 
             position += Quaternion.Euler(0, 0, offsetAngle) * Vector3.up * _distance;

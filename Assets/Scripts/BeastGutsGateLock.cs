@@ -8,8 +8,8 @@ public class BeastGutsGateLock : MonoBehaviour, IAbstractDependantObject
     public int priority;
     public int m_priority
     {
-        get { return priority; }
-        set { priority = value; }
+        get => priority;
+        set => priority = value;
     }
 
     public Room parentRoom;
@@ -33,7 +33,7 @@ public class BeastGutsGateLock : MonoBehaviour, IAbstractDependantObject
     public Enemy[] wave1Prefabs;
     public Enemy[] wave2Prefabs;
 
-    private List<Enemy> _enemiesSpawned = new List<Enemy>();
+    private List<Enemy> _enemiesSpawned = new();
 
     public void CompareWithAbstract(RoomAbstract roomAbstract)
     {
@@ -100,11 +100,11 @@ public class BeastGutsGateLock : MonoBehaviour, IAbstractDependantObject
         parentRoom.StartLockDown();
         MusicController.instance.PlayBlackFleshMusic();
         yield return new WaitForSeconds(3f);
-        for (int i = 0; i < 6; i++)
+        for (var i = 0; i < 6; i++)
         {
             yield return StartCoroutine(WaveStart());
-            int count = 1;
-            float spawnDelay = 0.75f;
+            var count = 1;
+            var spawnDelay = 0.75f;
             float waveWait = 1;
             Enemy[] prefabs = null;
             switch (i)
@@ -147,7 +147,7 @@ public class BeastGutsGateLock : MonoBehaviour, IAbstractDependantObject
                     break;
             }
 
-            for (int j = 0; j < count; j++)
+            for (var j = 0; j < count; j++)
             {
                 var spawnPoint = GetSpawnPoint(4);
                 var e = Instantiate(prefabs[Random.Range(0, prefabs.Length)],spawnPoint, Quaternion.identity, parentRoom.transform);
@@ -181,7 +181,7 @@ public class BeastGutsGateLock : MonoBehaviour, IAbstractDependantObject
     private IEnumerator WaveStart()
     {
         audioSource.PlayOneShot(waveSound);
-        MainCamera.instance.Shake(1);
+        MainCamera.ShakeAt(transform.position, 1);
         var timer = 0f;
         var color = lightDim.color;
         while(timer < 0.5f)

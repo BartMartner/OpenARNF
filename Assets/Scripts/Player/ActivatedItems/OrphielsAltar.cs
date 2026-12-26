@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
+﻿using System.Linq;
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "OrphielsAltar", menuName = "Player Activated Items/Orphiel's Altar", order = 1)]
@@ -32,21 +30,21 @@ public class OrphielsAltar : PlayerActivatedItem
         if (Usable())
         {
             _timer = 0;
-            var n = _player.nanobots.FirstOrDefault();
+            var n = _followerGroup.nanobots.FirstOrDefault();
             if(n)
             {
                 n.OnDamageEnemey();
-                int roll = Random.Range(0,3);
+                var roll = Random.Range(0,3);
                 switch(roll)
                 {
                     case 0:
-                        _player.AddTempStatMod(PlayerStatType.Attack, Constants.defaultTempBuffRank);
+                        _powers.AddTempStatMod(PlayerStatType.Attack, Constants.defaultTempBuffRank);
                         break;
                     case 1:
-                        _player.AddTempStatMod(PlayerStatType.Damage, Constants.defaultTempBuffRank);
+                        _powers.AddTempStatMod(PlayerStatType.Damage, Constants.defaultTempBuffRank);
                         break;
                     case 2:
-                        _player.AddTempStatMod(PlayerStatType.Speed, Constants.defaultTempBuffRank);
+                        _powers.AddTempStatMod(PlayerStatType.Speed, Constants.defaultTempBuffRank);
                         break;
                 }
             }
@@ -55,6 +53,6 @@ public class OrphielsAltar : PlayerActivatedItem
 
     public override bool Usable()
     {
-        return _player.nanobots.Count > 0;
+        return _followerGroup.nanobots.Count > 0;
     }
 }

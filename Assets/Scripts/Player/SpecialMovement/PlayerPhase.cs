@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "Phase", menuName = "Player Special Moves/Phase", order = 1)]
@@ -74,20 +73,12 @@ public class PlayerPhase : PlayerSpecialMovement
     public Vector3? CanPhase(Vector3 direction)
     {
         var bounds = _collider2D.bounds;
-        Room room;
-
-        if (!LayoutManager.instance || !LayoutManager.instance.currentRoom)
-        {
-            room = FindObjectOfType<Room>();
-        }
-        else
-        {
-            room = LayoutManager.instance.currentRoom;
-        }
+        var room = LayoutManager.instance ? LayoutManager.instance.RoomFor(_player) : null;
+        if (!room) { room = FindObjectOfType<Room>(); }
 
         var roomBounds = room.worldBounds;
 
-        bool near = false;
+        var near = false;
 
         if (Mathf.Abs(direction.x) > Mathf.Abs(direction.y))
         {
@@ -130,6 +121,7 @@ public class PlayerPhase : PlayerSpecialMovement
         {
             _player.StopCoroutine(_phaseRoutine);
             _phaseRoutine = null;
+            _player.enabled = true;
         }
     }
 

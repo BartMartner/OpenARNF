@@ -1,13 +1,21 @@
 ﻿using UnityEngine;
 using System.Collections;
 using CreativeSpore.SuperTilemapEditor;
-using System;
-using System.Collections.Generic;
 using UnityEngine.Events;
 
 [RequireComponent(typeof(BoxCollider2D))]
-public class DestructibleTileBounds : Damageable, ISetByDamageType
+public class DestructibleTileBounds : MonoBehaviour, IDamageable, ISetByDamageType
 {
+    private static readonly int Respawn = Animator.StringToHash("Respawn");
+    public DamageableState state { get; set; } = DamageableState.Alive;
+    public bool targetable => true;
+    public Vector3 position => transform.position;
+
+    [EnumFlags]
+    public DamageType immunities;
+    public FXType deathFX;
+    public UnityEvent onStartDeath;
+
     [Header ("Destructable Tile")]
     public STETilemap tilemap;
     public SpriteRenderer tile;
@@ -16,10 +24,10 @@ public class DestructibleTileBounds : Damageable, ISetByDamageType
     private Collider2D _tileBounds;
     private Animator _animator;
     private GibOnDeath _gibOnDeath;
-
+    
     public UnityEvent onRegenerate;
 
-    protected override void Start()
+    private void Start()
     {
         _tileBounds = tile.GetComponent<Collider2D>();
         _animator = tile.GetComponent<Animator>();
@@ -36,28 +44,46 @@ public class DestructibleTileBounds : Damageable, ISetByDamageType
                 tilemap = GameObject.FindGameObjectWithTag("MainTilemap").GetComponent<STETilemap>();
             }
         }
-
-        destroyOnDeath = false;
     }
 
-    public override void OnImmune(DamageType damageType)
+    public bool Hurt(float damage, GameObject source = null, DamageType damageType = DamageType.Generic, bool ignoreAegis = false)
     {
-        base.OnImmune(damageType);
+        if (state != DamageableState.Alive) { return false; }
 
-        if (health > 0)
+        if (immunities != 0 && immunities.HasFlag(damageType))
         {
-            if (tilemap)
-            {
-                if (_gibOnDeath) { _gibOnDeath.Gib(); }
-                DestroyTiles();
-            }
-
-            Regenerate();
+            OnImmune(damageType);
+            return false;
         }
+
+        //zero damage hit still registers, it just doesn't break the tile
+        if (damage <= 0) { return true; }
+
+        Break();
+        return true;
     }
 
-    public override void EndDeath()
+    public void OnImmune(DamageType damageType)
     {
+        if (state != DamageableState.Alive) return;
+        
+        if (tilemap)
+        {
+            if (_gibOnDeath) { _gibOnDeath.Gib(); }
+            DestroyTiles();
+        }
+
+        Regenerate();
+    }
+
+    private void Break()
+    {
+        state = DamageableState.Dead;
+
+        if (deathFX != FXType.None) { FXManager.instance.SpawnFX(deathFX, position); }
+
+        onStartDeath?.Invoke();
+
         trigger.enabled = false;
         tile.gameObject.SetActive(false);
 
@@ -75,7 +101,7 @@ public class DestructibleTileBounds : Damageable, ISetByDamageType
             Destroy(gameObject);
         }
 
-        base.EndDeath();        
+        if (_gibOnDeath) { _gibOnDeath.Gib(); }
     }
 
     private void DestroyTiles()
@@ -108,21 +134,10 @@ public class DestructibleTileBounds : Damageable, ISetByDamageType
 
         _tileBounds.enabled = false;
         tile.gameObject.SetActive(true);
-        _animator.SetTrigger("Respawn");
+        _animator.SetTrigger(Respawn);
 
         yield return new WaitForSeconds(1f);
-
-        //var timer = 0f;
-        //var transparent = Constants.blasterGreen;
-        //transparent.a = 0;
-
-        //while (timer < 1)
-        //{
-        //    timer += Time.deltaTime;
-        //    tile.color = Color.Lerp(transparent, Color.white, timer);
-        //    yield return null;
-        //}
-
+        
         while (PlayerManager.instance.IntersectsAnyPlayerBounds(bounds))
         {
             yield return new WaitForSeconds(0.5f);
@@ -131,10 +146,9 @@ public class DestructibleTileBounds : Damageable, ISetByDamageType
         Regenerate();
     }
 
-    public void Regenerate()
+    private void Regenerate()
     {
         _tileBounds.enabled = true;
-        health = maxHealth;
         state = DamageableState.Alive;
         tile.color = Color.white;
         tile.gameObject.SetActive(true);
@@ -148,7 +162,7 @@ public class DestructibleTileBounds : Damageable, ISetByDamageType
 
     public void SetByDamageType(DamageType damageType)
     {
-        if (damageType == DamageType.Generic || damageType == 0)
+        if (damageType is DamageType.Generic or 0)
         {
             immunities = 0;
         }
@@ -181,7 +195,4 @@ public class DestructibleTileBounds : Damageable, ISetByDamageType
         if(_animator) _animator.runtimeAnimatorController = overrideController;
         gameObject.name = "Destructible" + damageType + "Tile";
     }
-
-    public override void ApplyStatusEffect(StatusEffect statusEffect, Team team) { return; }
-    public override void ApplyStatusEffects(IEnumerable<StatusEffect> statusEffects, Team team) { return; }
 }

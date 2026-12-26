@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using UnityEngine.UI;
 using System.Text;
 using System;
@@ -23,8 +22,8 @@ public class FileSlotUI : MonoBehaviour
 
         if (SaveGameManager.instance.saveFileData.saveSlots.TryGetValue(slot, out data) && data != null)
         {
-            StringBuilder sb = new StringBuilder();
-            sb.AppendLine("Started " + data.started.ToString());
+            var sb = new StringBuilder();
+            sb.AppendLine("Started " + data.started);
             sb.AppendLine();
             string playTime;
 

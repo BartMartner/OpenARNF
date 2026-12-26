@@ -46,7 +46,7 @@ public class Liner : BaseMovementBehaviour
         }
     }
 
-    public IEnumerator LineDash()
+    private IEnumerator LineDash()
     {
         _lining = true;
         var direction = (_closestPlayer.position - transform.position).normalized;
@@ -70,12 +70,12 @@ public class Liner : BaseMovementBehaviour
         {
             if (_controller2D)
             {
-                _controller2D.Move(direction * speed * _slowMod * Time.deltaTime);
+                _controller2D.Move(direction * (speed * _slowMod * Time.deltaTime));
                 collided = _controller2D.collisions.above || _controller2D.collisions.below || _controller2D.collisions.left || _controller2D.collisions.right;
             }
             else
             {
-                transform.position += direction * speed * _slowMod * Time.deltaTime;
+                transform.position += direction * (speed * _slowMod * Time.deltaTime);
             }
             yield return null;
         }

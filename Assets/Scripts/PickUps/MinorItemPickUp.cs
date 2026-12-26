@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 
 public class MinorItemPickUp : PickUp
 {
@@ -23,7 +22,7 @@ public class MinorItemPickUp : PickUp
 
     public override void OnPickUp(Player player)
     {
-        bool everCollected = false;
+        var everCollected = false;
 
         var activeGame = SaveGameManager.activeGame;
         if (activeGame != null)
@@ -51,16 +50,9 @@ public class MinorItemPickUp : PickUp
             Debug.LogWarning("SaveGameManager.instance.activeGame == null");
         }
 
-        ItemCollectScreen.instance.Show(ItemManager.GetMinorItemInfo(data.type), everCollected);
+        ItemCollectScreen.instance.Show(ItemManager.GetMinorItemInfo(data.type), player, everCollected);
 
-        if (PlayerManager.instance.trueCoOp &&
-            (data.type == MinorItemType.HealthTank ||
-             data.type == MinorItemType.EnergyModule))
-        {
-            player = PlayerManager.instance.player1;
-        }
-
-        player.CollectMinorItem(data.type);
+        player.GetComponent<PlayerItems>().CollectMinorItem(data.type);
         //^^^ SaveGameManager.instance.Save(); will Save in CollectMinorItem
         base.OnPickUp(player);
     }

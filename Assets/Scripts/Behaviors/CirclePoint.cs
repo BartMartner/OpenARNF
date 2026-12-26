@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 
 public class CirclePoint : BaseMovementBehaviour, ISpawnable
 {
@@ -18,7 +17,7 @@ public class CirclePoint : BaseMovementBehaviour, ISpawnable
         if (Vector3.Distance(transform.localPosition, _rotatePoint) < distance)
         {
             var direction = transform.localPosition == _rotatePoint ? Vector3.up : (transform.localPosition - _rotatePoint).normalized;
-            transform.localPosition += direction * Time.deltaTime * speed * _slowMod;
+            transform.localPosition += direction * (Time.deltaTime * speed * _slowMod);
         }
         var realPosition = transform.parent ? transform.parent.TransformPoint(_rotatePoint) : _rotatePoint;
         transform.RotateAround(realPosition, Vector3.forward, angularSpeed * _slowMod * Time.deltaTime);

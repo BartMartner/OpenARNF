@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -44,11 +42,6 @@ public class SeedScreenSaveSeed : MonoBehaviour
             case SeedHelper.MirrorWorld:
                 _text.text = "MIRROR WORLD";
                 break;
-#if TRUECOOP
-            case SeedHelper.TrueCoOp:
-                _text.text = "TRUE COOP";
-                break;
-#endif
             default:
                 _text.text = parsedSeed;
                 break;
@@ -74,11 +67,6 @@ public class SeedScreenSaveSeed : MonoBehaviour
                 case SeedHelper.MirrorWorld:
                     SeedHelper.StartMirrorWorldMode();
                     break;
-#if TRUECOOP
-                case SeedHelper.TrueCoOp:
-                    SeedHelper.StartTrueCoOpMode();
-                    break;
-#endif
                 default:
                     var parameters = SeedHelper.KeyToParameters(_seed);
                     if (parameters != null)
@@ -86,7 +74,7 @@ public class SeedScreenSaveSeed : MonoBehaviour
                         var inputSeedScreen = GetComponentInParent<InputSeedScreen>();
                         var raceMode = inputSeedScreen ? inputSeedScreen.raceMode : false;
                         Debug.Log("Seeded Game on Slot: " + SaveGameManager.instance.selectedSaveSlot);
-                        InputHelper.instance.AssignPlayer1LastActiveController();
+                        GameInput.AssignPlayer1LastActiveController();
                         SaveGameManager.instance.NewGame(GameMode.Normal, raceMode);
                         SaveGameManager.instance.Save();
                         SaveGameManager.activeGame.password = _seed;

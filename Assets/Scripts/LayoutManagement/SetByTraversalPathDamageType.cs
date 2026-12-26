@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using System.Collections.Generic;
 
 public class SetByTraversalPathDamageType : MonoBehaviour, IAbstractDependantObject
@@ -7,15 +6,15 @@ public class SetByTraversalPathDamageType : MonoBehaviour, IAbstractDependantObj
     public int priority;
     public int m_priority
     {
-        get { return priority; }
-        set { priority = value; }
+        get => priority;
+        set => priority = value;
     }
 
     public int traversalPathIndex;
 
     public void CompareWithAbstract(RoomAbstract roomAbstract)
     {
-        DamageType damageType = DamageType.Generic;
+        var damageType = DamageType.Generic;
         if (traversalPathIndex >= 0 && traversalPathIndex < roomAbstract.traversalPathRequirements.Count)
         {
             var d = roomAbstract.traversalPathRequirements[traversalPathIndex].requiredDamageType;

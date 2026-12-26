@@ -32,8 +32,8 @@ public class MegaBeast : MonoBehaviour
     public BeastGutsPortal beastGutsPortal;
 
     private Enemy _enemy;
-    private List<MegaBeastComponent> _allComponents = new List<MegaBeastComponent>();
-    private List<MegaBeastComponent> _actionComponents = new List<MegaBeastComponent>();
+    private List<MegaBeastComponent> _allComponents = new();
+    private List<MegaBeastComponent> _actionComponents = new();
     private int[] _actionOrder;
     private int _currentActionIndex;
     private DamageCreatureTrigger _damageCreatureTrigger;
@@ -160,7 +160,7 @@ public class MegaBeast : MonoBehaviour
 
         EnemyManager.instance.KillAllEnemies();
         _damageCreatureTrigger.gameObject.SetActive(false);
-        MainCamera.instance.Shake(5, 0.5f, 12);
+        MainCamera.ShakeAt(transform.position, 5, 0.5f, 12);
     }
 
     public void OnDeathEnd()
@@ -193,11 +193,11 @@ public class MegaBeast : MonoBehaviour
         }
         else
         {
-            TransitionFade.instance.SetCullingMask(LayerMask.GetMask());
-            TransitionFade.instance.FadeOut(2, Color.red);
+            foreach (var fade in TransitionFade.all) { fade.SetCullingMask(LayerMask.GetMask()); }
+            foreach (var fade in TransitionFade.all) { fade.FadeOut(2, Color.red); }
             yield return new WaitForSeconds(2);
             
-            GameMode gameMode = GameMode.Normal;
+            var gameMode = GameMode.Normal;
             var activeSlot = SaveGameManager.activeSlot;
             if (activeSlot != null)
             {
@@ -259,7 +259,7 @@ public class MegaBeast : MonoBehaviour
     {
         _actionComponents.RemoveAll((c) => c == null || c.state != DamageableState.Alive);
         var componentIndices = new List<int>();
-        for (int i = 0; i < _actionComponents.Count; i++)
+        for (var i = 0; i < _actionComponents.Count; i++)
         {
             componentIndices.Add(i);
         }

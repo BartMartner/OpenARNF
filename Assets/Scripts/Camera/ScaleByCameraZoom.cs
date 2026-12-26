@@ -1,23 +1,21 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class ScaleByCameraZoom : MonoBehaviour
 {
     private Vector3 _originalScale;
-    private float _lastScale = 1;
 
-    public void Awake()
+    private void Awake()
     {
         _originalScale = transform.localScale;
     }
 
-	void LateUpdate ()
+    private void OnEnable() => CameraParallax.Add(this);
+
+    private void OnDisable() => CameraParallax.Remove(this);
+
+    public void Scale(float zoomScale)
     {
-        if (PlayerManager.instance && _lastScale != PlayerManager.instance.mainCamera.currentZoomScale)
-        {
-            transform.localScale = _originalScale * PlayerManager.instance.mainCamera.currentZoomScale;
-            _lastScale = PlayerManager.instance.mainCamera.currentZoomScale;
-        }
-	}
+        var scale = _originalScale * zoomScale;
+        if (transform.localScale != scale) { transform.localScale = scale; }
+    }
 }

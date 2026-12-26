@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class MegaBeastCoreLock : MonoBehaviour
@@ -14,13 +13,7 @@ public class MegaBeastCoreLock : MonoBehaviour
     private Enemy _enemy;
     private Animator _animator;
 
-    public bool notDead
-    {
-        get
-        {
-            return _enemy && _enemy.state != DamageableState.Dead; 
-        }
-    }
+    public bool notDead => _enemy && _enemy.state != DamageableState.Dead;
 
     public void Awake()
     {
@@ -28,13 +21,7 @@ public class MegaBeastCoreLock : MonoBehaviour
         _animator = GetComponent<Animator>();
     }
 
-    public bool shooting
-    {
-        get
-        {
-            return sineShooter1.shooting || sineShooter2.shooting || arcSequence.shooting || spiralShooter.shooting;
-        }
-    }
+    public bool shooting => sineShooter1.shooting || sineShooter2.shooting || arcSequence.shooting || spiralShooter.shooting;
 
     public void RandomShot()
     {
@@ -46,7 +33,7 @@ public class MegaBeastCoreLock : MonoBehaviour
         _animator.SetTrigger("Shoot");
         yield return new WaitForSeconds(0.5f);
 
-        int pick = Random.Range(0, 3);
+        var pick = Random.Range(0, 3);
         switch (pick)
         {
             case 0:

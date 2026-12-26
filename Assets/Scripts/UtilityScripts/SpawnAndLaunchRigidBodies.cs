@@ -1,7 +1,5 @@
 ﻿using UnityEngine;
-using System.Collections;
 using System.Collections.Generic;
-using UnityEngine.Events;
 
 public class SpawnAndLaunchRigidBodies : MonoBehaviour, IPermitEvent
 {
@@ -14,7 +12,7 @@ public class SpawnAndLaunchRigidBodies : MonoBehaviour, IPermitEvent
     public float gravityScale = 1;
     public int limit;
 
-    public List<GameObject> spawned = new List<GameObject>();
+    public List<GameObject> spawned = new();
 
     public void SpawnAndLaunch()
     {
@@ -27,10 +25,10 @@ public class SpawnAndLaunchRigidBodies : MonoBehaviour, IPermitEvent
             }
         }
 
-        for (int i = 0; i < quantity; i++)
+        for (var i = 0; i < quantity; i++)
         {
-            float angleMod = (((float)i / (quantity - 1f)) * 2f) - 1f;
-            Vector3 shotDirection = (Quaternion.AngleAxis(angleMod * arc / 2, Vector3.forward) * transform.right).normalized;
+            var angleMod = (((float)i / (quantity - 1f)) * 2f) - 1f;
+            var shotDirection = (Quaternion.AngleAxis(angleMod * arc / 2, Vector3.forward) * transform.right).normalized;
             var rotation = transform.right.x > 0 ? Quaternion.identity : Constants.flippedFacing;
             var room = transform.GetComponentInParent<Room>();
             var prefab = rigidBodyPrefabs != null && rigidBodyPrefabs.Length > 0 ? rigidBodyPrefabs[Random.Range(0, rigidBodyPrefabs.Length)] : rigidBodyPrefab;
@@ -54,16 +52,16 @@ public class SpawnAndLaunchRigidBodies : MonoBehaviour, IPermitEvent
 
     public void OnDrawGizmosSelected()
     {
-        for (int i = 0; i < quantity; i++)
+        for (var i = 0; i < quantity; i++)
         {
-            float angleMod = (((float)i / (quantity - 1f)) * 2f) - 1f;
+            var angleMod = (((float)i / (quantity - 1f)) * 2f) - 1f;
             Vector2 shotDirection = (Quaternion.AngleAxis(angleMod * arc / 2, Vector3.forward) * transform.right).normalized;
             
-            float time = 3f;
+            var time = 3f;
             var timeDelta = 1f / 4f;
 
             Vector2 start = transform.position;
-            Vector2 direciton = shotDirection * force;
+            var direciton = shotDirection * force;
 
             while (time > 0)
             {

@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -119,14 +118,14 @@ public class DeathmatchStartScreenState : ScreenState
             if (GetHorizontalButton("UILeft"))
             {
                 spawnRate -= 1;
-                if(spawnRate < 0) { spawnRate = DeathmatchManager.maxMolemanSpawnRate; }
+                if(spawnRate < 0) { spawnRate = DeathmatchManager.MaxMolemanSpawnRate; }
                 refresh = true;
                 UISounds.instance.OptionChange();
             }
             else if (GetHorizontalButton("UIRight"))
             {
                 spawnRate += 1;
-                if(spawnRate > DeathmatchManager.maxMolemanSpawnRate) { spawnRate = 0; }
+                if(spawnRate > DeathmatchManager.MaxMolemanSpawnRate) { spawnRate = 0; }
                 refresh = true;
                 UISounds.instance.OptionChange();
             }
@@ -139,14 +138,14 @@ public class DeathmatchStartScreenState : ScreenState
             if (GetHorizontalButton("UILeft"))
             {
                 maxMolemen -= 1;
-                if (maxMolemen < 1) { maxMolemen = DeathmatchManager.maxMolemen; }
+                if (maxMolemen < 1) { maxMolemen = DeathmatchManager.MaxMolemen; }
                 refresh = true;
                 UISounds.instance.OptionChange();
             }
             else if (GetHorizontalButton("UIRight"))
             {
                 maxMolemen += 1;
-                if (maxMolemen > DeathmatchManager.maxMolemen) { maxMolemen = 1; }
+                if (maxMolemen > DeathmatchManager.MaxMolemen) { maxMolemen = 1; }
                 refresh = true;
                 UISounds.instance.OptionChange();
             }

@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using UnityEditor;
 using System.Collections.Generic;
 using System.IO;
@@ -21,10 +20,10 @@ public class Palettizer : MonoBehaviour
 
     public static void PalettizeTexture(bool asPallette)
     {
-        bool revertImportSettings = false;
-        string path = AssetDatabase.GetAssetPath(Selection.activeObject);
+        var revertImportSettings = false;
+        var path = AssetDatabase.GetAssetPath(Selection.activeObject);
         Debug.Log("path: " + path);
-        TextureImporter importer = (TextureImporter)TextureImporter.GetAtPath(path);
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
 
         if (!importer.isReadable)
         {
@@ -38,7 +37,7 @@ public class Palettizer : MonoBehaviour
         var selected = Selection.activeObject as Texture2D;
         var pixels = selected.GetPixels32();
         var palletteColors = new Dictionary<Color32, Color32>();
-        for (int i = 0; i < pixels.Length; i++)
+        for (var i = 0; i < pixels.Length; i++)
         {
             var pixel = pixels[i];
             Color32 palletizedColor;
@@ -98,7 +97,7 @@ public class Palettizer : MonoBehaviour
             {
                 Debug.Log("0 alpha: " + color.ToString());
             }
-            int index = GetIndexFromColor(color);
+            var index = GetIndexFromColor(color);
             palette[index] = color;
             Debug.Log("Index: " + index + " = " + color.ToString());
         }
@@ -114,16 +113,16 @@ public class Palettizer : MonoBehaviour
     [MenuItem("Assets/Palettizer/Match Palette")]
     public static void MatchPalette()
     {
-        string selectedPath = AssetDatabase.GetAssetPath(Selection.activeObject);
-        string path = EditorUtility.OpenFilePanel("Select Palette", selectedPath, "png");
+        var selectedPath = AssetDatabase.GetAssetPath(Selection.activeObject);
+        var path = EditorUtility.OpenFilePanel("Select Palette", selectedPath, "png");
         var selection = Selection.objects;
 
         if(path.Length != 0 && selection.Length > 0)
         {
-            WWW www = new WWW("file:///" + path);
-            Texture2D paletteTexture = new Texture2D(8,8);
+            var www = new WWW("file:///" + path);
+            var paletteTexture = new Texture2D(8,8);
             www.LoadImageIntoTexture(paletteTexture);
-            Color32[] palette = paletteTexture.GetPixels32();
+            var palette = paletteTexture.GetPixels32();
             Debug.Log("Opened Palette at " + path);
 
             foreach (var obj in selection)
@@ -141,9 +140,9 @@ public class Palettizer : MonoBehaviour
     {
         Debug.Log("Match Pallette Called");
 
-        bool revertImportSettings = false;
-        string path = AssetDatabase.GetAssetPath(texture);
-        TextureImporter importer = (TextureImporter)TextureImporter.GetAtPath(path);
+        var revertImportSettings = false;
+        var path = AssetDatabase.GetAssetPath(texture);
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
 
         if (!importer.isReadable)
         {
@@ -154,9 +153,9 @@ public class Palettizer : MonoBehaviour
 
         var pixels = texture.GetPixels32();
 
-        Dictionary<Color32, Color32> closestMatches = new Dictionary<Color32, Color32>();
+        var closestMatches = new Dictionary<Color32, Color32>();
 
-        for (int i = 0; i < pixels.Length; i++)
+        for (var i = 0; i < pixels.Length; i++)
         {
             var pixel = pixels[i];
 
@@ -171,7 +170,7 @@ public class Palettizer : MonoBehaviour
             }
             else
             {
-                Color32 closestMatch = new Color32();
+                var closestMatch = new Color32();
                 var closestDiff = int.MaxValue;
 
                 foreach (var color in palette)

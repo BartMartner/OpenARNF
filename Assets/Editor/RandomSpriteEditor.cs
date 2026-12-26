@@ -1,9 +1,9 @@
 ﻿using UnityEngine;
-using System.Collections;
 using UnityEditor;
 using System.Linq;
 using System.Collections.Generic;
 using UnityEditor.SceneManagement;
+using UnityEngine.SceneManagement;
 
 [CustomEditor(typeof(RandomSprite))]
 public class RandomSpriteEditor : Editor
@@ -31,7 +31,7 @@ public class RandomSpriteEditor : Editor
             }
 
             EditorUtility.SetDirty(target);
-            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
             serializedObject.ApplyModifiedProperties();
             Debug.LogWarning(randomSprite.name + "'s weights not equal to child count. Correcting");
             return;
@@ -41,11 +41,11 @@ public class RandomSpriteEditor : Editor
 
         EditorGUI.BeginChangeCheck();
 
-        for (int i = 0; i < randomSprite.sprites.Length; i++)
+        for (var i = 0; i < randomSprite.sprites.Length; i++)
         {
             var weight = weights.GetArrayElementAtIndex(i);
-            float sumProbabilityFactor = randomSprite.weights.Sum();
-            float probability = sumProbabilityFactor >= 0 ? weight.floatValue * 100f / sumProbabilityFactor : 100f;
+            var sumProbabilityFactor = randomSprite.weights.Sum();
+            var probability = sumProbabilityFactor >= 0 ? weight.floatValue * 100f / sumProbabilityFactor : 100f;
             EditorGUILayout.BeginHorizontal();
             GUILayout.Label("Probability (" + Mathf.RoundToInt(probability) + "%)", GUILayout.ExpandWidth(false));
             weight.floatValue = EditorGUILayout.Slider(weight.floatValue, 0, 1);

@@ -1,7 +1,6 @@
 ﻿using UnityEngine;
 using System.Collections;
 using UnityEngine.Events;
-using System;
 using Random = UnityEngine.Random;
 using System.Collections.Generic;
 
@@ -28,14 +27,11 @@ public class EventTimer : MonoBehaviour, IPausable
     public UnityEvent onEventEnd;
 
     private bool _eventCycleActive;
-    public bool eventCycleActive
-    {
-        get { return _eventCycleActive; }
-    }
+    public bool eventCycleActive => _eventCycleActive;
 
     [Tooltip("Only link object that impliment IPermitEvent")]
     public GameObject[] permissionChecks;
-    private List<IPermitEvent> _permissionChecks = new List<IPermitEvent>();
+    private List<IPermitEvent> _permissionChecks = new();
 
     private float _eventTimer;
 
@@ -102,11 +98,13 @@ public class EventTimer : MonoBehaviour, IPausable
             return true;
         }
         
-        if (visibilityBounds && MainCamera.instance)
+        if (visibilityBounds)
         {
-            var camera = PlayerManager.instance.mainCamera.camera;
-            var planes = GeometryUtility.CalculateFrustumPlanes(camera);
-            return GeometryUtility.TestPlanesAABB(planes, visibilityBounds.bounds);
+            foreach (var camera in MainCamera.all)
+            {
+                var planes = GeometryUtility.CalculateFrustumPlanes(camera.camera);
+                if (GeometryUtility.TestPlanesAABB(planes, visibilityBounds.bounds)) { return true; }
+            }
         }
 
         return false;

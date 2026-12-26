@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class DevilerFace : MonoBehaviour
@@ -42,7 +41,7 @@ public class DevilerFace : MonoBehaviour
         }
         var shootFrameLength = shootAnimLength/5f;
 
-        for (int i = 0; i < shots; i++)
+        for (var i = 0; i < shots; i++)
         {
             animator.Play("Shoot", 0, 0);
             yield return new WaitForSeconds(shootFrameLength);

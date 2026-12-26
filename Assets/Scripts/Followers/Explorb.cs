@@ -23,10 +23,7 @@ public class Explorb : Follower
     private Vector3 _targetPosition;
     private bool _noMove;
 
-    public override bool orbital
-    {
-        get { return true; }
-    }
+    public override bool orbital => true;
 
     private void Awake()
     {
@@ -37,7 +34,7 @@ public class Explorb : Follower
     {
         yield return base.Start();
 
-        var room = FindObjectOfType<Room>();
+        var room = LayoutManager.instance ? LayoutManager.instance.RoomFor(player) : null;
 
         if (room)
         {
@@ -46,7 +43,7 @@ public class Explorb : Follower
 
         if (LayoutManager.instance)
         {
-            LayoutManager.instance.onTransitionComplete += () => StartCoroutine(FindMinorItems());
+            LayoutManager.instance.onTransitionComplete += OnTransitionComplete;
         }
     }
 
@@ -55,15 +52,20 @@ public class Explorb : Follower
         base.OnDestroy();
         if (LayoutManager.instance)
         {
-            LayoutManager.instance.onTransitionComplete -= ()=> StartCoroutine(FindMinorItems());
+            LayoutManager.instance.onTransitionComplete -= OnTransitionComplete;
         }
+    }
+
+    private void OnTransitionComplete(Player p)
+    {
+        if (p == player) { StartCoroutine(FindMinorItems()); }
     }
 
     public IEnumerator FindMinorItems()
     {
         yield return new WaitForSeconds(1f);
 
-        var currentRoom = LayoutManager.CurrentRoom;
+        var currentRoom = LayoutManager.instance ? LayoutManager.instance.RoomFor(player) : null;
         if (currentRoom)
         {
             _minorItems = new List<MinorItemPickUp>(currentRoom.GetComponentsInChildren<MinorItemPickUp>(true));
@@ -77,9 +79,9 @@ public class Explorb : Follower
             return;
         }
 
-        if (player.orbitalFollowerCount > 0)
+        if (_followerGroup.orbitalFollowerCount > 0)
         {
-            offsetRatio = (float)positionNumber / player.orbitalFollowerCount;
+            offsetRatio = (float)positionNumber / _followerGroup.orbitalFollowerCount;
         }
 
         var offsetAngle = (offsetRatio) * 360;

@@ -1,6 +1,5 @@
 ﻿using UnityEngine;
 using System.Collections;
-using System;
 
 [CreateAssetMenu(fileName = "Slide", menuName = "Player Special Moves/Slide", order = 2)]
 public class PlayerSlide : PlayerSpecialMovement
@@ -19,7 +18,7 @@ public class PlayerSlide : PlayerSpecialMovement
         _priority = 1;
         base.Initialize(player);
         size.x = _player.boxCollider2D.size.x;
-        playerDash = _player.specialMoves.Find((m) => m is PlayerDash) as PlayerDash;
+        playerDash = _specialMoves.Find<PlayerDash>();
         _player.onResetAnimatorAndCollision += OnResetAnimatorAndCollision;
     }
 
@@ -37,10 +36,8 @@ public class PlayerSlide : PlayerSpecialMovement
             _player.StartCoroutine(Slide());
             return true;
         }
-        else
-        {
-            return false;
-        }
+
+        return false;
     }
 
     public IEnumerator Slide()
@@ -53,7 +50,7 @@ public class PlayerSlide : PlayerSpecialMovement
         var minSlideTime = 0.33f;
         var maxSlideTime = 0.66f;
 
-        _player.SetCollisionBounds(offset, size);
+        SetLowShape(offset, size);
 
         //attempt to deal with single tile areas
         _player.controller2D.Move(_player.transform.right);
@@ -62,8 +59,8 @@ public class PlayerSlide : PlayerSpecialMovement
         _player.animator.SetTrigger("Slide");
         _player.animator.SetBool("SpecialMovement", true);
 
-        float lastSmoke = 0f;
-        _player.PlayOneShot(slideStartSound);
+        var lastSmoke = 0f;
+        _animatorAudio.PlayOneShot(slideStartSound);
         _player.loopingAudio.clip = slideSound;
         _player.loopingAudio.Play();
 
@@ -73,7 +70,7 @@ public class PlayerSlide : PlayerSpecialMovement
         _allowJumping = canStand;
         while (!canStand || (!_complete && (timer < minSlideTime || (timer < maxSlideTime && _player.controller.GetButton("SpecialMove")))))
         {
-            if (!LayoutManager.instance || !LayoutManager.instance.transitioning)
+            if (!LayoutManager.Transitioning(_player))
             {
                 timer += Time.deltaTime;
                 lastSmoke += Time.deltaTime;
@@ -94,7 +91,7 @@ public class PlayerSlide : PlayerSpecialMovement
                     newVelocity.x = _player.maxSpeed * 3 * _player.transform.right.x;
                     newVelocity.y += 1.5f;
                     _player.velocity = newVelocity;
-                    _player.spinJumping = true;
+                    if (!_player.spinJumping) { _player.SetState(new SpinPState()); }
                     yield break;
                 }
             }
@@ -104,7 +101,7 @@ public class PlayerSlide : PlayerSpecialMovement
         }
 
         _player.loopingAudio.Stop();
-        _player.ResetCollisionBounds(true);
+        StandUpFromLowShape();
 
         if (playerDash) { playerDash.StopSlideDash(); }
 

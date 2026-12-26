@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class Lasorb : TrailFollower
@@ -55,7 +54,7 @@ public class Lasorb : TrailFollower
     private IEnumerator FireLaser()
     {
         _lasering = true;
-        laserStats.damage = baseDamage * player.damageMultiplier;
+        laserStats.damage = baseDamage * _stats.damageMultiplier;
         _animator.Play("Shoot");
         var duration = 0.5f;
         LaserManager.instance.AttachAndFireLaser(laserStats, transform.right * 0.5f, transform.rotation, duration, this);

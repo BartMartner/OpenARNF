@@ -27,7 +27,7 @@ public class TutorialSmithBossController : MonoBehaviour
     public Transform[] hoodedAcolyteSpawnPoints;
 
     private Enemy _enemy;
-    public Enemy enemy { get { return _enemy; } }
+    public Enemy enemy => _enemy;
     private bool _swapped;
 
     public void Awake()
@@ -163,22 +163,22 @@ public class TutorialSmithBossController : MonoBehaviour
 
         Destroy(form2.gameObject);
 
-        TransitionFade.instance.FadeOut(2, Color.white);
+        foreach (var fade in TransitionFade.all) { fade.FadeOut(2, Color.white); }
 
         var timer = 0f;
         while(timer < 2)
         {
             timer += Time.deltaTime;
             yield return null;
-            if (LayoutManager.instance && LayoutManager.instance.transitioning)
+            if (LayoutManager.RoomPaused(transform.position))
             {
-                TransitionFade.instance.FadeIn(2, Color.white);
+                foreach (var fade in TransitionFade.all) { fade.FadeIn(2, Color.white); }
                 yield break;
             }
         }
 
         //End the run and record stats
-        GameMode gameMode = GameMode.Normal;
+        var gameMode = GameMode.Normal;
         if (SaveGameManager.activeSlot != null)
         {
             SaveGameManager.activeSlot.RunCompleted();
@@ -187,16 +187,16 @@ public class TutorialSmithBossController : MonoBehaviour
 
         if (SaveGameManager.activeGame != null && SaveGameManager.activeGame.bossesDefeated.Contains(BossName.MegaBeastCore))
         {
-            MainCamera.instance.SetGlitch(true);
+            MainCamera.Nearest(transform.position).SetGlitch(true);
 
             var dialogueInfo = new DialogueInfo();
             dialogueInfo.NPCName = "Error";
 
-            string d = "";
-            string everyThingYouKnow = "Everything you know is wrong";
-            string thisWasAllDesignedByHand = "This was all designed by hand";
-            int i = 0;
-            int j = 0;
+            var d = "";
+            var everyThingYouKnow = "Everything you know is wrong";
+            var thisWasAllDesignedByHand = "This was all designed by hand";
+            var i = 0;
+            var j = 0;
 
             foreach (var t in TutorialBot.helpfulTips)
             {
@@ -208,7 +208,7 @@ public class TutorialSmithBossController : MonoBehaviour
             }
 
             dialogueInfo.dialogue = d;
-            NPCDialogueManager.instance.ShowDialogueScreen(dialogueInfo);
+            NPCDialogueManager.instance.ShowDialogueScreen(dialogueInfo, PlayerManager.instance.GetClosestPlayer(transform.position, false));
             yield return new WaitForSeconds(16f);
             SeedHelper.StartSpookyMode(false);
             yield break;

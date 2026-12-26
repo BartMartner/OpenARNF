@@ -8,7 +8,6 @@ public class FadeAwayTilemap : MonoBehaviour
     private STETilemap tilemap;
     private Color _opaque;
     private Color _clear;
-    private TilemapTransitionFade _transitionFade;
     private Collider2D _collider2D;
 
     private void Awake()
@@ -16,7 +15,6 @@ public class FadeAwayTilemap : MonoBehaviour
         tilemap = GetComponentInParent<STETilemap>();
         _opaque = _clear = tilemap.TintColor;
         _clear.a = 0;
-        _transitionFade = GetComponent<TilemapTransitionFade>();
         _collider2D = GetComponent<Collider2D>();
     }
 
@@ -28,8 +26,7 @@ public class FadeAwayTilemap : MonoBehaviour
 
     public void OnTriggerExit2D(Collider2D collision)
     {
-        if ((!_transitionFade || !_transitionFade.transitioning) && 
-            (!_collider2D || !PlayerManager.instance || !PlayerManager.instance.IntersectsAnyPlayerBounds(_collider2D.bounds)))
+        if (!_collider2D || !PlayerManager.instance || !PlayerManager.instance.IntersectsAnyPlayerBounds(_collider2D.bounds))
         {
             StopAllCoroutines();
             StartCoroutine(FadeToColor(_opaque));
@@ -38,16 +35,8 @@ public class FadeAwayTilemap : MonoBehaviour
 
     public IEnumerator FadeToColor(Color targetColor)
     {
-        if (_transitionFade && _transitionFade.transitioning)
-        {
-            while(_transitionFade.transitioning)
-            {
-                yield return null;
-            }
-        }
-
         float timer = 0;
-        float time = Mathf.Abs(tilemap.TintColor.a - targetColor.a) * 0.5f;
+        var time = Mathf.Abs(tilemap.TintColor.a - targetColor.a) * 0.5f;
         var originalColor = tilemap.TintColor;
         while(timer < time)
         {

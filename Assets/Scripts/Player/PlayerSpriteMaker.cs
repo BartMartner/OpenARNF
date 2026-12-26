@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -9,21 +8,22 @@ public class PlayerSpriteMaker : MonoBehaviour
 {
     public string BackArm = "Base";
     public string Torso = "Base";
-    public List<string> TorsoDecals = new List<string>();
+    public List<string> TorsoDecals = new();
     public string Head = "Base";
     public string Legs = "Base";
-    public List<string> LegDecals = new List<string>();
+    public List<string> LegDecals = new();
     public string FrontArm = "Base";
-    public List<string> ArmDecals = new List<string>();
+    public List<string> ArmDecals = new();
     public string ShoulderPad = "Base";
     public Texture2D playerBaseTexture;
-    public Dictionary<MajorItem, Dictionary<string, Sprite>> itemSprites = new Dictionary<MajorItem, Dictionary<string, Sprite>>();
+    public Dictionary<MajorItem, Dictionary<string, Sprite>> itemSprites = new();
     private Texture2D _originalPalette;
     private Color[] _originalColors;
 
     public bool makeSpriteTrigger;
 
-    private Player _player;    
+    private Player _player;
+    private PlayerWeaponWheel _weaponWheel;    
     private static Material _blitMaterial;
     private static int _calls;
     private static Texture2D _baseTorso;
@@ -33,6 +33,7 @@ public class PlayerSpriteMaker : MonoBehaviour
     public void Awake()
     {
         _player = GetComponent<Player>();
+        _weaponWheel = GetComponent<PlayerWeaponWheel>();
         if (_blitMaterial == null) { _blitMaterial = Resources.Load<Material>("Materials/SpriteMaker"); }
         if (_baseTorso == null) { _baseTorso = Resources.Load<Texture2D>("PlayerParts/BaseTorso"); }
         if (_baseHead == null) { _baseHead = Resources.Load<Texture2D>("PlayerParts/BaseHead"); }
@@ -58,7 +59,7 @@ public class PlayerSpriteMaker : MonoBehaviour
 
     public string GetKey()
     {
-        string all = BackArm + Torso + Head + Legs + FrontArm + ShoulderPad;
+        var all = BackArm + Torso + Head + Legs + FrontArm + ShoulderPad;
         TorsoDecals.ForEach((s) => all += s);
         LegDecals.ForEach((s) => all += s);
         ArmDecals.ForEach((s) => all += s);
@@ -70,10 +71,10 @@ public class PlayerSpriteMaker : MonoBehaviour
         _calls++;
 
         var itemList = new List<MajorItem>() { 0 };
-        var count = _player.energyWeapons.Count;
-        for (int i = 0; i < count; i++)
+        var count = _weaponWheel.energyWeapons.Count;
+        for (var i = 0; i < count; i++)
         {
-            itemList.Add(_player.energyWeapons[i].item);
+            itemList.Add(_weaponWheel.energyWeapons[i].item);
         }
 
         _blitMaterial.SetPass(0);
@@ -81,7 +82,7 @@ public class PlayerSpriteMaker : MonoBehaviour
 
         var originalActive = RenderTexture.active;
 
-        RenderTexture preArmTexture = RenderTexture.GetTemporary(playerBaseTexture.width, playerBaseTexture.height, 32, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default);
+        var preArmTexture = RenderTexture.GetTemporary(playerBaseTexture.width, playerBaseTexture.height, 32, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default);
         preArmTexture.filterMode = FilterMode.Point;
         RenderTexture.active = preArmTexture;
         GL.Clear(true, true, Color.clear, 0);
@@ -91,7 +92,7 @@ public class PlayerSpriteMaker : MonoBehaviour
 
         if (TorsoDecals != null)
         {
-            for (int i = 0; i < TorsoDecals.Count; i++)
+            for (var i = 0; i < TorsoDecals.Count; i++)
             {
                 Graphics.Blit(Resources.Load<Texture2D>("PlayerParts/" + TorsoDecals[i]), preArmTexture, _blitMaterial);
             }
@@ -105,7 +106,7 @@ public class PlayerSpriteMaker : MonoBehaviour
         
         if (LegDecals != null)
         {
-            for (int i = 0; i < LegDecals.Count; i++)
+            for (var i = 0; i < LegDecals.Count; i++)
             {
                 //using Resource.Load because these are apt to change.
                 Graphics.Blit(Resources.Load<Texture2D>("PlayerParts/" + LegDecals[i]), preArmTexture, _blitMaterial);
@@ -120,14 +121,14 @@ public class PlayerSpriteMaker : MonoBehaviour
         var armDecalsBack = new Texture2D[ArmDecals.Count];
 
         //using ResourcePrefabManager.instance.LoadTexture2D because Decals stick around even when other items are collected.
-        for (int i = 0; i < ArmDecals.Count; i++)
+        for (var i = 0; i < ArmDecals.Count; i++)
         {
             armDecalsFront[i] = ResourcePrefabManager.instance.LoadTexture2D("PlayerParts/" + ArmDecals[i] + "FrontArm");
             armDecalsBack[i] = ResourcePrefabManager.instance.LoadTexture2D("PlayerParts/" + ArmDecals[i] + "BackArm");
         }
 
         //using ResourcePrefabManager.instance.LoadTexture2D because these stick around even when other items are collected.
-        for (int i = 0; i < itemList.Count; i++)
+        for (var i = 0; i < itemList.Count; i++)
         {
             var item = itemList[i];
 
@@ -148,7 +149,7 @@ public class PlayerSpriteMaker : MonoBehaviour
 
             if (item == 0)
             {
-                for (int j = 0; j < armDecalsBack.Length; j++)
+                for (var j = 0; j < armDecalsBack.Length; j++)
                 {
                     if (armDecalsBack[j] != null)
                     {
@@ -162,7 +163,7 @@ public class PlayerSpriteMaker : MonoBehaviour
 
             if (item == 0)
             {
-                for (int j = 0; j < ArmDecals.Count; j++)
+                for (var j = 0; j < ArmDecals.Count; j++)
                 {
                     Graphics.Blit(armDecalsFront[j], itemRenderTexture, _blitMaterial);
                 }
@@ -192,13 +193,13 @@ public class PlayerSpriteMaker : MonoBehaviour
             var height = 48;
             var xCount = playerBaseTexture.width / width;
             var yCount = playerBaseTexture.height / height;
-            for (int y = 0; y < yCount; y++)
+            for (var y = 0; y < yCount; y++)
             {
-                for (int x = 0; x < xCount; x++)
+                for (var x = 0; x < xCount; x++)
                 {
                     //(yCount - y - 1) backwards y coords                
-                    Sprite sprite = Sprite.Create(scratchTexture, new Rect(x * width, (yCount - y - 1) * height, width, height), new Vector2(0.5f, 0.5f), 16, 0, SpriteMeshType.FullRect);
-                    currentSprites["PlayerBase_" + (x + (y * xCount)).ToString()] = sprite;
+                    var sprite = Sprite.Create(scratchTexture, new Rect(x * width, (yCount - y - 1) * height, width, height), new Vector2(0.5f, 0.5f), 16, 0, SpriteMeshType.FullRect);
+                    currentSprites["PlayerBase_" + (x + (y * xCount))] = sprite;
                 }
             }
         }
@@ -228,7 +229,7 @@ public class PlayerSpriteMaker : MonoBehaviour
         {
             Sprite sprite;
             Dictionary<string, Sprite> currentSprites;
-            var item = _player.selectedEnergyWeapon == null ? 0 : _player.selectedEnergyWeapon.item;
+            var item = _weaponWheel.selected == null ? 0 : _weaponWheel.selected.item;
             if (itemSprites.TryGetValue(item, out currentSprites) && currentSprites.TryGetValue(_player.mainRenderer.sprite.name, out sprite))
             {
                 _player.mainRenderer.sprite = sprite;
@@ -238,7 +239,6 @@ public class PlayerSpriteMaker : MonoBehaviour
 
     public void SaveTexture(Texture2D texture)
     {
-#if !UNITY_SWITCH
         var bytes = texture.EncodeToPNG();
         var dir = Application.dataPath + "/" + "Temp/";
         if (!Directory.Exists(dir))
@@ -247,7 +247,6 @@ public class PlayerSpriteMaker : MonoBehaviour
         }
 
         File.WriteAllBytes(dir + "LastPlayerSprites.png", bytes);        
-#endif
     }
 
     //public Texture2D AveragePalettesRGB(List<Texture2D> palettes)
@@ -419,12 +418,12 @@ public class PlayerSpriteMaker : MonoBehaviour
             {32,9},{33,9},{34,9},{35,9},
         };
 
-        for (int i = 36; i < 64; i++) ramps.Add(i, 10);       
+        for (var i = 36; i < 64; i++) ramps.Add(i, 10);       
 
         foreach (var texture in palettes)
         {
             var colors = texture.GetPixels();
-            for (int i = 0; i < colors.Length; i++)
+            for (var i = 0; i < colors.Length; i++)
             {
                 var hsl = RGBToHSL(colors[i]);
                 hSums[i].x += Mathf.Cos(hsl.w * Mathf.Deg2Rad);
@@ -439,7 +438,7 @@ public class PlayerSpriteMaker : MonoBehaviour
         var newColors = new Color[length];
 
         var previousHue = 0f;
-        for (int i = 0; i < length; i++)
+        for (var i = 0; i < length; i++)
         {
             //Don't color deathmatch shoulders
             if (DeathmatchManager.instance && i >= 12 && i < 16)
@@ -471,7 +470,7 @@ public class PlayerSpriteMaker : MonoBehaviour
             newColors[i] = HSLToRGB(sum);
         }
 
-        Texture2D summedTexture = new Texture2D(_originalPalette.width, _originalPalette.height, TextureFormat.ARGB32, false);
+        var summedTexture = new Texture2D(_originalPalette.width, _originalPalette.height, TextureFormat.ARGB32, false);
         summedTexture.filterMode = FilterMode.Point;
         summedTexture.SetPixels(newColors);
         summedTexture.Apply();
@@ -481,18 +480,18 @@ public class PlayerSpriteMaker : MonoBehaviour
 
     public Vector4 RGBToHSL(Color rgb)
     {
-        Vector4 hsl = new Vector4();
+        var hsl = new Vector4();
 
-        float r = rgb.r;
-        float g = rgb.g;
-        float b = rgb.b;
-        float a = rgb.a;
+        var r = rgb.r;
+        var g = rgb.g;
+        var b = rgb.b;
+        var a = rgb.a;
 
         hsl.z = a;
 
-        float min = Mathf.Min(Mathf.Min(r, g), b);
-        float max = Mathf.Max(Mathf.Max(r, g), b);
-        float delta = max - min;
+        var min = Mathf.Min(Mathf.Min(r, g), b);
+        var max = Mathf.Max(Mathf.Max(r, g), b);
+        var delta = max - min;
 
         hsl.y = (max + min) / 2;
 
@@ -544,7 +543,7 @@ public class PlayerSpriteMaker : MonoBehaviour
         else
         {
             float v1, v2;
-            float hue = (float)hsl.w / 360;
+            var hue = (float)hsl.w / 360;
 
             v2 = (hsl.y < 0.5) ? (hsl.y * (1 + hsl.x)) : ((hsl.y + hsl.x) - (hsl.y * hsl.x));
             v1 = 2 * hsl.y - v2;
@@ -581,7 +580,7 @@ public class PlayerSpriteMaker : MonoBehaviour
     {
         var items = new MajorItem[] { MajorItem.AspectShell, MajorItem.BrightShell, MajorItem.HeatShell, MajorItem.SpeedShell, MajorItem.SpeedShell, MajorItem.ViridianShell, MajorItem.WreckingShell };
         var basePalettes = new List<Texture2D>();
-        for (int i = 0; i < items.Length; i++)
+        for (var i = 0; i < items.Length; i++)
         {
             basePalettes.Add(Resources.Load<Texture2D>("Palettes/Player/PlayerPalette" + items[i]));
         }
@@ -590,7 +589,7 @@ public class PlayerSpriteMaker : MonoBehaviour
         var croppedCombos = allCombos.Where((c) => c.Count <= 3).ToArray();
         var palettes = new Texture2D[croppedCombos.Length];
 
-        for (int i = 0; i < croppedCombos.Length; i++)
+        for (var i = 0; i < croppedCombos.Length; i++)
         {
             palettes[i] = averageMethod(croppedCombos[i]);
         }
@@ -601,9 +600,9 @@ public class PlayerSpriteMaker : MonoBehaviour
     public void TestPalettes()
     {
         var allPalettes = GetAllPalettes(AveragePalettesHSL);
-        PaletteCycle cycle = new PaletteCycle();
+        var cycle = ScriptableObject.CreateInstance<PaletteCycle>();
         cycle.palettes = allPalettes;
-        PaletteCycling cycling = _player.gameObject.AddComponent<PaletteCycling>();
+        var cycling = _player.gameObject.AddComponent<PaletteCycling>();
         cycling.paletteCycle = cycle;
         cycling.cycleFrequency = 0.5f;
     }

@@ -1,23 +1,16 @@
 ﻿using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
-using UnityEngine.SceneManagement;
 using System.Linq;
-using CreativeSpore.SuperTilemapEditor;
 
 public class RoomTransitionTrigger : MonoBehaviour
 {
     public bool skipAssigningDoorDamageType;
     public Direction direction;
     public Int2D localGridPosition;
-
-    public string parentScene
-    {
-        get
-        {
-            return transform.root.name.ToLowerInvariant();
-        }
-    }
+    public bool unsafeEntry;
+   
+    public string parentScene => transform.root.name.ToLowerInvariant();
 
     [HideInInspector]
     public Int2D parentGridPosition;
@@ -56,19 +49,25 @@ public class RoomTransitionTrigger : MonoBehaviour
         trigger = GetComponent<BoxCollider2D>();
     }
 
+    //a player travelling alone who is already inside goes as soon as the way through clears
+    public void OnTriggerStay2D(Collider2D collision)
+    {
+        if (GameRules.current.playersTravelAlone) { TryStartTransition(collision); }
+    }
+
     public void OnTriggerEnter2D(Collider2D collision)
     {
-        if ((!ready && collision.gameObject != Player.instance.gameObject) ||
-            (door && door.isClosed))
-        {
-            return;
-        }
+        TryStartTransition(collision);
+    }
 
-        if (LayoutManager.instance)
-        {
-            var player = collision.GetComponent<Player>();
-            if (player) { LayoutManager.instance.StartTransition(this, player); }
-        }        
+    private void TryStartTransition(Collider2D collision)
+    {
+        if (!LayoutManager.instance) return;
+        if (!ready) { return; }
+        if(door && door.isClosed) { return; }
+        
+        var player = collision.GetComponent<Player>();
+        if (player) { LayoutManager.instance.StartTransition(this, player); }
     }
 
     //Consider removing these variables and just having the exit abstract? Check if exit abstract is null instead of checking ready?
@@ -82,7 +81,7 @@ public class RoomTransitionTrigger : MonoBehaviour
 
         if(damageType.GetFlags().Count() > 1)
         {
-            Debug.LogError("Exit Abstract " + exitAbstract.globalGridPosition.ToString() + " has multiple supported damage types!");
+            Debug.LogError("Exit Abstract " + exitAbstract.globalGridPosition + " has multiple supported damage types!");
             return false;
         }
 
@@ -138,14 +137,14 @@ public class RoomTransitionTrigger : MonoBehaviour
         var activeGame = SaveGameManager.activeGame;
         if (activeGame == null) return;
 
-        var currentRoomInfo = LayoutManager.instance != null ? LayoutManager.instance.currentRoom.roomInfo : null;
+        var currentRoomInfo = GetComponentInParent<Room>() is { } room ? room.roomInfo : null;
         if (currentRoomInfo == null) return;
 
         var nextRoom = activeGame.layout.GetRoomAtPositon(exitAbstract.TargetPosition());
         if (nextRoom == null) return;
 
-        bool toFinal = nextRoom.assignedRoomInfo.environmentType == EnvironmentType.BuriedCity &&
-          nextRoom.assignedRoomInfo.sceneName.Contains("BeastRemnant");
+        var toFinal = nextRoom.assignedRoomInfo.environmentType == EnvironmentType.BuriedCity &&
+                      nextRoom.assignedRoomInfo.sceneName.Contains("BeastRemnant");
 
         if (!toFinal && nextRoom.assignedRoomInfo.environmentType == currentRoomInfo.environmentType) { return; }
 
@@ -158,7 +157,7 @@ public class RoomTransitionTrigger : MonoBehaviour
         HashSet<BossName> bosses;
         if (!Constants.envBosses.TryGetValue(currentRoomInfo.environmentType, out bosses)) return;
 
-        bool needLock = false;
+        var needLock = false;
         foreach (var boss in bosses)
         {
             if (!activeGame.layout.bossesAdded.Contains(boss)) { continue; }
@@ -175,7 +174,7 @@ public class RoomTransitionTrigger : MonoBehaviour
 
     public IEnumerator SetupForExterminator(ExitAbstract exitAbstract)
     {
-        while(!PlayerManager.instance || !PlayerManager.instance.player1.started)
+        while(!PlayerManager.instance || !PlayerManager.instance.player1 || !PlayerManager.instance.player1.started)
         {
             yield return null;
         }
@@ -192,7 +191,7 @@ public class RoomTransitionTrigger : MonoBehaviour
         }
 
         int eci;
-        int playerCap = PlayerManager.instance.player1.GetPlayerCapabilitiesIndex();
+        var playerCap = PlayerManager.instance.player1.GetComponent<PlayerItems>().GetPlayerCapabilitiesIndex();
         if(GetExterminatorIndex(exitAbstract, playerCap, out eci))
         {
             door.HardLock(eci);
@@ -205,7 +204,7 @@ public class RoomTransitionTrigger : MonoBehaviour
         var room = activeGame.layout.GetRoomAtPositon(exitAbstract.TargetPosition());
 
         eci = room.expectedCapabilitiesIndex;
-        bool result = false;
+        var result = false;
 
         //Does the room expect capabilities beyond what the player possesses
         if (eci > capabilitiesIndex) { result = true; }
@@ -213,7 +212,7 @@ public class RoomTransitionTrigger : MonoBehaviour
         //does the connected exit require abilities the player hasn't acquired yet (slide or phase)?
         var capabilities = activeGame.layout.traversalCapabilities[capabilitiesIndex];
         var toExit = activeGame.layout.GetConnectedExit(exitAbstract).toExit;
-        if (!toExit.CapabilitesSufficient(capabilities))
+        if (!toExit.CapabilitiesSufficient(capabilities))
         {
             var ni = activeGame.layout.GetIndexOfFirstSuitableCapabilities(toExit);
             if(ni > eci) { eci = ni; }            
@@ -221,10 +220,10 @@ public class RoomTransitionTrigger : MonoBehaviour
         }
 
         //does the room contain a traversal path that can't be traversed?
-        for (int i = 0; i < room.traversalPathRequirements.Count; i++)
+        for (var i = 0; i < room.traversalPathRequirements.Count; i++)
         {
             var req = room.traversalPathRequirements[i];
-            if (!req.CapabilitesSufficient(capabilities))
+            if (!req.CapabilitiesSufficient(capabilities))
             {
                 var ni = activeGame.layout.GetIndexOfFirstSuitableCapabilities(req);
                 if (ni > eci) { eci = ni; }

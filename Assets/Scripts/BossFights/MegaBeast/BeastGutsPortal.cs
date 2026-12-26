@@ -8,6 +8,7 @@ public class BeastGutsPortal : MonoBehaviour
     private SpriteRenderer _renderer;
     private float _offsetY;
     private bool _triggered;
+    private readonly HashSet<Player> _playersInside = new();
     private void Awake()
     {
         _renderer = GetComponent<SpriteRenderer>();
@@ -27,28 +28,39 @@ public class BeastGutsPortal : MonoBehaviour
 
     private void OnTriggerStay2D(Collider2D collision)
     {
-        if (!_triggered)
+        if (_triggered) { return; }
+
+        var player = collision.GetComponent<Player>();
+        if (!player) { return; }
+
+        _playersInside.Add(player);
+        if (_playersInside.IsSupersetOf(PlayerManager.instance.players))
         {
             _triggered = true;
             trigger.enabled = false;
             StartCoroutine(TransitionSequence());
-            Debug.Log("triggered!");
         }
+    }
+
+    private void OnTriggerExit2D(Collider2D collision)
+    {
+        var player = collision.GetComponent<Player>();
+        if (player) { _playersInside.Remove(player); }
     }
 
     private IEnumerator TransitionSequence()
     {
-        var player1 = PlayerManager.instance.player1;
+        var players = PlayerManager.instance.players;
         var timer = 0f;
-        player1.enabled = false;
-        player1.SetAnimatorInAir();
+        foreach (var player in players)
+        {
+            player.enabled = false;
+            player.GetComponent<PlayerAnimatorDriver>().SetInAir();
+        }
 
         while (timer < 2)
         {
-            var position = player1.transform.position;
-            position += Vector3.up * Time.deltaTime * 2f;
-            position.x = Mathf.MoveTowards(position.x, transform.position.x, 3 * Time.deltaTime);
-            player1.transform.position = position;
+            FloatUp(players);
             timer += Time.deltaTime;
             yield return null;
         }
@@ -62,12 +74,20 @@ public class BeastGutsPortal : MonoBehaviour
         timer = 0f;
         while (timer < 10)
         {
-            var position = player1.transform.position;
-            position += Vector3.up * Time.deltaTime * 2f;
-            position.x = Mathf.MoveTowards(position.x, transform.position.x, 3 * Time.deltaTime);
-            player1.transform.position = position;
+            FloatUp(players);
             timer += Time.deltaTime;
             yield return null;
+        }
+    }
+
+    private void FloatUp(List<Player> players)
+    {
+        foreach (var player in players)
+        {
+            var position = player.transform.position;
+            position += Vector3.up * Time.deltaTime * 2f;
+            position.x = Mathf.MoveTowards(position.x, transform.position.x, 3 * Time.deltaTime);
+            player.transform.position = position;
         }
     }
 }

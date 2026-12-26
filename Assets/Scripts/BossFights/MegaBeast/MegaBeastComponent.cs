@@ -1,25 +1,14 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class MegaBeastComponent : Damageable
 {
     public MegaBeast megaBeast;
     private BaseEvent _eventAction;
-    public BaseEvent eventAction
-    {
-        get { return _eventAction; }
-    }
+    public BaseEvent eventAction => _eventAction;
 
-    public bool canAct
-    {
-        get
-        {
-			return state == DamageableState.Alive && (!_monsterSpawner || _monsterSpawner.maxMonsters <= 0 ||
-				_monsterSpawner.monstersSpawned < _monsterSpawner.maxMonsters * maxMonsterThreshold);
-        }
-    }
+    public bool canAct =>
+        state == DamageableState.Alive && (!_monsterSpawner || _monsterSpawner.maxMonsters <= 0 ||
+                                           _monsterSpawner.monstersSpawned < _monsterSpawner.maxMonsters * maxMonsterThreshold);
 
     public bool triggerEventAction;
     public Vector3 localOffset;

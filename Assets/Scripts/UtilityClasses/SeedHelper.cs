@@ -1,6 +1,4 @@
-﻿//#define TRUECOOP
-using System;
-using System.Collections;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -12,9 +10,6 @@ public static class SeedHelper
     public const string ClassicBossRush = "ENGAGERIDLEYMOTHERFUCKER";
     public const string Spooky = "SKELETONWARNORESTINPEACE";
     public const string MirrorWorld = "METALSTORMTHENIGHTVVVVVV";
-#if TRUECOOP
-    public const string TrueCoOp = "UPTOFOURROBOTSNAMEDFIGHT";
-#endif
 
     public static readonly string[] SecretPasswords = new string[] { ClassicBossRush, Spooky, MirrorWorld, };
 
@@ -48,20 +43,20 @@ public static class SeedHelper
         }
     }
 
-    private static List<AchievementID> _skipAchiements = new List<AchievementID>()
+    private static List<AchievementID> _skipAchiements = new()
     {
         AchievementID.WallJump, AchievementID.Exterminator, AchievementID.MegaMap, AchievementID.BossRush,
         AchievementID.BeastGuts, AchievementID.TheFleshening, AchievementID.TheFlesheningII,
     };
 
-    private static List<AchievementID> _megaMapSkipAchievements = new List<AchievementID>()
+    private static List<AchievementID> _megaMapSkipAchievements = new()
     {
         AchievementID.ForestSlums, AchievementID.CoolantSewers, AchievementID.CrystalMines,
         AchievementID.OrbBot, AchievementID.FightBot, AchievementID.FastBot, AchievementID.ThoroughBot,
         AchievementID.GunBot, AchievementID.TheQuickening,
     };
 
-    private static List<AchievementID> _bossRushSkipAchievements = new List<AchievementID>()
+    private static List<AchievementID> _bossRushSkipAchievements = new()
     {
         AchievementID.OrbBot, AchievementID.FightBot, AchievementID.FastBot, AchievementID.ThoroughBot,
         AchievementID.AllyBot, AchievementID.GunBot, AchievementID.TheQuickening, AchievementID.TheTraitor,
@@ -102,33 +97,33 @@ public static class SeedHelper
             _bossRushAchievements = new List<AchievementID>();
             _megaMapAchievements = new List<AchievementID>();
 
-            foreach (var a in AchievementManager.achievements)
+            foreach (var a in AchievementCatalog.instance.achievements)
             {
-                if (a.Value.associatedItem == MajorItem.None)
+                if (a.associatedItem == MajorItem.None)
                 {
-                    if (!_skipAchiements.Contains(a.Key))
+                    if (!_skipAchiements.Contains(a.achievementID))
                     {
-                        _nonItemAchievements.Add(a.Key);
-                        if (!_megaMapSkipAchievements.Contains(a.Key))
+                        _nonItemAchievements.Add(a.achievementID);
+                        if (!_megaMapSkipAchievements.Contains(a.achievementID))
                         {
-                            _megaMapAchievements.Add(a.Key);
+                            _megaMapAchievements.Add(a.achievementID);
                         }
 
-                        if(!_bossRushSkipAchievements.Contains(a.Key))
+                        if(!_bossRushSkipAchievements.Contains(a.achievementID))
                         {
-                            _bossRushAchievements.Add(a.Key);
+                            _bossRushAchievements.Add(a.achievementID);
                         }
                     }
                 }
-                else if (a.Value.associatedBoss != BossName.None &&
-                    a.Value.associatedBoss != BossName.MegaBeastCore &&
-                    a.Value.associatedBoss != BossName.GlitchBoss)
+                else if (a.associatedBoss != BossName.None &&
+                    a.associatedBoss != BossName.MegaBeastCore &&
+                    a.associatedBoss != BossName.GlitchBoss)
                 {
-                    _bossRushAchievements.Add(a.Key);
+                    _bossRushAchievements.Add(a.achievementID);
                 }
-                //else if (a.Value.associatedItem != MajorItem.None)
+                //else if (a.associatedItem != MajorItem.None)
                 //{
-                //    _bossRushAchievements.Add(a.Key);
+                //    _bossRushAchievements.Add(a.achievementID);
                 //}
             }
         }
@@ -151,10 +146,10 @@ public static class SeedHelper
 
     public static string ParametersToKey(GameMode gameMode, int seed, List<MajorItem> traversalItems, List<AchievementID> achievements)
     {
-        string gameModeKey = GameModeToKey(gameMode);
-        string seedKey = ConvertToBaseK(seed, baseDefinition).PadLeft(6, baseDefinition[0]);
-        string traversalKey = TraversalItemListToKey(traversalItems, gameMode);
-        string achievementKey = AchievementsToKey(achievements, gameMode);
+        var gameModeKey = GameModeToKey(gameMode);
+        var seedKey = ConvertToBaseK(seed, baseDefinition).PadLeft(6, baseDefinition[0]);
+        var traversalKey = TraversalItemListToKey(traversalItems, gameMode);
+        var achievementKey = AchievementsToKey(achievements, gameMode);
 
         //Mega Map : 1 + 6 + 16 + 1 characters = 24 characters
         //Boss Rush: 1 + 6 + 0 + 8 characters = 15 characters
@@ -204,18 +199,18 @@ public static class SeedHelper
 
     public static SeedParameters KeyToParameters(string key)
     {
-        string gameModeKey = key.Substring(0, 1);
+        var gameModeKey = key.Substring(0, 1);
         var gameMode = KeyToGameMode(gameModeKey);
 
-        string seedKey = key.Substring(1, 6);
+        var seedKey = key.Substring(1, 6);
 
         var traversalKeyLength = GetTraversalItemKeyLength(gameMode);
-        string traversalKey = key.Substring(7, traversalKeyLength);
+        var traversalKey = key.Substring(7, traversalKeyLength);
 
         var aCount = GetAchievementGroupCount(gameMode);
         var startIndex = 7 + traversalKeyLength;
         var achvGroupCharCount = GetAchievementGroupCharCount(gameMode);
-        string achievementKey = key.Substring(startIndex, aCount*achvGroupCharCount);
+        var achievementKey = key.Substring(startIndex, aCount*achvGroupCharCount);
 
         var parameters = new SeedParameters()
         {
@@ -276,8 +271,16 @@ public static class SeedHelper
 
     public static string AchievementsToKey(List<AchievementID> achievements, GameMode gameMode)
     {
-        var copy = new List<AchievementID>(achievements);
         var achievementList = GetAchievementList(gameMode);
+
+        /* A null list means "everything unlocked" - LayoutDebug's allAchievements toggle passes it straight
+         * through to the generators. Encode it as the full list for this mode rather than throwing.
+         * Note this does not round-trip perfectly: the key decodes back to a populated list, and callers that
+         * treat null specially (LayoutExtensions.GetBossList excludes GlitchBoss only for null) will see
+         * different results from the decoded key than from the original null. */
+        var copy = achievements == null
+            ? new List<AchievementID>(achievementList)
+            : new List<AchievementID>(achievements);
 
         copy.RemoveAll((a) => !achievementList.Contains(a));
         var aCount = GetAchievementGroupCount(gameMode);
@@ -297,7 +300,7 @@ public static class SeedHelper
             }
         }
 
-        string key = string.Empty;
+        var key = string.Empty;
         foreach (var g in achievementGroups)
         {
             key += ConvertToBaseK(g, baseDefinition).PadLeft(achievementGroupCharCount, baseDefinition[0]);
@@ -322,15 +325,15 @@ public static class SeedHelper
             return null;
         }
 
-        for (int i = 0; i < groupsCount; i++)
+        for (var i = 0; i < groupsCount; i++)
         {
             groups[i] = (int)ConvertToBase10(key.Substring(i* achvGroupCharCount, achvGroupCharCount), baseDefinition);
         }
 
-        for (int g = 0; g < groups.Length; g++)
+        for (var g = 0; g < groups.Length; g++)
         {
             var group = groups[g];
-            for (int i = 0; i < achvPerGroup; i++)
+            for (var i = 0; i < achvPerGroup; i++)
             {
                 var flag = 1 << i;
                 var index = g * achvPerGroup + i;
@@ -361,7 +364,7 @@ public static class SeedHelper
             return null;
         }
 
-        for (int i = 0; i < items.Count; i++)
+        for (var i = 0; i < items.Count; i++)
         {
             var item = items[i];
             if (!traversalItems.Contains(item))
@@ -373,7 +376,7 @@ public static class SeedHelper
 
         //only 9 indices can fit in a ulong
         decimal indices = 0;
-        for (int i = 0; i < items.Count; i++)
+        for (var i = 0; i < items.Count; i++)
         {
             var mod = Pow(100, i);
             var index = traversalItems.IndexOf(items[i]);
@@ -403,7 +406,7 @@ public static class SeedHelper
         var items = new MajorItem[itemCount];
         var rawIndices = ConvertToBase10(key, baseDefinition);
 
-        for (int i = itemCount-1; i >= 0; i--)
+        for (var i = itemCount-1; i >= 0; i--)
         {
             var index = (int)((rawIndices % Pow(100, i+1)) / Pow(100, i));
             if (index < traversalItems.Count)
@@ -442,14 +445,14 @@ public static class SeedHelper
 
         var newList = new List<AchievementID>(baseAchievements);
         newList.Remove(AchievementID.None);
-        newList.RemoveAll((a) => AchievementManager.achievements[a].associatedItem == MajorItem.None || seedAchievements.Contains(a));
+        newList.RemoveAll((a) => AchievementCatalog.instance[a].associatedItem == MajorItem.None || seedAchievements.Contains(a));
         newList.AddRange(seedAchievements);
         return newList;
     }
 
     public static string ConvertToBaseK(decimal val, string baseDef)
     {
-        string result = string.Empty;
+        var result = string.Empty;
         var targetBase = baseDef.Length;
 
         do
@@ -467,7 +470,7 @@ public static class SeedHelper
     {
         decimal result = 0;
         decimal originalBase = baseDef.Length;
-        for (int idx = 0; idx < str.Length; idx++)
+        for (var idx = 0; idx < str.Length; idx++)
         {
             var idxOfChar = baseDef.IndexOf(str[idx]);
             result += idxOfChar * Pow(originalBase, (str.Length - 1) - idx);
@@ -479,7 +482,7 @@ public static class SeedHelper
     public static decimal Pow(decimal x, int y)
     {
         decimal result = 1;
-        for (int i = 0; i < y; i++)
+        for (var i = 0; i < y; i++)
         {
             result *= x;
         }
@@ -501,17 +504,10 @@ public static class SeedHelper
         StartMode(GameMode.MirrorWorld, MirrorWorld);
     }
 
-#if TRUECOOP
-    public static void StartTrueCoOpMode()
-    {
-        StartMode(GameMode.TrueCoOp, TrueCoOp);
-    }
-#endif
-
     public static void StartMode(GameMode gameMode, string password)
     {
         if (SaveGameManager.activeSlot != null) { SaveGameManager.activeSlot.AddSeedToSecretSeeds(password); }
-        InputHelper.instance.AssignPlayer1LastActiveController();
+        GameInput.AssignPlayer1LastActiveController();
         SaveGameManager.instance.NewGame(gameMode);
         SaveGameManager.instance.Save();
         SaveGameManager.activeGame.password = password;

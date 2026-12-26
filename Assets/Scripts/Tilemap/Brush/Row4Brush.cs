@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using CreativeSpore.SuperTilemapEditor;
 
 public class Row4Brush : TilesetBrush
@@ -33,7 +31,7 @@ public class Row4Brush : TilesetBrush
         {
             var idx = GetIndexFromGrid(gridX, gridY);
 
-            TilesetBrush brush = Tileset.FindBrush(Tileset.GetBrushIdFromTileData(TileIds[idx]));
+            var brush = Tileset.FindBrush(Tileset.GetBrushIdFromTileData(TileIds[idx]));
             if (brush) { brush.GetSubtiles(tilemap, gridX, gridY, tileData); }
             if (brush && brush.IsAnimated())
             {
@@ -45,7 +43,7 @@ public class Row4Brush : TilesetBrush
 
     private int GetIndexFromGrid(int gridX, int gridY)
     {
-        int idx = 0;
+        var idx = 0;
 
         var g = gridX;
         if (Mathf.Abs(gridY) % 2 == 0) { g -= 2; }

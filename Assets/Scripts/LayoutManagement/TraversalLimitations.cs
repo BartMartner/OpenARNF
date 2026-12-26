@@ -1,8 +1,4 @@
-﻿using UnityEngine;
-using System.Collections;
-using System;
-using System.Linq;
-using System.Runtime.Serialization;
+﻿using System;
 using Newtonsoft.Json;
 using System.Text;
 
@@ -50,7 +46,7 @@ public class TraversalLimitations
 
     public bool CapabilitesSufficient(TraversalCapabilities capabilites, EnvironmentalEffect envEffect = EnvironmentalEffect.None)
     {
-        if(envEffect == EnvironmentalEffect.Underwater)
+        if(envEffect.HasFlag(EnvironmentalEffect.Underwater))
         {
             if(requiredJumpHeight > capabilites.waterJumpHeight)
             {
@@ -66,11 +62,10 @@ public class TraversalLimitations
 
         if (requiresElevatedSmallGaps && !capabilites.canTraverseElevatedSmallGaps) return false;
 
-        if (requiresGroundedSmallGaps && !capabilites.canTraverseGroundedSmallGaps) return false;
-
-        if (requiresShotIgnoresTerrain && !capabilites.shotIgnoresTerrain) return false;
-
-        if (requiresPhaseThroughWalls && !capabilites.canPhaseThroughWalls) return false;
+        foreach (var ability in GatedAbilities.inRollOrder)
+        {
+            if (this.Requires(ability) && !capabilites.Has(ability)) return false;
+        }
 
         if (!supportedDamageTypes.HasFlag(DamageType.Generic) && supportedDamageTypes != 0) //if supported damage type is nothing, assume this is a traversal path that doesn't require any damage type to traverse
         {
@@ -101,7 +96,7 @@ public class TraversalLimitations
             return true;
         }
 
-        if(requirements.requiredEnvironmentalResistance == EnvironmentalEffect.Underwater)
+        if(requirements.requiredEnvironmentalResistance.HasFlag(EnvironmentalEffect.Underwater))
         {
             if (requiredJumpHeight < requirements.minWaterJumpHeight || requiredJumpHeight > requirements.maxWaterJumpHeight)
             {
@@ -136,14 +131,9 @@ public class TraversalLimitations
             return false;
         }
 
-        bool damageMatch = requirements.requiredDamageType == 0 || supportedDamageTypes.HasFlag(requirements.requiredDamageType);
+        var damageMatch = requirements.requiredDamageType == 0 || supportedDamageTypes.HasFlag(requirements.requiredDamageType);
         //This should mean, if requireShotIgnoresTerrain is satisfied, damageMatch is unnecessary
-        if(!damageMatch && !(requiresShotIgnoresTerrain && requirements.supportsShotIgnoresTerrain))
-        {
-            return false;
-        }
-
-        return true;
+        return damageMatch || requiresShotIgnoresTerrain && requirements.supportsShotIgnoresTerrain;
     }
 
     public override string ToString()

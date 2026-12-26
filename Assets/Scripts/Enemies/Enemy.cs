@@ -1,9 +1,7 @@
 ﻿using UnityEngine;
-using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using Random = UnityEngine.Random;
 using UnityEngine.Events;
 
 public class Enemy : Damageable, ISpawnable, IPausable, IHasTeam
@@ -18,7 +16,9 @@ public class Enemy : Damageable, ISpawnable, IPausable, IHasTeam
     private List<IPausable> _pausables;
 
     private Team _team = Team.Enemy;
-    public Team team { get { return _team; } set { _team = value; } }
+    public Team team { get => _team;
+        set => _team = value;
+    }
     public bool isBoss { get; set; }
 
     protected override void Awake()

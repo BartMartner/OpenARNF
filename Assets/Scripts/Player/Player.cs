@@ -4,49 +4,67 @@ using UnityEngine;
 using System.Collections;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using UnityEngine.Events;
-using Rewired;
-using cPlayer = Rewired.Player;
-using Random = UnityEngine.Random;
 
-public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IReactsToStatusEffect, ILiquidSensitive
+[RequireComponent(typeof(PlayerMapTracker))]
+[RequireComponent(typeof(PlayerStats))]
+[RequireComponent(typeof(PlayerWallet))]
+[RequireComponent(typeof(PlayerRegen))]
+[RequireComponent(typeof(PlayerFollowers))]
+[RequireComponent(typeof(PlayerLookCamera))]
+[RequireComponent(typeof(PlayerSaveSync))]
+[RequireComponent(typeof(PlayerAiming))]
+[RequireComponent(typeof(PlayerAnimatorDriver))]
+[RequireComponent(typeof(PlayerWeaponWheel))]
+[RequireComponent(typeof(PlayerAttack))]
+[RequireComponent(typeof(PlayerPowers))]
+[RequireComponent(typeof(PlayerSpecialMoves))]
+[RequireComponent(typeof(PlayerItems))]
+public class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IReactsToStatusEffect
 {
-    public static Player instance;
+    private static readonly int MorphingIn = Animator.StringToHash("MorphingIn");
+    private static readonly int MorphingOut = Animator.StringToHash("MorphingOut");
+    private static readonly int Palette = Shader.PropertyToID("_Palette");
 
     private Team _team = Team.Player;
     public Team team
     {
-        get
-        {
-            return _team;
-        }
+        get => _team;
         set
         {
             _team = value;
-            projectileStats.team = value;
-            _originalProjectileStats.team = value;
+            _attack.SetProjectileTeam(value);
         }
     }
 
-    private bool _started;
-    public bool started { get { return _started; } }
+    /// <summary>When set, health and maxHealth read and write this pool instead of this player's own.</summary>
+    public SharedHealth sharedHealth { get; set; }
 
-    private float _xAxis;
-    private float _yAxis;
-    private float _absXAxis;
-    private float _absYAxis;
+    public override float health
+    {
+        get => sharedHealth != null ? sharedHealth.health : base.health;
+        set { if (sharedHealth != null) { sharedHealth.health = value; } else { base.health = value; } }
+    }
+
+    public override float maxHealth
+    {
+        get => sharedHealth != null ? sharedHealth.maxHealth : base.maxHealth;
+        set { if (sharedHealth != null) { sharedHealth.maxHealth = value; } else { base.maxHealth = value; } }
+    }
+
+    private bool _started;
+    public bool started => _started;
+
     public Direction facing = Direction.Right;
     private bool _changingFacing;
 
     public float maxSpeed = 9.25f;
-    private float _animatorRunSpeed = 8.25f;
-    public bool knockBack { get; protected set; }
-    public bool inAirFromKnockBack { get; protected set; }
-    private bool _allowKnockback = true;
-    protected Texture2D _originalPalette;
-    protected Texture2D _palette;
-    public Texture2D palette { get { return _palette; } }
+    private PlayerAnimatorDriver _animatorDriver;
+    internal bool knockBack { get; private set; }
+    public bool inAirFromKnockBack { get; private set; }
+    public bool allowKnockback { get; set; } = true;
+    private Texture2D _originalPalette;
+    private Texture2D _palette;
+    public Texture2D palette => _palette;
 
     [Header("Jumping")]
     public float maxJumpHeight = Constants.startingMaxJumpHeight;
@@ -54,191 +72,64 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
     public float timeToJumpApex = Constants.startingJumpTime;
     public float jumpTimeMod = 1;
     private float _gravity;
-    public float gravity { get { return _gravity; } }
+    public float gravity => _gravity;
     private float _maxJumpVelocity;
-    public float maxJumpVeloctiy { get { return _maxJumpVelocity; } }
+    public float maxJumpVeloctiy => _maxJumpVelocity;
     private float _minJumpVelocity;
-    public float minJumpVelocity { get { return _minJumpVelocity; } }
 
     private IEnumerator _headCheck;
 
-    public bool jumping;
-    public bool jumpInputOverride;
-    public bool canJump = true;
-    public bool canWallJump = false;
-    public string jumpString;
+    public bool jumping => _state is AirPState { rising: true };
+    public string jumpString => _confused ? "Attack" : "Jump";
     public AudioClip jumpSound;
     public AudioClip landingSound;
-    private float _airControlMod;
-    private bool _justLanded;
-    private bool _spinJumping;
-    private int _unGroundedFrames;
-    public bool spinJumping
-    {
-        get { return _spinJumping; }
-
-        set
-        {
-            if (value != _spinJumping)
-            {
-                _spinJumping = value;
-
-                if (_spinJumping)
-                {
-                    if (onSpinJumpStart != null) onSpinJumpStart();
-                }
-                else
-                {
-                    if (onSpinJumpEnd != null) onSpinJumpEnd();
-                }
-
-                if (!_spinJumping)
-                {
-                    var topDistance = controller2D.topDistance();
-                    var bottomDisance = controller2D.bottomDistance();
-
-                    var offset = controller2D.collisions.above ? controller2D.collisions.below ? Vector2.zero : -_spinJumpLandOffset : controller2D.collisions.below ? _spinJumpLandOffset : Vector2.zero;
-
-                    if ((topDistance + bottomDisance + _spinJumpBoundsSize.y < _originalSize.y) || controller2D.collisions.below && !CanStand(offset))
-                    {
-                        _crouching = true;
-                        animator.SetTrigger("CrouchImmediate");
-                        StartCoroutine(JustCrouched());
-                    }
-                }
-
-                SetCollisionBounds();
-            }
-        }
-    }
-    private Vector2 _spinJumpLandOffset;
+    public bool spinJumping => _state is SpinPState;
     public Action onSpinJumpStart;
     public Action onSpinJumpEnd;
-    public int maxAirJumps = 0;
-    public int currentAirJumps;
-    public List<TriggerableEvent> jumpEvents = new List<TriggerableEvent>();
+    public int maxAirJumps;
 
-    private Vector2 _spinJumpBoundsSize;
+    private bool mirrorMode { get; set; }
+    public bool gravityFlipped { get; private set; }
 
-    public bool mirrorMode { get; protected set; }  = false;
-    public bool gravityFlipped { get; protected set; }
-
-    [Header("Shooting")]
-    public ProjectileStats projectileStats;
-    private ProjectileStats _originalProjectileStats;
-    public AudioClip attackSound;
-    public AudioClip attackSoundX1p5;
-    public AudioClip attackSoundX2;
-    public int arcShots;
-    public float fireArc;
-    public int aiming;
-    public Transform shootPoint;
-    public Transform shootPointUp;
-    public Transform shootPointDown;
-    public Transform shootPointAngleUp;
-    public Transform shootPointAngleDown;
-    public Transform shootPointSpin;
-    public bool attacking;
+    private PlayerAiming _aiming;
+    private PlayerPowers _powers;
+    protected PlayerAttack _attack;
     /// <summary>
     /// Used to limit turning
     /// </summary>
-    private bool _justAttacked;
-    private float _timeSinceLastAttack;
-    public float attackDelay = 0.4f;
-    private Dictionary<float, AudioClip> _attackSounds;
-    private float _damageMultiplier = 1f;
-    public float damageMultiplier
-    {
-        get { return _damageMultiplier; }
-    }
+    public string attackString => _confused ? "Jump" : "Attack";
 
-    public string attackString
-    {
-        get { return _confused ? "Jump" : "Attack"; }
-    }
+    public bool crouching => _state is CrouchPState;
+    public bool justUncrouched => _state is StandPState { justUncrouched: true };
+    private static readonly BodyShape k_SpiderShape = new(new Vector2(0, -1f), new Vector2(0.75f, 0.9f));
+    private BodyShape _authoredShape;
+    /// <summary>The collider the player stands and falls with, unless a state changes it.</summary>
+    public BodyShape bodyShape => spiderForm ? k_SpiderShape : _authoredShape;
 
-    private float _timeSinceLastBolt;
-    public bool boltAttacking;
-    public Action<ProjectileStats, AimingInfo, int, float> onBolt;
+    protected PlayerItems _items;
 
-    [Header("Crouching")]
-    private bool _crouching;
-    public bool crouching
-    {
-        get { return _crouching; }
-
-        set
-        {
-            _crouching = value;
-            SetCollisionBounds();
-        }
-    }
-    private bool _justCrouched;
-    public bool justUncrouched { get; protected set; }
-    private bool _crouchAxis;
-    public bool crouchAxis { get { return _crouchAxis; } }
-    private Vector2 _originalSize;
-    private Vector2 _originalCenter;
-    private Vector2 _crouchCenter;
-    private Vector2 _crouchBoundsSize;
-
-    [Header("Items")]
-
-    /// <summary>
-    /// Items currently possessed by the player not including activated items.
-    /// </summary>
-    public List<MajorItem> itemsPossessed = new List<MajorItem>();
-
-    /// <summary>
-    /// Items that have had their effect applied to the player. Used to avoid reapplying pick-up effects
-    /// </summary>
-    protected HashSet<MajorItem> _itemsApplied = new HashSet<MajorItem>();
-    protected HashSet<MajorItem> _listenersApplied = new HashSet<MajorItem>();
-    public Action onCollectItem;
-
-    [Header("ActivatedItems")]
-    public PlayerActivatedItem activatedItem;
+    private PlayerState _state;
 
     [Header("SpecialMovement")]
-    protected PlayerSpecialMovement _activeSpecialMove;
-    public PlayerSpecialMovement activeSpecialMove { get { return _activeSpecialMove; } }
-    public List<PlayerSpecialMovement> specialMoves = new List<PlayerSpecialMovement>();
+    protected PlayerSpecialMoves _specialMoves;
 
-    [Header("Fatigue")]
-    public bool fatigued;
-    private float _fatigueAmount;
-    private IEnumerator _fatigueCoroutine;
+    public bool fatigued => _state is FatiguePState;
 
     [Header("EnergyWeapons")]
-    public List<PlayerEnergyWeapon> energyWeapons = new List<PlayerEnergyWeapon>();
-    public Action onSelectedWeaponChanged;
-    public AudioClip weaponFail;
-    public PlayerEnergyWeapon selectedEnergyWeapon { get { return _selectedEnergyWeapon; } }
-    protected PlayerEnergyWeapon _selectedEnergyWeapon;
-    protected int _selectedEnergyWeaponIndex;
+    protected PlayerWeaponWheel _weaponWheel;
 
     [Header("Hovering")]
     public bool canHover;
     public ParticleSystem hoverParticles;
     public AudioSource hoverSound;
-    public bool hoverJumping;
-    private float _hoverTimer;
     private float _localHoverX;
     //How long the player can hold jump and still get the hover effect
-    public float hoverMaxVelocity = 0;
-    public float hoverTime = 0f;
-    private Vector3 _jetPackHoverParticlePosition = new Vector3(-0.46f, 0, 0);
-    private Vector3 _hoverBootsHoverParticlePosition = new Vector3(0.0625f, -0.9375f, 0);
+    public float hoverMaxVelocity;
+    public float hoverTime;
+    private readonly Vector3 _jetPackHoverParticlePosition = new(-0.46f, 0, 0);
+    private readonly Vector3 _hoverBootsHoverParticlePosition = new(0.0625f, -0.9375f, 0);
 
     [Header("Charging")]
-    public bool canCharge;
-    public AudioSource chargingSound;
-    public Animator chargingFX;
-    private Color _chargeColor = Constants.blasterGreen;
-    private float _maxChargeDamage = 3f;
-    private float _maxChargeSize = 2;
-    private float _chargeTime = 1.75f;
-    private bool _charging;
 
     [Header("Conditions")]
     [Tooltip("uxInvincible is used to make the player temporarily invincible. It won't override invincibility granted by items or vice versa")]
@@ -248,224 +139,111 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
     private bool _confused;
     public bool confused
     {
-        get { return _confused; }
+        get => _confused;
         set
         {
-            bool immune = environmentalResistances.HasFlag(EnvironmentalEffect.Confusion);
-            if (value != _confused || immune && _confused)
-            {
-                _confused = immune ? false : value;
+            var immune = environmentalResistances.HasFlag(EnvironmentalEffect.Confusion);
+            if (value == _confused && (!immune || !_confused)) return;
+            _confused = !immune && value;
 
-                if (mainCamera) { mainCamera.SetGlitch(_confused); }
-                if (MusicController.instance) { MusicController.instance.SetPitch(_confused ? 0.5f : 1f); }
-            }
+            if (mainCamera) { mainCamera.SetGlitch(_confused); }
+            if (MusicController.instance) { MusicController.instance.SetPitch(_confused ? 0.5f : 1f); }
         }
     }    
 
-    [Header("Currency")]
-    public int grayScrap;
-    public int redScrap;
-    public int greenScrap;
-    public int blueScrap;
-    public int totalSpecialScrap { get { return redScrap + greenScrap + blueScrap; } }
+    [Header("Currency")] 
+    private PlayerWallet _wallet;
 
-    [Header("BaseStats")]
-
-    //Health
-    private float _baseMaxHealth;
-    protected float _startingHealth = Constants.startingHealth;
-    public int healthUps;
-    public float bonusRegenerationRate;
-    public float regenerationRate;
-    private float _regenationCounter;
-    private float _itemHealthMultiplier = 1;
-
+    [Header("BaseStats")] 
+    protected PlayerStats _stats;
     //Energy
     public float energy;
     public float maxEnergy;
-    private float _baseMaxEnergy;
-    protected float _startingEnergy = Constants.startingEnergy;
-    public int energyUps;
-    public float bonusEnergyRegenRate;
-    private float _bonusEnergyRegenCounter;
-    public float itemEnergyRegenRate;
-    private float _itemEnergyRegenCounter;
-    private float _energyRegenCounter;
-    private float _energyRegenTime = 5f;
-    private float _energyRegenTimeMod = 1f;
-    private float _itemEnergyMultiplier = 1;
-    private bool _weaponWheelToggle;
-
-    //Damage
-    private float _baseDamage = 3.5f;
-    public int damageUps;
-    private float _baseExplosionDamage = 0f;
-    private float _bonusDamage;
-    public float bonusDamage
-    {
-        get { return _bonusDamage; }
-        set
-        {
-            _bonusDamage = value;
-            CalculateDamage();
-        }
-    }
-    private float _itemDamageMultiplier = 1;
-
-    //Attack
-    private float _baseAttackDelay;
-    public int attackUps;
-    private int _bonusAttack;
-    public int bonusAttack
-    {
-        get { return _bonusAttack; }
-        set
-        {
-            _bonusAttack = value;
-            CalculateAttackDelay();
-        }
-    }
-
-    private Action<Enemy> _onKillEnemy;
-
-    //Speed
-    private float _baseMaxSpeed;
-    public int speedUps;
-    private float _bonusSpeed;
-    public float bonusSpeed
-    {
-        get { return _bonusSpeed; }
-        set
-        {
-            _bonusSpeed = value;
-            CalculateMaxSpeed();
-        }
-    }
-    public float speedRatio;
-
-    //Projectile Speed
-    private float _baseProjectileSpeed = 16;
-    public float baseProjectileSpeed { get { return _baseProjectileSpeed; } }
-    public int shotSpeedUps;
-    private float _shotSpeedModifier;
-    public float shotSpeedModifier { get { return _shotSpeedModifier; } }
-    private float _bonusShotSpeed;
-    public float bonusShotSpeed
-    {
-        get { return _bonusShotSpeed; }
-        set
-        {
-            _bonusShotSpeed = value;
-            CalculateShotSpeed();
-        }
-    }
-    public bool rotaryShot { get; private set; }
-    private int _rotaryShotCount;
-
-    //Projectile Size
-    private float _baseProjectileSizeMod = 1;
-    private float _bonusProjectileSizeMod;
-    public float bonusShotSizeMod
-    {
-        get { return _bonusProjectileSizeMod; }
-        set
-        {
-            _bonusProjectileSizeMod = value;
-            CalculateShotSpeed();
-        }
-    }
-    private float _itemShotSizeMultiplier = 1;
-
-    public Action onSetStats;
 
     //Input
-    private int _playerId = 0;
+    private int _playerId;
+    /// <summary>Whose save data is this player's: their own if players have their own, otherwise the save's only player.</summary>
+    public int saveId => GameRules.current.playersHaveOwnSaveData ? _playerId : 0;
+
+    /// <summary>Whether a menu has this player; in true co-op the other player keeps playing.</summary>
+    public bool inMenu => (NPCDialogueManager.instance && NPCDialogueManager.instance.InDialogue(this)) ||
+                          (Automap.Of(this) is { gridSelectMode: true });
+
     public int playerId
     {
-        get { return _playerId; }
+        get => _playerId;
         set
         {
             _playerId = value;
-            _controller = ReInput.players.GetPlayer(_playerId);
+            _controller = GameInput.GetPlayer(_playerId);
         }
     }
 
-    private cPlayer _controller;
-    public cPlayer controller
+    private IPlayerInput _controller;
+    public IPlayerInput controller
     {
-        get { return _controller; }
-        set { _controller = controller; }
+        get => _controller;
+        set => _controller = value;
     }
 
     [Header("Other")]
-    public Dictionary<MajorItem, Action> itemHurtActions = new Dictionary<MajorItem, Action>();
-    public List<SuitBurst> hurtBursts = new List<SuitBurst>();
-    new public SpriteRenderer light;
+    public SpriteRenderer light;
     public Sprite light100;
     public Sprite light200;
     public Sprite light400;
-    private float _playTime;
-    public float playTime { get { return _playTime; } }
-    public float pickUpRangeBonus = 0;
+    public float pickUpRangeBonus;
     public Action onRespawn;
     public Action onResetAnimatorAndCollision;
 
-    public bool lowFriction;
-    public bool morphing { get; protected set; }
-    public bool spiderForm { get; protected set; }
-    public float spiderFormSpeed = 4.25f;
+    public bool morphing { get; private set; }
+    public bool spiderForm { get; private set; }
     public DropType forceDropType;
 
-    public Transform helmPoint;
 
     [HideInInspector]
-    public List<LatchOnPlayer> attachedLatchers = new List<LatchOnPlayer>();
-
-    private bool _allRevealed;
+    public List<LatchOnPlayer> attachedLatchers = new();
     
-    public bool artificeMode { get; protected set; }
 
-    public override Vector3 position
-    {
-        get { return spiderForm ? transform.position + (gravityFlipped ? Vector3.up : Vector3.down) : transform.position; }
-    }
+    public override Vector3 position => spiderForm ? transform.position + (gravityFlipped ? Vector3.up : Vector3.down) : transform.position;
 
     public bool teleporting;
 
     [EnumFlags]
     public EnvironmentalEffect environmentalResistances;
     private BoxCollider2D _boxCollider2D;
-    public BoxCollider2D boxCollider2D { get { return _boxCollider2D; } }
+    public BoxCollider2D boxCollider2D => _boxCollider2D;
 
-    public Vector2 gridPosition;
-    private Vector2 _lastGridPosition;
+    private PlayerMapTracker _mapTracker;
     //Maybe this should be on the camera? Co-op...
-    public Action onGridPositionChanged;
+
+    private PlayerRegen _regen;
 
     private Material _defaultMaterial;
+    public Material defaultMaterial => _defaultMaterial;
     private Material _material;
     public Material material
     {
-        get { return _material; }
+        get => _material;
         set
         {
             _material = value;
-            _originalPalette = _material.GetTexture("_Palette") as Texture2D;
+            _originalPalette = _material.GetTexture(Palette) as Texture2D;
         }
     }
 
     [HideInInspector]
     public Controller2D controller2D;
-    public bool grounded
-    {
-        get { return controller2D.bottomEdge.touching; }
+    public bool grounded => controller2D.bottomEdge.touching;
+
+    public Vector2 velocity { get => _state.velocity;
+        set => _state.velocity = value;
     }
-
-    private Vector2 _velocity;
-    public Vector2 velocity { get { return _velocity; } set { _velocity = value; } }
+    
+    internal float minJumpVelocity => _minJumpVelocity;
+    internal bool justLanded => _state is GroundedPState { justLanded: true };
+    internal float hoverParticleX => _localHoverX;
+    
     public AudioSource loopingAudio;
-
-    private PlayerSpriteMaker _playerSpriteMaker;
 
     public GameObject playerDeathParticle;
 
@@ -475,25 +253,19 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
     public bool lastSafeGravity;
 
     [Header("Followers")]
-    public List<Follower> followers = new List<Follower>();
-    public int orbitalFollowerCount;
-    public int trailFollowerCount;
-    public int nanobotsPerSpawn = 2;
-    public float blessingTimeMod = 1f;
-    private List<Nanobot> _nanobots = new List<Nanobot>();
-    public List<Nanobot> nanobots { get { return _nanobots; } }
-    private int _nanobotReserve;
-
+    protected PlayerFollowers _followerGroup;
     [Header("Camera")]
     public MainCamera mainCamera;
-    public float _lookTimer;
+
+    private PlayerLookCamera _lookCamera;
+    private PlayerSaveSync _saveSync;
+
+    //stored so the -= in OnDestroy and SaveGameManager matches the += made in Start
 
     public TraversalCapabilities traversalCapabilities;
-    private float _offScreenTime;
 
     private float _lastEnergy;
-    private bool _lockPosition;
-    private float _mapCompletion;
+    
     public bool paused { get; private set; }
 
 #if ARCADE
@@ -518,23 +290,47 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
     {
         base.Awake();
 
-        instance = this;
+        if (PlayerManager.instance) { PlayerManager.instance.AddPlayer(this); }
+        _controller = GameInput.GetPlayer(_playerId);
+        //each of these resolves what it needs in its own Awake, so there is no order to get wrong
+        _mapTracker = GetComponent<PlayerMapTracker>();
+        _stats = GetComponent<PlayerStats>();
+        _wallet = GetComponent<PlayerWallet>();
+        _regen = GetComponent<PlayerRegen>();
+        _followerGroup = GetComponent<PlayerFollowers>();
+        _lookCamera = GetComponent<PlayerLookCamera>();
+        _saveSync = GetComponent<PlayerSaveSync>();
+        _aiming = GetComponent<PlayerAiming>();
+        _specialMoves = GetComponent<PlayerSpecialMoves>();
+        _powers = GetComponent<PlayerPowers>();
+        _attack = GetComponent<PlayerAttack>();
+        _animatorDriver = GetComponent<PlayerAnimatorDriver>();
+        _weaponWheel = GetComponent<PlayerWeaponWheel>();
+        _items = GetComponent<PlayerItems>();
+        
+        //selecting a weapon restarts the attack timer
+        _weaponWheel.onSelectedWeaponChanged += () => _attack.ResetAttackTimer();
         controller2D = GetComponentInChildren<Controller2D>();
         _boxCollider2D = GetComponent<BoxCollider2D>();
-        _originalSize = _boxCollider2D.size;
-        _originalCenter = _boxCollider2D.offset;
-        _crouchCenter = new Vector2(_originalCenter.x, -0.5f);
-        _crouchBoundsSize = new Vector2(_originalSize.x, 2);
-        _spinJumpBoundsSize = new Vector2(_originalSize.x, 1.75f);
-        _spinJumpLandOffset = new Vector2(0, (_originalSize.y - _spinJumpBoundsSize.y) * 0.5f - _originalCenter.y);
-        _playerSpriteMaker = GetComponent<PlayerSpriteMaker>();
-        _originalProjectileStats = new ProjectileStats(projectileStats);
-        _attackSounds = new Dictionary<float, AudioClip>() { { 1, attackSound } };
+        _authoredShape = new BodyShape(_boxCollider2D.offset, _boxCollider2D.size);
         _originalPalette = Resources.Load<Texture2D>("Palettes/Player/PlayerPalette");
         _palette = _originalPalette;
-        _controller = ReInput.players.GetPlayer(_playerId);
+        SetState(new AirPState());
+    }
 
-        if (!mainCamera) { mainCamera = MainCamera.instance; }
+    public void SetState(PlayerState next)
+    {
+        var previous = _state;
+        previous?.Exit(next);
+        _state = next;
+        _state.OnEnter(this, previous);
+    }
+
+    /// <summary>Throws the player upward at <paramref name="velocityY"/>, to full height for up to <paramref name="uncuttableTime"/>.</summary>
+    public void Launch(float velocityY, float uncuttableTime, bool resetAirJumps)
+    {
+        var takeoff = new Takeoff { velocityY = velocityY, uncuttableTime = uncuttableTime, airJumps = resetAirJumps ? 0 : null };
+        SetState(spinJumping ? new SpinPState(takeoff) : new AirPState(takeoff));
     }
 
     protected override void Start()
@@ -542,69 +338,37 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
         base.Start();
 
         aegisTime = 0.92f;
-        _baseDamage = Constants.startingDamage;
-        _baseMaxEnergy = _startingEnergy;
-        _baseMaxHealth = _startingHealth;
-        _baseMaxSpeed = Constants.startingMaxSpeed;
-        _baseAttackDelay = Constants.startingAttackDelay;
-        _baseProjectileSpeed = Constants.startingProjectileSpeed;
+        if (!mainCamera) { Debug.LogError(name + " has no camera."); }
 
         if (SaveGameManager.activeGame != null && !DeathmatchManager.instance)
         {
             var activeGame = SaveGameManager.activeGame;
-            _itemsApplied = new HashSet<MajorItem>(activeGame.itemsApplied);
-            itemsPossessed = activeGame.itemsPossessed.ToList();
+            _saveSync.Load(activeGame);
 
-            if (activeGame.currentActivatedItem != 0)
-            {
-                activatedItem = Instantiate(Resources.Load("ActivatedItems/" + activeGame.currentActivatedItem.ToString())) as PlayerActivatedItem;
-                activatedItem.Initialize(this);
-            }
-
-            healthUps = activeGame.healthUpsCollected;
-            energyUps = activeGame.energyUpsCollected;
-            speedUps = activeGame.speedUpsCollected;
-            attackUps = activeGame.attackUpsCollected;
-            damageUps = activeGame.damageUpsCollected;
-            shotSpeedUps = activeGame.shotSpeedUpsCollected;
-
-            health = activeGame.playerHealth;
-            energy = activeGame.playerEnergy;
-            grayScrap = activeGame.grayScrap;
-            redScrap = activeGame.redScrap;
-            greenScrap = activeGame.greenScrap;
-            blueScrap = activeGame.blueScrap;
-
-            _playTime = SaveGameManager.activeGame.playTime;
-            SaveGameManager.instance.onSave += OnSave;
+            _saveSync.StartSaving();
 
             if (activeGame.gameMode == GameMode.MirrorWorld)
             {
                 mirrorMode = true;
                 gravityFlipped = mirrorMode;
-                CollectMajorItem(MajorItem.ViridianShell, false);
+                _items.CollectMajorItem(MajorItem.ViridianShell, false);
             }
 
-            MatchItems();
+            _items.MatchItems();
 
-            for (int i = 0; i < activeGame.nanobots; i++)
+            for (var i = 0; i < _saveSync.SavedNanobots(activeGame); i++)
             {
-                SpawnNanobot(transform.position, true);
+                _followerGroup.SpawnNanobot(transform.position, true);
             }
         }
         else
         {
-            MatchItems();
+            _items.MatchItems();
             health = maxHealth;
             energy = maxEnergy;
-
-            grayScrap = 25;
-            redScrap = 5;
-            greenScrap = 5;
-            blueScrap = 5;
         }
 
-        onCollectItem += OnCollectItem;
+        _items.onCollectItem += OnCollectItem;
 
         if (mainRenderer && _material)
         {
@@ -616,7 +380,6 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
         }
 
         _defaultMaterial = _material;
-        onGridPositionChanged += RefreshMapCompletion;
         _started = true;
     }
 
@@ -630,347 +393,60 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
         }
     }
 
-    public void OnSave()
-    {
-        var activeGame = SaveGameManager.activeGame;
-        if (activeGame != null)
-        {
-            if (state == DamageableState.Alive)
-            {
-                activeGame.playerHealth = health;
-                activeGame.playerEnergy = energy;
-            }
-
-            activeGame.healthUpsCollected = healthUps;
-            activeGame.energyUpsCollected = energyUps;
-            activeGame.damageUpsCollected = damageUps;
-            activeGame.attackUpsCollected = attackUps;
-            activeGame.speedUpsCollected = speedUps;
-            activeGame.shotSpeedUpsCollected = shotSpeedUps;
-            activeGame.nanobots = _nanobots.Count;
-
-            activeGame.grayScrap = grayScrap;
-            activeGame.redScrap = redScrap;
-            activeGame.greenScrap = greenScrap;
-            activeGame.blueScrap = blueScrap;
-            activeGame.playTime = _playTime;
-        }
-    }
-
-    public void OnDestroy()
-    {
-        if (SaveGameManager.instance)
-        {
-            SaveGameManager.instance.onSave -= OnSave;
-        }
-
-        if (LayoutManager.instance)
-        {
-            LayoutManager.instance.onTransitionComplete -= ShuffleStats;
-        }
-
-        foreach (var f in followers) { if (f) { Destroy(f.gameObject); } }
-        foreach (var e in energyWeapons) { Destroy(e); }
-        foreach (var a in specialMoves) { Destroy(a); }
-        foreach (var e in jumpEvents) { Destroy(e); }
-    }
-
     public void CalculateJump()
     {
         var modTimeToJumpApex = timeToJumpApex * jumpTimeMod;
 
         //Makees it difficult to jump out of water with dive shell
-        if (LayoutManager.instance && LayoutManager.instance.currentRoom != null &&
-            LayoutManager.instance.currentRoom.roomAbstract != null &&
-            LayoutManager.instance.currentRoom.roomAbstract.environmentalEffect.HasFlag(EnvironmentalEffect.Underwater) &&
-            itemsPossessed.Contains(MajorItem.DiveShell))
+        var room = LayoutManager.instance ? LayoutManager.instance.RoomFor(this) : null;
+        if (room && room.roomAbstract != null &&
+            room.roomAbstract.environmentalEffect.HasFlag(EnvironmentalEffect.Underwater) &&
+            _items.itemsPossessed.Contains(MajorItem.DiveShell))
         {
             modTimeToJumpApex *= 1.333f;
         }
 
+        (_gravity, _maxJumpVelocity, _minJumpVelocity) =
+            ComputeJump(maxJumpHeight, minJumpHeight, modTimeToJumpApex, spiderForm, gravityFlipped);
+    }
+
+    /// <summary>
+    /// Jump physics from the authored heights. Spider form scales both the height and the time to
+    /// apex by the same factor, which is why it is not simply a slower jump.
+    /// </summary>
+    public static (float gravity, float maxJumpVelocity, float minJumpVelocity) ComputeJump(
+        float maxJumpHeight, float minJumpHeight, float modTimeToJumpApex, bool spiderForm,
+        bool gravityFlipped)
+    {
+        float gravity, maxJumpVelocity, minJumpVelocity;
+
         if (spiderForm)
         {
             var spiderJumpMod = 0.675f;
-            _gravity = -(maxJumpHeight * 2 * spiderJumpMod) / Mathf.Pow(modTimeToJumpApex * spiderJumpMod, 2);
-            _maxJumpVelocity = Mathf.Abs(_gravity) * modTimeToJumpApex * spiderJumpMod;
-            _minJumpVelocity = Mathf.Sqrt(2 * Mathf.Abs(_gravity) * (minJumpHeight * spiderJumpMod));
+            gravity = -(maxJumpHeight * 2 * spiderJumpMod) / Mathf.Pow(modTimeToJumpApex * spiderJumpMod, 2);
+            maxJumpVelocity = Mathf.Abs(gravity) * modTimeToJumpApex * spiderJumpMod;
+            minJumpVelocity = Mathf.Sqrt(2 * Mathf.Abs(gravity) * (minJumpHeight * spiderJumpMod));
         }
         else
         {
-            _gravity = -(2 * maxJumpHeight) / Mathf.Pow(modTimeToJumpApex, 2);
-            _maxJumpVelocity = Mathf.Abs(_gravity) * modTimeToJumpApex;
-            _minJumpVelocity = Mathf.Sqrt(2 * Mathf.Abs(_gravity) * minJumpHeight);
+            gravity = -(2 * maxJumpHeight) / Mathf.Pow(modTimeToJumpApex, 2);
+            maxJumpVelocity = Mathf.Abs(gravity) * modTimeToJumpApex;
+            minJumpVelocity = Mathf.Sqrt(2 * Mathf.Abs(gravity) * minJumpHeight);
         }
 
         if (gravityFlipped)
         {
-            _gravity *= -1;
-            _maxJumpVelocity *= -1;
-            _minJumpVelocity *= -1;
-        }
-    }
-
-    public void CalculateMaxHealthAndEnergy(bool fireCallback = true)
-    {
-        maxHealth = Mathf.Clamp(_baseMaxHealth + healthUps * Constants.healthTankAmount, 1, 999) * _itemHealthMultiplier;
-        maxEnergy = Mathf.Clamp(_baseMaxEnergy + energyUps * Constants.energyModuleAmount, 1, 999) * _itemEnergyMultiplier;
-        health = Mathf.Clamp(health, 0, maxHealth);
-        energy = Mathf.Clamp(energy, 0, maxEnergy);
-
-        if (fireCallback && onSetStats != null)
-        {
-            onSetStats();
+            gravity *= -1;
+            maxJumpVelocity *= -1;
+            minJumpVelocity *= -1;
         }
 
-        if (maxHealth >= 20) AchievementManager.instance.TryEarnAchievement(AchievementID.PowerShield);
-    }
-
-    public void CalculateMaxSpeed(bool fireCallback = true)
-    {
-        if (spiderForm)
-        {
-            maxSpeed = _baseMaxSpeed * 1.25f + speedUps * Constants.speedModuleAmount;
-        }
-        else
-        {
-            maxSpeed = _baseMaxSpeed + speedUps * Constants.speedModuleAmount;
-        }
-
-        if (_empireHelm) { maxSpeed += Mathf.Lerp(0, 3, _mapCompletion); }
-
-        if (artificeMode)
-        {
-            maxSpeed += greenScrap * Constants.speedModuleAmount;
-        }
-
-        maxSpeed += _bonusSpeed;
-
-        if (_energyBoots)
-        {
-            float max, delta;
-            delta = (energy / maxEnergy);
-            max = maxEnergy / 3f;
-            maxSpeed += Mathf.Lerp(0, max, delta);
-        }
-
-        maxSpeed = Mathf.Clamp(maxSpeed, 1, 34);
-
-        speedRatio = maxSpeed / Constants.startingMaxSpeed;
-
-        if (maxSpeed >= 17) { AchievementManager.instance.TryEarnAchievement(AchievementID.BuzzsawShell); }
-
-        if (fireCallback && onSetStats != null)
-        {
-            onSetStats();
-        }
-    }
-
-    public void CalculateShotSpeed(bool fireCallback = true)
-    {
-        _shotSpeedModifier = shotSpeedUps * 1.5f;
-        var speed = Mathf.Clamp(_baseProjectileSpeed + shotSpeedModifier + _bonusShotSpeed, 0.05f, 99);
-
-        if (_empireHelm) { speed += Mathf.Lerp(0, 3, _mapCompletion); }
-
-        if (_healthBooster)
-        {
-            float max, delta;
-            if (artificeMode)
-            {
-                delta = (grayScrap / 99);
-                max = delta * 8;
-            }
-            else
-            {
-                delta = (health / maxHealth);
-                max = maxHealth / 4f;
-            }
-            speed += Mathf.Lerp(0, max, delta);
-        }
-
-        projectileStats.speed = speed;
-
-        if (projectileStats.speed >= 22 && AchievementManager.instance)
-        {
-            AchievementManager.instance.TryEarnAchievement(AchievementID.Phaserang);
-        }
-
-        if (fireCallback && onSetStats != null)
-        {
-            onSetStats();
-        }
-    }
-
-    public void CalculateShotSize(bool fireCallback = true)
-    {
-        var sizeMod = _baseProjectileSizeMod + _bonusProjectileSizeMod;
-
-        if (_blackKey)
-        {
-            var healthDelta = 1 - (health / maxHealth);
-            sizeMod += Mathf.Lerp(0, 2, healthDelta);
-        }
-
-        if (_scrapBooster)
-        {
-            var scrapDelta = (grayScrap / 99f);
-            sizeMod += Mathf.Lerp(0, 2, scrapDelta);
-        }
-
-        projectileStats.size = 1 * sizeMod * _itemShotSizeMultiplier;
-
-        if (fireCallback && onSetStats != null)
-        {
-            onSetStats();
-        }
-    }
-
-    public void CalculateDamage(bool fireCallback = true)
-    {
-        float damage = _baseDamage;
-        if (artificeMode)
-        {
-            _damageMultiplier = Mathf.Clamp(1 + Constants.damageModuleMultiplier * (damageUps + redScrap), 0.1f, 99);
-            damage += Constants.damageModuleBonus * (damageUps + redScrap);
-        }
-        else
-        {
-            _damageMultiplier = Mathf.Clamp(1 + Constants.damageModuleMultiplier * damageUps, 0.1f, 99);
-            damage += Constants.damageModuleBonus * damageUps;
-        }
-
-        damage += _bonusDamage;
-
-        if (_empireHelm) { damage += Mathf.Lerp(0, 3, _mapCompletion); }
-
-        if (_blackKey)
-        {
-            var healthDelta = 1 - (health/maxHealth);
-            _damageMultiplier += Mathf.Lerp(0,1, healthDelta);
-            damage += Mathf.Lerp(0,8,healthDelta);
-        }
-
-        if (_scrapBooster)
-        {
-            var scrapDelta = (grayScrap / 99f);
-            _damageMultiplier += Mathf.Lerp(0, 1, scrapDelta);
-            damage += Mathf.Lerp(0, 8, scrapDelta);
-        }
-
-        projectileStats.damage = Mathf.Clamp(damage * _itemDamageMultiplier, 0.1f, 999);
-        projectileStats.explosionDamage = _baseExplosionDamage * damageMultiplier;
-
-        if(projectileStats.damage >= 8 && AchievementManager.instance)
-        {
-            if(projectileStats.damageType.HasFlag(DamageType.Explosive))
-            {
-                AchievementManager.instance.TryEarnAchievement(AchievementID.Kaboomerang);
-            }
-        }
-
-        if (fireCallback && onSetStats != null)
-        {
-            onSetStats();
-        }
-    }
-
-    public void CalculateAllStats()
-    {
-        CalculateMaxHealthAndEnergy(false);
-        CalculateAttackDelay(false);
-        CalculateMaxSpeed(false);
-        CalculateJump();
-        CalculateDamage(false);
-        CalculateShotSpeed(false);
-        CalculateShotSize(false);
-
-        if (onSetStats != null)
-        {
-            onSetStats();
-        }
-    }
-
-    public void ShuffleStats()
-    {
-        var healthPercent = health / maxHealth;
-        var energyPercent = energy / maxEnergy;
-        var allCollected = damageUps + attackUps + shotSpeedUps + healthUps + energyUps + speedUps;
-        var unEventSplit = Constants.UnevenSplit(allCollected, 6, new MicrosoftRandom());
-        damageUps = unEventSplit[0];
-        attackUps = unEventSplit[1];
-        shotSpeedUps = unEventSplit[2];
-        healthUps = unEventSplit[3];
-        energyUps = unEventSplit[4];
-        speedUps = unEventSplit[5];
-
-        StartMultiColorFlash(0.2f, Constants.moduleColors.Values.ToArray(), 0.5f, true);
-
-        CalculateMaxHealthAndEnergy(false);
-        health = maxHealth * healthPercent;
-        energy = maxEnergy * energyPercent;
-
-        CalculateAllStats();
-    }
-
-    public void CalculateAttackDelay(bool fireCallback = true)
-    {
-        attackDelay = _baseAttackDelay;
-        var chargeMod = 1f;
-        var attackUps = artificeMode ? this.attackUps + blueScrap : this.attackUps;
-        attackUps += _bonusAttack;
-
-        if (_empireHelm) { attackUps += Mathf.RoundToInt(Mathf.Lerp(0, 3, _mapCompletion)); }
-
-        if (_healthBooster)
-        {
-            float max, delta;
-            if (artificeMode)
-            {
-                delta = (grayScrap / 99);
-                max = delta * 8;
-            }
-            else
-            {
-                delta = (health / maxHealth);
-                max = maxHealth / 4f;
-            }
-            attackUps += (int)Mathf.Lerp(0, max, delta);
-        }
-
-        for (int i = 0; i < Mathf.Abs(attackUps); i++)
-        {
-            if (attackUps > 0)
-            {
-                attackDelay *= 0.88f;
-                chargeMod *= 0.88f;
-            }
-            else
-            {
-                attackDelay /= 0.88f;
-                chargeMod /= 0.88f;
-            }
-        }
-
-        attackDelay = Mathf.Clamp(attackDelay, 0.05f, 10);
-        _chargeTime = 1.75f * chargeMod;
-
-        if (attackDelay < 0.2 && AchievementManager.instance)
-        {
-            if (projectileStats.damageType.HasFlag(DamageType.Fire))
-            {
-                AchievementManager.instance.TryEarnAchievement(AchievementID.HellfireCannon);
-            }
-        }
-
-        if (fireCallback && onSetStats != null)
-        {
-            onSetStats();
-        }
+        return (gravity, maxJumpVelocity, minJumpVelocity);
     }
 
     public float GetYAxis()
     {
-        if(_weaponWheelToggle) { return 0; }
+        if(_weaponWheel.wheelToggle) { return 0; }
         var yAxis = controller.GetAxis("Vertical") * (gravityFlipped ? -1 : 1);
         if (mirrorMode) { yAxis *= -1; }
         return confused ? -yAxis : yAxis;
@@ -978,83 +454,55 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
 
     public float GetXAxis()
     {
-        if (_weaponWheelToggle) { return 0; }
+        if (_weaponWheel.wheelToggle) { return 0; }
         var xAxis = controller.GetAxis("Horizontal");
         return confused ? -xAxis : xAxis;
     }
 
     protected override void UpdateAlive()
     {
-        if (PlayerManager.instance.trueCoOp && this != PlayerManager.instance.player1)
-        {
-            if (!_renderers[0].isVisible)
-            {
-                _offScreenTime += Time.deltaTime;
-                if (_offScreenTime > 1f)
-                {
-                    TeleportToPlayer(PlayerManager.instance.player1);
-                }
-            }
-            else
-            {
-                _offScreenTime = 0;
-            }
-        }
-
-        if (!flashing && tempStatMods.Count > 0)
-        {
-            if (_currentModFlash >= tempStatMods.Count) { _currentModFlash = 0; }
-            var currentMod = tempStatMods[_currentModFlash];
-            if (currentMod.rank > 0) { StartFlash(1, 0.5f, currentMod.flashColor, 0.25f, true); }
-            _currentModFlash++;
-        }
+        _powers.TickModFlash();
 
         if (energy < 0) { energy = 0; }
 
-        if (_energyBoots)
+        if (_items.energyBoots)
         {
-            if (energy != _lastEnergy) { CalculateMaxSpeed(); }
+            if (!Mathf.Approximately(energy, _lastEnergy)) { _stats.CalculateMaxSpeed(); }
             _lastEnergy = energy;
         }
 
-        if (artificeMode)
+        if (_items.artificeMode)
         {
             health = maxHealth;
-            if (grayScrap <= 0 && !(invincible || uxInvincible)) { StartDeath(); }
+            if (_wallet.grayScrap <= 0 && !(invincible || uxInvincible)) { StartDeath(); }
         }
         else
         {
             base.UpdateAlive();
         }
 
-        _playTime += Time.deltaTime;
-
         if (Time.timeScale == 0)
         {
             return;
         }
 
-        if (fatigued || paralyzed)
+        if (paralyzed)
         {
             JustGravity();
-            if (_fatigueCoroutine == null)
-            {
-                _fatigueCoroutine = FatigueCoroutine();
-                StartCoroutine(_fatigueCoroutine);
-            }
+            return;
+        }
+        
+        if (_state.incapacitated)
+        {
+            _state.Update();
             return;
         }
 
-        if (NPCDialogueManager.instance && NPCDialogueManager.instance.dialogueActive) { return; }
+        if (inMenu) { return; }
 
-        if (health < maxHealth && (regenerationRate + bonusRegenerationRate) > 0)
+        for (var i = _regen.TickHealth(health, maxHealth); i > 0; i--)
         {
-            _regenationCounter += (regenerationRate + bonusRegenerationRate) * Time.deltaTime;
-            if (_regenationCounter > 1)
-            {
-                GainHealth(1);
-                _regenationCounter -= 1;
-            }
+            GainHealth(1);
         }
 
         if (morphing)
@@ -1063,568 +511,59 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
             return;
         }
 
-        var activeSlot = SaveGameManager.activeSlot;
-        _lockPosition = _controller.GetButton("LockPosition");
+        var next = _state.Input();
+        if (next != null) { SetState(next); }
+        next = _state.Act();
+        if (next != null) { SetState(next); }
 
-        _weaponWheelToggle = _controller.GetButton("WeaponWheel");
-        if (_weaponWheelToggle)
+        _mapTracker.Tick();
+        _state.Update();
+
+        _animatorDriver.TickSpeed(AnimationState());
+        _animatorDriver.TickParameters(AnimationState());
+
+        for (var i = _regen.TickEnergy(energy, maxEnergy, _stats.energyRegenTimeMod); i > 0; i--)
         {
-            _xAxis = 0;
-            _yAxis = 0;
-        }
-        else
-        {
-            _xAxis = _controller.GetAxis("Horizontal");
-            _xAxis = Mathf.Sin(_xAxis * Mathf.PI * 0.5f);
-            _yAxis = _controller.GetAxis("Vertical");
+            GainEnergy(1);
         }
 
-        if (gravityFlipped) { _yAxis = -_yAxis; }
-        if (mirrorMode) { _yAxis = -_yAxis; }
+        var input = _state.input;
+        _lookCamera.Tick(mainCamera, input.y, input.absY, _state.moving, grounded, _attack.attacking, gravityFlipped);
+    }
+
+    internal void TickCombat()
+    {
+        var input = _state.input;
+        _aiming.Tick(input.x, input.y, _state.moving, grounded, input.lockPosition);
+        _weaponWheel.Tick(_controller);
+        _attack.Tick();
+    }
+
+    internal MovementInput ReadMovementInput()
+    {
+        var input = new MovementInput { lockPosition = _controller.GetButton("LockPosition") };
+
+        _weaponWheel.wheelToggle = _controller.GetButton("WeaponWheel");
+        if (!_weaponWheel.wheelToggle)
+        {
+            input.x = _controller.GetAxis("Horizontal");
+            input.x = Mathf.Sin(input.x * Mathf.PI * 0.5f);
+            input.y = _controller.GetAxis("Vertical");
+        }
+
+        if (gravityFlipped) { input.y = -input.y; }
+        if (mirrorMode) { input.y = -input.y; }
 
         if (_confused)
         {
-            _xAxis = -_xAxis;
-            _yAxis = -_yAxis;
+            input.x = -input.x;
+            input.y = -input.y;
         }
 
-        _absXAxis = Math.Abs(_xAxis);
-        _absYAxis = Math.Abs(_yAxis);
-        _crouchAxis = _yAxis < -0.1f && _absYAxis - _absXAxis > 0.1f;
-        var moving = Mathf.Abs(_velocity.x) > 0.1f && _xAxis != 0;
-        var onGround = controller2D.bottomEdge.touching;
-
-#region GridPosition
-        gridPosition = Constants.WorldToLayoutPosition(transform.position);
-
-        if (gridPosition != _lastGridPosition)
-        {
-            _lastGridPosition = gridPosition;
-
-            if (LayoutManager.instance && SaveGameManager.activeGame != null)
-            {
-                int minY = (int)Mathf.Clamp((gridPosition.y - 1), 0, LayoutManager.instance.layout.height);
-                int maxY = (int)Mathf.Clamp((gridPosition.y + 1), 0, LayoutManager.instance.layout.height);
-                int minX = (int)Mathf.Clamp((gridPosition.x - 1), 0, LayoutManager.instance.layout.width);
-                int maxX = (int)Mathf.Clamp((gridPosition.x + 1), 0, LayoutManager.instance.layout.width);
-
-                var currentRoom = SaveGameManager.activeGame.layout.GetRoomAtPositon(gridPosition);
-
-                var automapSegmentStates = SaveGameManager.activeGame.automapSegmentStates;
-
-                if (currentRoom != null)
-                {
-                    for (int y = minY; y <= maxY; y++)
-                    {
-                        for (int x = minX; x <= maxX; x++)
-                        {
-                            var position = new Vector2(x, y);
-                            var pos = position.ToString();
-
-                            var room = SaveGameManager.activeGame.layout.GetRoomAtPositon(position);
-                            bool addRoom = room == currentRoom;
-
-                            if (!addRoom && room != null && (x == gridPosition.x || y == gridPosition.y))
-                            {
-                                addRoom = currentRoom.HasExistingExitToGridPosition(position.Int2D());
-                            }
-
-                            if (addRoom)
-                            {
-                                if (room != null)
-                                {
-                                    SaveGameManager.activeGame.roomsDiscovered.Add(room.roomID);
-                                }
-
-                                if (position == gridPosition)
-                                {
-                                    if (!automapSegmentStates.ContainsKey(pos) || automapSegmentStates[pos] != AutomapSegmentState.Visited)
-                                    {
-                                        automapSegmentStates[pos] = AutomapSegmentState.Visited;
-
-                                        if (activeSlot.mapSpacesUncovered < long.MaxValue)
-                                        {
-                                            activeSlot.mapSpacesUncovered++;
-                                        }
-                                    }
-                                }
-                                else if (!automapSegmentStates.ContainsKey(pos)) // Hidden spaces won't be shown by this
-                                {
-                                    automapSegmentStates[pos] = AutomapSegmentState.Discovered;
-                                }
-                            }
-                        }
-                    }
-
-                    RefreshMapCompletion();
-                }
-            }
-
-            if (onGridPositionChanged != null)
-            {
-                onGridPositionChanged();
-            }
-        }
-#endregion
-
-        if (activatedItem != null)
-        {
-            if (_controller.GetButtonDown("ActivatedItem")) { activatedItem.ButtonDown(); }
-            if (_controller.GetButton("ActivatedItem")) { activatedItem.Button(); }
-            if (_controller.GetButtonUp("ActivatedItem")) { activatedItem.ButtonUp(); }
-            activatedItem.Update();
-        }
-
-#region SpecialMoves
-        if (_activeSpecialMove != null && _activeSpecialMove.complete) { _activeSpecialMove = null; }
-
-        if (_activeSpecialMove == null && specialMoves.Count > 0 && _controller.GetButtonDown("SpecialMove"))
-        {
-            foreach (var specialMove in specialMoves)
-            {
-                if (specialMove.TryToActivate())
-                {
-                    _activeSpecialMove = specialMove;
-                    break;
-                }
-            }
-        }
-
-        if (grounded && spiderForm && _absYAxis > _absXAxis && _yAxis > 0.25f && (_activeSpecialMove == null || !_activeSpecialMove.supressMorph))
-        {
-            ToggleSpiderForm();
-        }
-#endregion
-
-        if (_activeSpecialMove == null && onGround && moving)
-        {
-            animator.speed = Mathf.Abs(_velocity.x) / (spiderForm ? spiderFormSpeed : _animatorRunSpeed);
-            if (slowed) { animator.speed *= 0.5f; }
-            if (inLiquid)
-            {
-                animator.speed *= !environmentalResistances.HasFlag(EnvironmentalEffect.Underwater) ? 0.75f : 0.5f;
-            }
-        }
-        else
-        {
-            animator.speed = 1;
-        }
-
-#region Crouching
-        //check !onGround prevents getting stuck in the jump animation when Knockback is called while crouched. Hopefully it doesn't cause other problems
-        var breakCrouch = !onGround || jumping || (moving && !lowFriction) ||
-            (!_lockPosition && (_yAxis > 0.1f || (lowFriction && _absXAxis > _absYAxis)));
-        if (!_justCrouched && breakCrouch && crouching && CanStand(Vector3.zero))
-        {
-            crouching = false;
-            StartCoroutine(JustUncrouched());
-        }
-        else if (!_lockPosition && !_justLanded && _crouchAxis && onGround && !crouching && !spiderForm && (!_activeSpecialMove || _activeSpecialMove.allowCrouching))
-        {
-            crouching = true;
-            animator.SetTrigger("Crouch");
-            StartCoroutine(JustCrouched());
-        }
-#endregion
-
-#region Aiming
-        var angleUpButton = _controller.GetButton("AngleUp");
-        var angleDownButton = _controller.GetButton("AngleDown");
-
-        if (_confused)
-        {
-            var originalAD = angleDownButton;
-            angleDownButton = angleUpButton;
-            angleUpButton = originalAD;
-        }
-
-        if (angleUpButton && angleDownButton && !(moving && onGround))
-        {
-            aiming = 2;
-        }
-        else if (angleUpButton)
-        {
-            aiming = 1;
-        }
-        else if (angleDownButton)
-        {
-            aiming = -1;
-        }
-        else
-        {
-            /*
-             *    0
-             *   7 1
-             *  6   2
-             *   5 3
-             *    4
-             */
-            var aimAngle = 2;
-            if (_xAxis != 0 || _yAxis != 0)
-            {
-                var dir = new Vector2(_xAxis, _yAxis).normalized;
-                var angle = Vector2.SignedAngle(Vector2.up, dir);
-                if (angle < 0) { angle = -angle; }
-                else { angle = 360 - angle; }
-                var modAngle = angle + 22.5;
-                if (modAngle >= 360) { modAngle -= 360; }
-                var t = modAngle / 360f;
-                aimAngle = (int)(8 * t);
-            }
-
-            //if (_absYAxis < (onGround ? 0.25f : 0.2f))
-            if (aimAngle == 2 || aimAngle == 6)
-            {
-                aiming = 0;
-            }
-            else
-            {
-                if (aimAngle == 0)
-                {
-                    aiming = moving && onGround ? 1 : 2;
-                }
-                else if (aimAngle == 1 || aimAngle == 7)
-                {
-                    aiming = 1;
-                }
-                else if (aimAngle == 3 || aimAngle == 5)
-                {
-                    aiming = -1;
-                }
-                else if (aimAngle == 4)
-                {
-                    if(!onGround)
-                    {
-                        aiming = -2;
-                    }
-                    else if (_lockPosition)
-                    {
-                        aiming = -1;
-                    }
-                    else if (_crouching)
-                    {
-                        aiming = 0;
-                    }
-                }
-            }
-        }
-
-        if (aiming == 2 && grounded && !CanStand(Vector3.zero))
-        {
-            aiming = 1;
-        }
-#endregion
-
-#region EnergyWeapons
-        UpdateEnergyWeapon();
-#endregion
-
-#region Attacking
-        bool attackDown = _controller.GetButton(attackString);
-        //used to make attack coroutine frame rate independent
-        if ((attackDown && (activeSpecialMove == null || activeSpecialMove.allowAttack)))
-        {
-            _timeSinceLastAttack = _timeSinceLastAttack + Time.deltaTime;
-            _timeSinceLastBolt = _timeSinceLastBolt + Time.deltaTime;
-        }
-        else
-        {
-            _timeSinceLastAttack = 0f;
-            _timeSinceLastBolt = 0f;
-        }
-
-        if ((_activeSpecialMove == null || _activeSpecialMove.allowAttack) && attackDown)
-        {
-            if (!attacking && !_charging)
-            {
-                if (_spinJumping && (_selectedEnergyWeapon == null || !_selectedEnergyWeapon.allowSpinJumping))
-                {
-                    spinJumping = false;
-                }
-
-                if (_selectedEnergyWeapon == null)
-                {
-                    BasicAttack();
-                }
-                else
-                {
-                    if (energy > 0 && _selectedEnergyWeapon.Usable())
-                    {
-                        _selectedEnergyWeapon.OnAttackDown();
-                    }
-                    else
-                    {
-                        SelectEnergyWeapon(-1);
-                        audioSource.PlayOneShot(weaponFail);
-                    }
-                }
-            }
-
-            if (!boltAttacking && onBolt != null)
-            {
-                StartCoroutine(OnBoltCaller(projectileStats));
-            }
-        }
-
-        if (_selectedEnergyWeapon != null && _controller.GetButtonUp(attackString))
-        {
-            _selectedEnergyWeapon.OnAttackUp();
-        }
-#endregion
-
-        if (_activeSpecialMove == null || _activeSpecialMove.allowJumping)
-        {
-            HandleJumping();
-        }
-
-        if (_activeSpecialMove == null || !_activeSpecialMove.supressMorph)
-        {
-            if (spiderForm)
-            {
-                animator.SetLayerWeight(2, 1);
-                animator.SetLayerWeight(1, 0);
-            }
-            else
-            {
-                animator.SetLayerWeight(1, facing == Direction.Left ? 1 : 0);
-                animator.SetLayerWeight(2, 0);
-            }
-        }
-
-        animator.SetBool("Moving", moving);
-        animator.SetBool("OnGround", onGround);
-        animator.SetBool("Crouching", _crouching);
-        animator.SetFloat("VelocityY", _velocity.y);
-        animator.SetBool("Landing", _justLanded);
-        animator.SetBool("SpinJumping", _spinJumping);
-        animator.SetBool("Fatigued", fatigued);
-        animator.SetBool("OnWall", canWallJump);
-
-        //Aiming
-        var p5Aim = (attacking || _charging);
-        if (moving && onGround)
-        {
-            switch (aiming)
-            {
-                case 1:
-                    animator.SetFloat("Aiming", 1);
-                    break;
-                case -1:
-                    animator.SetFloat("Aiming", -1);
-                    break;
-                default:
-                    animator.SetFloat("Aiming", p5Aim ? 0.5f : 0);
-                    break;
-            }
-        }
-        else
-        {
-            if (p5Aim && aiming == 0 && !onGround)
-            {
-                animator.SetFloat("Aiming", 0.5f);
-            }
-            else
-            {
-                animator.SetFloat("Aiming", aiming);
-            }
-        }
-
-        if (controller2D.bottomEdge.justTouched && !jumping)
-        {
-            currentAirJumps = 0;
-            if (!_justLanded && _unGroundedFrames > 6)
-            {
-                PlayOneShot(landingSound);
-                if (controller2D.bottomEdge.angle == 0)
-                {
-                    StartCoroutine(JustLanded());
-                }
-            }
-        }
-
-        if (controller2D.bottomEdge.touching)
-        {
-            _unGroundedFrames = 0;
-            if(controller2D.CheckBottomCorners(true))
-            {
-                SetLastSafePosition();
-            }
-        }
-        else
-        {
-            _unGroundedFrames++;
-        }
-
-        if (energy < maxEnergy)
-        {
-            _energyRegenCounter += Time.deltaTime;
-            var time = (_energyRegenTime + energy + Mathf.Clamp(energy-2, 0, 99)) * _energyRegenTimeMod;
-            if (_energyRegenCounter > (time))
-            {
-                _energyRegenCounter = 0;
-                GainEnergy(1);
-            }
-
-            if (bonusRegenerationRate > 0)
-            {
-                _bonusEnergyRegenCounter += Time.deltaTime;
-                var bonusEnergyRegenTime = 1 / bonusRegenerationRate;
-                if (_bonusEnergyRegenCounter > bonusEnergyRegenTime)
-                {
-                    GainEnergy(1);
-                    _bonusEnergyRegenCounter -= bonusEnergyRegenTime;
-                }
-            }
-
-            if (itemEnergyRegenRate > 0)
-            {
-                _itemEnergyRegenCounter += Time.deltaTime;
-                var itemEnergyRegenTime = 1 / itemEnergyRegenRate;
-                if (_itemEnergyRegenCounter > itemEnergyRegenTime)
-                {
-                    GainEnergy(1);
-                    _itemEnergyRegenCounter -= itemEnergyRegenTime;
-                }
-            }
-        }
-        else
-        {
-            _energyRegenCounter = 0;
-            _bonusEnergyRegenCounter = 0;
-        }
-
-#region Look        
-        if (activeSlot == null || activeSlot.lookControls)
-        {
-            var lookAxis = gravityFlipped ? -_yAxis : _yAxis;
-
-            if (_absYAxis > 0.75f && grounded && !moving && !attacking)
-            {
-                if (lookAxis > 0)
-                {
-                    if (_lookTimer < 0) _lookTimer = 0;
-                    _lookTimer += Time.deltaTime;
-                }
-                else if (lookAxis < 0)
-                {
-                    if (_lookTimer > 0) _lookTimer = 0;
-                    _lookTimer -= Time.deltaTime;
-                }
-            }
-            else
-            {
-                _lookTimer = 0;
-            }
-
-            if (_lookTimer > 1.25f || _lookTimer < -1.25f)
-            {
-                mainCamera.yLookMod = Mathf.MoveTowards(mainCamera.yLookMod, Mathf.Sign(_lookTimer) * 2.25f, Time.deltaTime * 7f);
-            }
-            else if (mainCamera.yLookMod != 0)
-            {
-                mainCamera.yLookMod = Mathf.MoveTowards(mainCamera.yLookMod, 0, Time.deltaTime * 7f);
-            }
-        }
-        else if (mainCamera.yLookMod != 0)
-        {
-            mainCamera.yLookMod = Mathf.MoveTowards(mainCamera.yLookMod, 0, Time.deltaTime * 5f);
-        }
-#endregion
-    }
-
-    public void UpdateEnergyWeapon()
-    {
-        if (energyWeapons.Count > 0)
-        {
-            var automap = Automap.instance && Automap.instance.expanded;
-            var wheelIndex = automap ? -99 : GetWeaponWheelIndex();
-
-            if (_controller.GetButtonDown("WeaponsCancel"))
-            {
-                if (_selectedEnergyWeapon != null) SelectEnergyWeapon(-1);
-            }
-            else if (wheelIndex >= -1)
-            {
-                if (_selectedEnergyWeaponIndex != wheelIndex || (!_selectedEnergyWeapon && wheelIndex >= 0))
-                {
-                    SelectEnergyWeapon(wheelIndex);
-                }
-            }
-            else if (_controller.GetButtonDown("PageRight"))
-            {
-                if (_controller.GetButton("PageLeft"))
-                {
-                    if (_selectedEnergyWeapon != null) SelectEnergyWeapon(-1);
-                }
-                else if (_selectedEnergyWeapon == null)
-                {
-                    SelectEnergyWeapon(0);
-                }
-                else
-                {
-                    SelectEnergyWeapon(_selectedEnergyWeaponIndex + 1);
-                }
-            }
-            else if (_controller.GetButtonDown("PageLeft"))
-            {
-                if (_controller.GetButton("PageRight"))
-                {
-                    if (_selectedEnergyWeapon != null) SelectEnergyWeapon(-1);
-                }
-                else if (_selectedEnergyWeapon == null)
-                {
-                    SelectEnergyWeapon(energyWeapons.Count - 1);
-                }
-                else
-                {
-                    SelectEnergyWeapon(_selectedEnergyWeaponIndex - 1);
-                }
-            }
-
-            if (_selectedEnergyWeapon != null) { _selectedEnergyWeapon.Update(); }
-        }
-    }
-
-    public int GetWeaponWheelIndex()
-    {
-        float weaponWheelX, weaponWheelY;
-        if (_weaponWheelToggle)
-        {
-            weaponWheelX = controller.GetAxis("Horizontal");
-            weaponWheelY = controller.GetAxis("Vertical");
-        }
-        else
-        {
-            weaponWheelX = controller.GetAxis("WeaponsHorizontal");
-            weaponWheelY = controller.GetAxis("WeaponsVertical");
-        }
-        
-        var wheel = new Vector2(weaponWheelX, weaponWheelY);
-        if (wheel.magnitude > 0.5f || _weaponWheelToggle)
-        {
-            var eCount = energyWeapons.Count + 1;
-            var dir = wheel.normalized;
-            var angle = Vector2.SignedAngle(Vector2.up, dir);
-            if (angle < 0) { angle = -angle; }
-            else { angle = 360 - angle; }
-            var sliceSize = 360 / eCount;
-            var modAngle = angle + (sliceSize * 0.5f);
-            if (modAngle >= 360) { modAngle = modAngle - 360; }
-            var t = modAngle / 360f;
-            var w = (int)(eCount * t) - 1;
-            return w;
-        }
-        return -99;
-    }
-
-    private void TeleportToPlayer(Player player)
-    {
-        Debug.Log("Trying to teleport!");
-        _offScreenTime = 0;
-        transform.position = player.transform.position;
-        FXManager.instance.SpawnFX(FXType.Teleportation, transform.position, false, false, facing == Direction.Left, gravityFlipped);
-        ResetAnimatorAndCollision();
-        StartCoroutine(AegisFlash(aegisTime));
+        input.absX = Math.Abs(input.x);
+        input.absY = Math.Abs(input.y);
+        input.crouch = input.y < -0.1f && input.absY - input.absX > 0.1f;
+        return input;
     }
 
     public void SetLastSafePosition()
@@ -1633,139 +572,46 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
         {
             lastSafePosition = transform.position;
             lastSafeGravity = gravityFlipped;
-            //Debug.Log("lastSafeGravity: " + lastSafeGravity);
         }
     }
 
-    private void JustGravity()
+    internal void JustGravity()
     {
         var minVelocityY = Physics2D.gravity.y * 3;
-        _velocity.x = 0;
-        _velocity.y += _gravity * Time.deltaTime;
-        _velocity.y = Mathf.Clamp(_velocity.y, minVelocityY, 100);
+        _state.velocity.x = 0;
+        _state.velocity.y += _gravity * Time.deltaTime;
+        _state.velocity.y = Mathf.Clamp(_state.velocity.y, minVelocityY, 100);
 
-        controller2D.Move(_velocity * Time.deltaTime);
+        controller2D.Move(_state.velocity * Time.deltaTime);
     }
 
-    private IEnumerator FatigueCoroutine()
+    private PlayerAnimationState AnimationState() => new()
     {
-        _fatigueAmount = 1;
-        var totalInputRecieved = 0;
-        var inputRecieved = false;
-        var totalRecovery = 0f;
-        var fatiguedTime = 0f;
-
-        if (spiderForm)
-        {
-            ToggleSpiderForm();
-            while (morphing) yield return null;
-        }
-        else
-        {
-            ResetAnimatorAndCollision();
-        }
-
-        if (_selectedEnergyWeapon != null) { _selectedEnergyWeapon.Stop(); }
-
-        //stop if the player has accumulated enough recovery or inputed 10 buttons and been fatiqued for over 3 seconds
-        while ((totalRecovery < 0.25f) && !(inputRecieved && fatiguedTime > 3 && totalInputRecieved > 10))
-        {
-            inputRecieved = false;
-            fatiguedTime += Time.deltaTime;
-
-            var newXAxis = _controller.GetAxis("Horizontal");
-            var newYAxis = _controller.GetAxis("Vertical");
-            float axisDelta = Mathf.Abs(newXAxis - _xAxis) + Mathf.Abs(newYAxis - _yAxis);
-            _xAxis = newXAxis;
-            _yAxis = newYAxis;
-
-            if (_fatigueAmount < 1)
-            {
-                _fatigueAmount += Time.deltaTime * 0.75f;
-            }
-
-            if (axisDelta > 0.5f)
-            {
-                inputRecieved = true;
-                totalInputRecieved++;
-                totalRecovery += Time.deltaTime;
-                _fatigueAmount -= 60 * _fatigueAmount * Time.deltaTime;
-            }
-
-            if (_controller.GetAnyButtonDown())
-            {
-                inputRecieved = true;
-                totalInputRecieved++;
-                totalRecovery += Time.deltaTime;
-                _fatigueAmount -= 60 * _fatigueAmount * Time.deltaTime;
-            }
-
-            _fatigueAmount = Mathf.Clamp(_fatigueAmount, 0.4f, 1f);
-            animator.SetBool("Fatigued", fatigued);
-            animator.SetFloat("Fatigue", _fatigueAmount);
-
-            yield return null;
-        }
-
-        _fatigueAmount = 0.4f;
-        while (_fatigueAmount > 0)
-        {
-            _fatigueAmount -= Time.deltaTime * 0.5f;
-            animator.SetBool("Fatigued", fatigued);
-            animator.SetFloat("Fatigue", _fatigueAmount);
-            yield return null;
-        }
-
-        fatigued = false;
-        _fatigueCoroutine = null;
-    }
-
-    /// <summary>
-    /// Used for the Mega Beast's tractor beam
-    /// </summary>
-    public void SetAnimatorInAir()
-    {
-        animator.SetBool("Moving", false);
-        animator.SetBool("OnGround", false);
-        animator.SetBool("Crouching", false);
-        animator.SetFloat("VelocityY", 1);
-        animator.SetBool("Landing", false);
-        animator.SetBool("SpinJumping", false);
-        animator.SetBool("SpecialMovement", false);
-        animator.SetFloat("Aiming", 0);
-        animator.SetBool("Fatigued", false);
-        animator.SetFloat("Fatigue", 0);
-    }
+        activeSpecialMove = _specialMoves.active,
+        environmentalResistances = environmentalResistances,
+        velocity = _state.velocity,
+        facing = facing,
+        moving = _state.moving,
+        onGround = grounded,
+        justLanded = justLanded,
+        charging = _attack.charging,
+        spiderForm = spiderForm,
+        fatigued = fatigued,
+        onWall = _state is SpinPState { onWall: true },
+        attacking = _attack.attacking,
+        slowed = slowed,
+        inLiquid = inLiquid,
+    };
 
     public void ResetAnimatorAndCollision()
     {
-        _crouching = false;
-        _spinJumping = false;
-        _velocity = Vector2.zero;
-        if (spiderForm)
-        {
-            SetCollisionBounds(new Vector3(0, -1f, 0), new Vector3(0.75f, 0.9f, 1));
-        }
-        else
-        {
-            SetCollisionBounds();
-        }
+        ResetShape();
+        _state.velocity = Vector2.zero;
 
         if (hoverParticles) { hoverParticles.Stop(); }
         if (hoverSound) { hoverSound.Stop(); }
 
-        animator.SetLayerWeight(1, 0);
-        animator.SetLayerWeight(2, spiderForm ? 1 : 0);
-        animator.SetBool("Moving", false);
-        animator.SetBool("OnGround", true);
-        animator.SetBool("Crouching", false);
-        animator.SetFloat("VelocityY", 0);
-        animator.SetBool("Landing", false);
-        animator.SetBool("SpinJumping", false);
-        animator.SetBool("SpecialMovement", false);
-        animator.SetFloat("Aiming", 0);
-        animator.SetBool("Fatigued", false);
-        animator.SetFloat("Fatigue", 0);
+        _animatorDriver.Reset(spiderForm);
 
         if (onResetAnimatorAndCollision != null)
         {
@@ -1773,284 +619,47 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
         }
     }
 
-    public void HandleJumping()
+    //edges are tested after the player's own move; while disabled (Phase), the controller tests them itself
+    private void OnEnable() => controller2D.autoTestEdges = false;
+    private void OnDisable() => controller2D.autoTestEdges = true;
+
+    private void OnDestroy()
     {
-        CalculateJump();
-
-        jumpString = _confused ? "Attack" : "Jump";
-
-        var jumpHeld = _controller.GetButton(jumpString);
-        var heldOrOverride = jumpInputOverride || jumpHeld;
-
-        //Hover jumping needs to be checked before currentAirJumps is incremented
-#region Hover Jumping
-        if (canHover)
-        {
-            if (controller2D.collisions.below)
-            {
-                _hoverTimer = hoverTime;
-            }
-
-            if (hoverJumping)
-            {
-                var particlePos = hoverParticles.transform.localPosition;
-                particlePos.x = aiming == -2 ? 0 : _localHoverX;
-                hoverParticles.transform.localPosition = particlePos;
-
-                if (_hoverTimer <= 0 || controller2D.collisions.below || !jumpHeld)
-                {
-                    hoverParticles.Stop();
-                    hoverSound.Stop();
-                    hoverJumping = false;
-                }
-                else
-                {
-                    _velocity.y += -(_gravity) * 3 * Time.deltaTime;
-                    _velocity.y = Mathf.Clamp(_velocity.y, -hoverMaxVelocity, hoverMaxVelocity);
-                    _hoverTimer -= Time.deltaTime;
-                }
-            }
-            else if (currentAirJumps >= maxAirJumps &&
-                    !canWallJump && 
-                    _controller.GetButtonDown(jumpString) &&
-                    !controller2D.collisions.below && _hoverTimer > 0)
-            {
-                hoverParticles.Play();
-                hoverSound.Play();
-                hoverJumping = true;
-            }
-        }
-#endregion
-
-        var setMin = gravityFlipped ? _velocity.y < _minJumpVelocity : _velocity.y > _minJumpVelocity;
-        if (setMin && !heldOrOverride)
-        {
-            _velocity.y = _minJumpVelocity;
-        }
-
-        if (_spinJumping)
-        {
-            var offset = controller2D.collisions.above ? controller2D.collisions.below ? Vector2.zero : -_spinJumpLandOffset : controller2D.collisions.below ? _spinJumpLandOffset : Vector2.zero;
-            if (hoverJumping || (controller2D.collisions.below && !jumping) || (aiming != 0 && CanStand(offset)))
-            {                
-                spinJumping = false;
-            }
-        }
-
-        //last bit deals with spin jumping through 2 unit high gaps
-        var falling = gravityFlipped ? _velocity.y >= 0 : _velocity.y <= 0;
-        if (jumping && falling && (!_spinJumping || _absXAxis < 0.1f || CanStand(_spinJumpLandOffset)))
-        {
-            jumping = false;
-        }
-
-        if (!jumping || currentAirJumps < maxAirJumps)
-        {
-            if (PlayerManager.instance.allowWallJump && !canWallJump) { canWallJump = !jumpHeld; }
-            if(canWallJump)
-            {
-                var wallD = controller2D.leftEdge.distance;
-                canWallJump = _spinJumping && wallD > 0 && wallD < 0.3f &&
-                    ((facing == Direction.Right && _xAxis > 0) ||
-                    (facing == Direction.Left && _xAxis < 0));
-                if(canWallJump && !_flashing)
-                {
-                    Flash(1, 0.1f, Constants.blasterGreen, 0.1f);
-                }
-            }
-
-            if (!canJump)
-            {
-                canJump = (controller2D.bottomEdge.near && !heldOrOverride) || (currentAirJumps < maxAirJumps && !jumpHeld);
-                if (canJump && !controller2D.bottomEdge.touching && controller2D.topEdge.touching) //prevents infinijumping through ceiling
-                {
-                    canJump = false;
-                }
-            }
-
-            var basicJump = canJump && controller2D.collisions.below && heldOrOverride;
-            var airJump = canJump && maxAirJumps > 0 && jumpHeld;
-            var wallJump = canWallJump && jumpHeld;
-
-            if (basicJump || airJump || wallJump)
-            {
-                if (controller2D.collisions.below)
-                {
-                    currentAirJumps = 0;
-                }
-                else if (jumpHeld)
-                {
-                    if (airJump) { currentAirJumps++; }
-                    FXManager.instance.SpawnFX(FXType.SmokePuffSmall, controller2D.bottomMiddle, true, false);
-                }
-
-                if(jumpEvents.Count > 0)
-                {
-                    foreach (var e in jumpEvents)
-                    {
-                        e.StartEvent();
-                    }
-                }
-
-                PlayOneShot(jumpSound);
-
-                _velocity.y = _maxJumpVelocity;
-
-                canJump = false;
-                canWallJump = false;
-                jumping = true;
-
-                if (!spiderForm && 
-                    (_activeSpecialMove == null || _activeSpecialMove.allowSpinJumping) &&
-                    (_xAxis != 0 || !CanStand(Vector3.zero)))
-                {
-                    spinJumping = true;
-                }
-
-                if (crouching) //Setting this calls SetBounds so don't change it if you don't have to!
-                {
-                    crouching = false;
-                }
-            }
-        }
-    }
-
-    public void SelectEnergyWeapon(int index)
-    {
-        _timeSinceLastAttack = 0;
-
-        if (_selectedEnergyWeapon != null)
-        {
-            //This allows necroluminant spray to use the ResetLight method without it thinking _selectedEnergyWeapon is NecroLuminantSpray
-            var weapon = _selectedEnergyWeapon;
-            _selectedEnergyWeapon = null;
-            weapon.OnDeselect();
-        }
-
-        if (index < 0 || index >= energyWeapons.Count)
-        {
-            _selectedEnergyWeaponIndex = 0;
-            _selectedEnergyWeapon = null;
-        }
-        else
-        {
-            _selectedEnergyWeaponIndex = index;
-            _selectedEnergyWeapon = energyWeapons[_selectedEnergyWeaponIndex];
-            _selectedEnergyWeapon.OnSelect();
-        }
-
-        if (onSelectedWeaponChanged != null)
-        {
-            onSelectedWeaponChanged();
-        }
+        if (PlayerManager.instance) { PlayerManager.instance.RemovePlayer(this); }
     }
 
     private void FixedUpdate()
     {
-        if (fatigued || state != DamageableState.Alive || Time.timeScale == 0 || (NPCDialogueManager.instance.dialogueActive && NPCDialogueManager.instance.dialogueActive))
+        if (state == DamageableState.Alive && Time.timeScale != 0 && !inMenu)
         {
-            return;
+            _state.FixedUpdate();
         }
 
-        var onGround = controller2D.bottomEdge.touching;
+        controller2D.TestEdges();
+    }
 
-        if (!onGround)
-        {
-            if (!_spinJumping && _airControlMod > 0.45f)
-            {
-                _airControlMod -= Time.fixedDeltaTime * 0.5f;
-            }
-        }
-        else
-        {
-            _airControlMod = 1f;
-        }
-
-        lowFriction = !controller2D.resistConveyorsAndIce && controller2D.bottomEdge.tileParams != null && controller2D.bottomEdge.tileParams.Contains("lowFriction");
-
-        var xThreshold = _absXAxis < _absYAxis ? 0.4f : 0.2; //makes aiming up easier
-        var canMove = !_lockPosition && (!_activeSpecialMove || _activeSpecialMove.allowMovement) && (!_crouching || CanStand(Vector3.zero));
-        if (canMove && !knockBack && !_crouchAxis && !_justCrouched && _absXAxis > xThreshold &&
-            ((_xAxis > xThreshold && facing == Direction.Right) ||
-            (_xAxis < -xThreshold && facing == Direction.Left)))
-        {
-            float targetXVelocity = 0;
-            if (!_justLanded)
-            {
-                var modAxis = _absXAxis > 0.75f ? Mathf.Sign(_xAxis) : _xAxis;
-                targetXVelocity = onGround ? modAxis * maxSpeed : modAxis * maxSpeed * _airControlMod;
-            }
-            _velocity.x = Mathf.Lerp(_velocity.x, targetXVelocity, 0.1f);
-        }
-        else if (_velocity.x != 0 && (!_activeSpecialMove || _activeSpecialMove.allowDeceleration))
-        {
-            var deceleration = spinJumping ? 0.075f : (onGround && aiming == 0f) ? 1f : 0.5f;
-            if (lowFriction) deceleration *= 0.025f;
-            _velocity.x = Mathf.Lerp(_velocity.x, 0, deceleration);
-        }
-
-#region Facing
-        var canTurn = (!_activeSpecialMove || _activeSpecialMove.allowTurning) &&
-            !_justAttacked || (_selectedEnergyWeapon != null && _selectedEnergyWeapon.allowTurning);
+    internal void UpdateFacing(float xAxis)
+    {
+        var canTurn = (!_specialMoves.active || _specialMoves.active.allowTurning) &&
+            !_attack.justAttacked || (_weaponWheel.selected != null && _weaponWheel.selected.allowTurning);
         if (canTurn && !_changingFacing)
         {
-            if (_xAxis < -0.2f && transform.rotation != Constants.flippedFacing)
+            if (xAxis < -0.2f && transform.rotation != Constants.flippedFacing)
             {
                 StartCoroutine(ChangeFacing(Direction.Left));
             }
-            else if (_xAxis > 0.2f && transform.rotation != Quaternion.identity)
+            else if (xAxis > 0.2f && transform.rotation != Quaternion.identity)
             {
                 StartCoroutine(ChangeFacing(Direction.Right));
             }
         }
-#endregion
+    }
 
-        if (!_activeSpecialMove || _activeSpecialMove.allowGravity)
-        {
-            _velocity.y += _gravity * Time.deltaTime;
-        }
-
-        var minVelocityY = Physics2D.gravity.y * 3;
-        _velocity.y = Mathf.Clamp(_velocity.y, minVelocityY, 100);
-
-        if (morphing) { _velocity.x = 0; } //Fix for morphing bug
-
-        var modVelocity = _velocity;
-
-        if (slowed)
-        {
-            modVelocity.x *= 0.5f;
-            if (modVelocity.y > 0) { modVelocity.y *= 0.5f; }
-        }
-
-        if(inLiquid)
-        {
-            if (environmentalResistances.HasFlag(EnvironmentalEffect.Underwater))
-            {
-                if (grounded)
-                {
-                    modVelocity.x *= 0.85f;
-                }
-            }
-            else
-            { 
-                modVelocity.x *= 0.5f;
-                modVelocity.y *= Constants.startingWaterJumpMod;
-            }
-        }
-        
-        controller2D.Move(modVelocity * Time.deltaTime);
-
-        if (_headCheck == null && controller2D.collisions.above && !hoverJumping)
-        {
-            _headCheck = HeadCheck();
-            StartCoroutine(_headCheck);
-        }
-
-        if (controller2D.collisions.below)
-        {
-            _velocity.y = 0;
-        }
+    internal void StartHeadCheck()
+    {
+        if (_headCheck != null) { return; }
+        _headCheck = HeadCheck();
+        StartCoroutine(_headCheck);
     }
 
     //wait 3 frames in case blocks above get destroyed
@@ -2059,95 +668,49 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
     //frame 3, tilemap is updated
     private IEnumerator HeadCheck()
     {
-        for (int i = 0; i < 3; i++)
+        for (var i = 0; i < 3; i++)
         {
             yield return null;
         }
-        if (controller2D.collisions.above) { _velocity.y = 0; }
+        if (controller2D.collisions.above) { _state.velocity.y = 0; }
         _headCheck = null;
     }
 
     /// <summary>
-    /// At your own risk!
+    /// Changes the collider. A box that grows keeps the feet planted on the ground, or else the head against a
+    /// ceiling.
     /// </summary>
-    public void SetCollisionBounds(Vector3 offset, Vector3 size)
+    public void SetShape(BodyShape shape)
     {
-        //Debug.Log("SetCollisionBounds(" + offset + ", " + size);
-        _crouching = false;
-        _spinJumping = false;
-        _boxCollider2D.size = size;
-        _boxCollider2D.offset = offset;
+        var current = new BodyShape(_boxCollider2D.offset, _boxCollider2D.size);
+        var grows = shape.size.y > current.size.y;
+        var shift = 0f;
+        if (grows && grounded) { shift = Mathf.Max(0, current.bottom - shape.bottom); }
+        else if (grows && controller2D.collisions.above) { shift = current.top - shape.top; }
+
+        _boxCollider2D.size = shape.size;
+        _boxCollider2D.offset = shape.offset;
+        if (shift != 0) { transform.position += (gravityFlipped ? Vector3.down : Vector3.up) * shift; }
         controller2D.UpdateRaycastOrigins();
     }
 
-    public void ResetCollisionBounds(bool allowCrouch = false)
+    /// <summary>Back to the body's own collider, standing or falling, unless the player is incapacitated.</summary>
+    private void ResetShape()
     {
-        //Debug.Log("ResetCollisionBounds()");
-        _crouching = allowCrouch && _crouchAxis;
-        if(_crouching)
-        {            
-            animator.SetTrigger("CrouchImmediate");
-            StartCoroutine(JustCrouched());
-        }
-        _spinJumping = false;
-        _boxCollider2D.size = _originalSize;
-        _boxCollider2D.offset = _originalCenter;
-        controller2D.UpdateRaycastOrigins();
-
-        var position = transform.position;
-        position.y += gravityFlipped ? -2 : 2;
-        transform.position = position;
-        controller2D.Move(-transform.up * 2);
-    }
-
-    private void SetCollisionBounds()
-    {
-        if (_spinJumping)
-        {
-            _boxCollider2D.size = _spinJumpBoundsSize;
-            _boxCollider2D.offset = Vector2.zero;
-        }
-        else if (_crouching)
-        {
-            if (_boxCollider2D.size == _spinJumpBoundsSize)
-            {
-                var correction = new Vector3(0, (_crouchBoundsSize.y - _spinJumpBoundsSize.y) * 0.5f - _crouchCenter.y, 0);
-                transform.position += gravityFlipped ? -correction : correction;
-            }
-            _boxCollider2D.size = _crouchBoundsSize;
-            _boxCollider2D.offset = _crouchCenter;
-        }
-        else
-        {
-            if (_boxCollider2D.size == _spinJumpBoundsSize)
-            {
-                if (controller2D.collisions.below)
-                {
-                    transform.position += (Vector3)(gravityFlipped ? -_spinJumpLandOffset : _spinJumpLandOffset);
-                }
-
-                if(controller2D.collisions.above)
-                {
-                    transform.position -= (Vector3)(gravityFlipped ? -_spinJumpLandOffset : _spinJumpLandOffset);
-                }
-            }
-            _boxCollider2D.size = _originalSize;
-            _boxCollider2D.offset = _originalCenter;
-        }
-
-        controller2D.UpdateRaycastOrigins();
+        if (!_state.incapacitated) { SetState(grounded ? new StandPState() : new AirPState()); }
+        SetShape(bodyShape);
     }
 
     public bool CanStand(Vector2 offset)
     {
-        var trueOffset = _originalCenter + offset;
+        var trueOffset = _authoredShape.offset + offset;
         if(gravityFlipped)
         {
             trueOffset.y *= -1;
         }
 
-        Vector2 point = (Vector2)transform.position + trueOffset;
-        Vector2 size = _originalSize;
+        var point = (Vector2)transform.position + trueOffset;
+        var size = _authoredShape.size;
         size.x -= controller2D.skinWidth + float.Epsilon;
         size.y -= controller2D.skinWidth + float.Epsilon;
 
@@ -2155,27 +718,20 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
         Extensions.DrawSquare(rect, Color.yellow);
 
         var result = Physics2D.OverlapBoxAll(point, size, 0, controller2D.collisionMask);
-        if (result.Length > 0)
+        if (result.Length <= 0) return true;
+        if (result.Length == 1 && result[0].transform.position.y < transform.position.y)
         {
-            if (result.Length == 1 && result[0].transform.position.y < transform.position.y)
-            {
-                return result[0].GetComponent<MovingPlatform>();
-            }
-            else
-            {
-                return false;
-            }
+            return result[0].GetComponent<MovingPlatform>();
         }
-        else
-        {
-            return true;
-        }
+
+        return false;
+
     }
 
     public override void StartDeath()
     {
-        if (_activeSpecialMove != null) { _activeSpecialMove.DeathStop(); }
-        if (_selectedEnergyWeapon != null) { _selectedEnergyWeapon.ImmediateStop(); }
+        _specialMoves.DeathStop();
+        if (_weaponWheel.selected != null) { _weaponWheel.selected.ImmediateStop(); }
         base.StartDeath();
     }
 
@@ -2185,19 +741,18 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
 
         StopAllCoroutines();
         _headCheck = null;
-        _fatigueCoroutine = null;
 
         if (hoverParticles) { hoverParticles.Stop(); }
         if (hoverSound) { hoverSound.Stop(); }
-        if (chargingSound) { chargingSound.Stop(); }
-        if (chargingFX) { chargingFX.gameObject.SetActive(false); }
+        if (_attack.chargingSound) { _attack.chargingSound.Stop(); }
+        if (_attack.chargingFX) { _attack.chargingFX.gameObject.SetActive(false); }
 
         animator.enabled = false;
 
         StartCoroutine(DeathRoutine());
     }
 
-    public virtual IEnumerator DeathRoutine()
+    protected virtual IEnumerator DeathRoutine()
     {
         Time.timeScale = 0.1f;
         var timer = 0f;
@@ -2210,11 +765,13 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
             NPCDialogueManager.instance.HideDialogueScreen(true);
         }
 
+        if (Automap.Of(this) is { } map) { map.CancelGridSelect(); }
+
         mainRenderer.enabled = true;
 
         mainRenderer.material.SetColor("_FlashColor", Constants.blasterGreen);
 
-        SaveGameData activeGame = SaveGameManager.activeGame;
+        var activeGame = SaveGameManager.activeGame;
         if (activeGame != null && activeGame.activeSaveRoomPositions.Count <= 0)
         {
             activeGame.playerDead = true;
@@ -2235,11 +792,11 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
         DamageLatchers(10000, DamageType.Generic);
 
         mainRenderer.enabled = false;
-        for (int i = 0; i < 3; i++)
+        for (var i = 0; i < 3; i++)
         {
             var particleCount = 8f;
             var startingDistance = 0.25f;
-            for (int j = 0; j < particleCount; j++)
+            for (var j = 0; j < particleCount; j++)
             {
                 var progress = (j / particleCount) * 360 * Mathf.Deg2Rad;
                 var particle = Instantiate(playerDeathParticle);
@@ -2250,6 +807,8 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
         }
 
         yield return new WaitForSeconds(1);
+
+        if (GameRules.current.sharedHealth && this != PlayerManager.instance.player1) { yield break; }
 
         var validSaveRoom = LayoutManager.instance && activeGame != null && activeGame.activeSaveRoomPositions.Count > 0;
 
@@ -2264,7 +823,7 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
             else
             {
                 Debug.Log("Show Continue!");
-                ContinueScreen.instance.Show();
+                ContinueScreen.instance.Show(this);
                 yield break;
             }
         }
@@ -2279,7 +838,7 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
 #if ONEHITKILL
             if(LayoutManager.instance)
             {
-                LayoutManager.instance.RespawnInCurrentRoom();
+                LayoutManager.instance.RespawnInLastRoom();
             }
             else
 #endif
@@ -2289,7 +848,7 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
             }
             else
             {
-                SaveGameManager.instance.onSave -= OnSave;
+                _saveSync.StopSaving();
                 var slot = SaveGameManager.activeSlot;
                 
                 if (slot != null && (activeGame == null || activeGame.allowAchievements))
@@ -2330,14 +889,10 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
 
         knockBack = false;
         inAirFromKnockBack = false;
-        _justCrouched = false;
-        justUncrouched = false;
-        _justLanded = false;
-        _justAttacked = false;
-        _softAegisActive = false;
+        SetState(grounded ? new StandPState() : new AirPState());
+        _attack.ResetState();
         _aegisActive = false;
-        _charging = false;
-        _flashing = false;
+        _flasher.ClearFlashing();
         morphing = false;        
         gravityFlipped = mirrorMode;
         spiderForm = false;
@@ -2346,29 +901,25 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
         confused = false;
         slowed = false;
         invincible = false;
-        hoverJumping = false;
         notTargetable = false;
 
         _changingFacing = false;
         facing = Direction.Right;
         transform.rotation = Quaternion.identity;
 
-        attacking = false;
-        boltAttacking = false;
         mainRenderer.enabled = true;
         controller2D.enabled = true;
         animator.enabled = true;
 
         _headCheck = null;
-        _fatigueCoroutine = null;
         if (state != DamageableState.Alive)
         {
-            if (artificeMode)
+            if (_items.artificeMode)
             {
                 health = maxHealth;
-                if (grayScrap < 3)
+                if (_wallet.grayScrap < 3)
                 {
-                    grayScrap = 3;
+                    _wallet.grayScrap = 3;
                 }
             }
             else
@@ -2376,12 +927,7 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
                 health = maxHealth * 0.5f;
             }
             state = DamageableState.Alive;
-            
-            fatigued = fatigue;
-        }
-        else
-        {
-            fatigued = false;
+            if (fatigue) { SetFatigued(); }
         }
 
         foreach (var effect in statusEffects.Values)
@@ -2393,9 +939,9 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
         var lasers = GetComponentsInChildren<Laser>();
         foreach (var l in lasers) { l.ImmediateStop(); }
 
-        if (chargingFX)
+        if (_attack.chargingFX)
         {
-            var r = chargingFX.GetComponent<SpriteRenderer>();
+            var r = _attack.chargingFX.GetComponent<SpriteRenderer>();
             if(r) r.enabled = true;
         }
 
@@ -2406,7 +952,7 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
 
         ResetLight();
         ResetAnimatorAndCollision();
-        _activeSpecialMove = null;
+        _specialMoves.ClearActive();
     }
 
     public virtual bool HurtKnocback(float damage, GameObject source = null, DamageType damageType = DamageType.Generic, bool ignoreAegis = false, bool knockBack = true)
@@ -2414,18 +960,7 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
 #if ONEHITKILL
         damage = 10000000;
 #endif
-        bool result;
-
-        if (PlayerManager.instance.trueCoOp &&
-        DeathmatchManager.instance == null &&
-        PlayerManager.instance.player1 != this)
-        {
-            result = PlayerManager.instance.player1.Hurt(damage, source, damageType, ignoreAegis);
-        }
-        else
-        {
-            result = base.Hurt(damage, source, damageType, ignoreAegis);
-        }
+        var result = base.Hurt(damage, source, damageType, ignoreAegis);
 
         if (result)
         {
@@ -2433,7 +968,7 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
             //don't do knockBack or hurtBursts if ignoreAegis is true
             if (!ignoreAegis)
             {
-                if (_activeSpecialMove == null || _activeSpecialMove.allowKnockback)
+                if (_specialMoves.active == null || _specialMoves.active.allowKnockback)
                 {
                     Vector3 direction;
                     if (source)
@@ -2445,20 +980,13 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
                         direction = (Vector3.up - transform.right).normalized;
                     }
 
-                    if (knockBack && _allowKnockback && (!LayoutManager.instance || !LayoutManager.instance.transitioning))
+                    if (knockBack && allowKnockback && (!LayoutManager.Transitioning(this)))
                     {
                         StartCoroutine(Knockback(direction));
                     }
                 }
 
-                //it's okay if ignoreAegis makes this get called over and over as StartBurst checks if _bursting
-                if (hurtBursts.Count > 0)
-                {
-                    var pick = hurtBursts[UnityEngine.Random.Range(0, hurtBursts.Count)];
-                    pick.StartBurst();
-                }
-
-                foreach (var kvp in itemHurtActions) { kvp.Value(); }
+                _items.RunHitActions();
             }
         }
 
@@ -2467,16 +995,15 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
 
     public override bool Hurt(float damage, GameObject source = null, DamageType damageType = DamageType.Generic, bool ignoreAegis = false)
     {
-        if (uxInvincible) return false;
-        return HurtKnocback(damage, source, damageType, ignoreAegis, true);
+        return !uxInvincible && !LayoutManager.HeldInSoloTransition(this) && HurtKnocback(damage, source, damageType, ignoreAegis, true);
     }
 
     public override void HandleDamage(float damageAmount)
     {
-        if(artificeMode)
+        if(_items.artificeMode)
         {
-            int scrapDamage = (int)Mathf.Clamp(damageAmount, 0, 3);
-            grayScrap = Mathf.Clamp(grayScrap - scrapDamage, 0, 99);
+            var scrapDamage = (int)Mathf.Clamp(damageAmount, 0, 3);
+            _wallet.grayScrap = Mathf.Clamp(_wallet.grayScrap - scrapDamage, 0, 99);
         }
         else
         {
@@ -2486,13 +1013,7 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
 
     public void GainEnergy(float amount)
     {
-        StartCoroutine(Flash(1, 0.2f, Constants.damageTypeColors[DamageType.Electric], 0.5f));
-
-        if (PlayerManager.instance.trueCoOp && this != PlayerManager.instance.player1)
-        {
-            PlayerManager.instance.player1.GainEnergy(amount);
-            return;
-        }
+        _flasher.StartFlash(1, 0.2f, Constants.damageTypeColors[DamageType.Electric], 0.5f, false);
 
         energy += amount;
         energy = Mathf.Clamp(energy, 0, maxEnergy);
@@ -2502,103 +1023,28 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
     {
         if (state == DamageableState.Alive)
         {
-            StartCoroutine(Flash(1, 0.2f, Constants.blasterGreen, 0.5f));
-            if (PlayerManager.instance.trueCoOp && this != PlayerManager.instance.player1)
-            {
-                PlayerManager.instance.player1.GainHealth(amount);
-                return;
-            }
-
+            _flasher.StartFlash(1, 0.2f, Constants.blasterGreen, 0.5f, false);
             health += amount;
             if (health > maxHealth) { health = maxHealth; }
         }
     }
 
-    public void GainScrap(CurrencyType type, float amount)
-    {
-        if(PlayerManager.instance.trueCoOp && this != PlayerManager.instance.player1)
-        {
-            PlayerManager.instance.player1.GainScrap(type, amount);
-            return;
-        }
-
-        switch (type)
-        {
-            case CurrencyType.Gray:
-                grayScrap = Mathf.Clamp((int)(grayScrap + amount), 0, 99);
-                break;
-            case CurrencyType.Red:
-                redScrap = Mathf.Clamp((int)(redScrap + amount), 0, 99);
-                break;
-            case CurrencyType.Green:
-                greenScrap = Mathf.Clamp((int)(greenScrap + amount), 0, 99);
-                break;
-            case CurrencyType.Blue:
-                blueScrap = Mathf.Clamp((int)(blueScrap + amount), 0, 99);
-                break;
-        }
-
-        if (AchievementManager.instance)
-        {
-            if (grayScrap >= 50)
-            {
-                AchievementManager.instance.TryEarnAchievement(AchievementID.ArtificeHelm);
-                if (grayScrap >= 99) { AchievementManager.instance.TryEarnAchievement(AchievementID.ScrapCache); }
-            }
-
-            if(redScrap >= 3 && greenScrap >= 3 && blueScrap >= 3)
-            {
-                AchievementManager.instance.TryEarnAchievement(AchievementID.ArtificeBeam);
-            }
-        }
-
-        var activeSlot = SaveGameManager.activeSlot;
-        if (activeSlot != null)
-        {
-            if(!activeSlot.scrapCollected.ContainsKey(type))
-            {
-                activeSlot.scrapCollected.Add(type, 0);
-            }
-
-            if (activeSlot.scrapCollected[type] < long.MaxValue)
-            {
-                activeSlot.scrapCollected[type] += (int)amount;
-            }
-        }
-    }
-
-    public int GetScrap(CurrencyType type)
-    {
-        switch(type)
-        {
-            case CurrencyType.Red:
-                return redScrap;
-            case CurrencyType.Blue:
-                return blueScrap;
-            case CurrencyType.Green:
-                return greenScrap;
-            case CurrencyType.Gray:
-            default:
-                return grayScrap;
-        }
-    }
-
     private IEnumerator AegisFlash(float time)
     {
-        if (_renderers == null) { yield break; }
+        if (_flasher.renderers == null) { yield break; }
 
         var timer = 0f;
         var flashTime = 0.05f;
         while (timer < time)
         {
-            foreach (var renderer in _renderers)
+            foreach (var renderer in _flasher.renderers)
             {
                 renderer.enabled = false;
             }
             yield return new WaitForSeconds(flashTime);
             timer += flashTime;
 
-            foreach (var renderer in _renderers)
+            foreach (var renderer in _flasher.renderers)
             {
                 renderer.enabled = true;
             }
@@ -2606,7 +1052,7 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
             timer += flashTime;
         }
 
-        foreach (var renderer in _renderers)
+        foreach (var renderer in _flasher.renderers)
         {
             renderer.enabled = true;
         }
@@ -2620,34 +1066,13 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
         while (timer < 0.2f)
         {
             timer += Time.deltaTime;
-            controller2D.Move(direction * 14f * Time.deltaTime);
+            if (!LayoutManager.HeldInSoloTransition(this)) { controller2D.Move(direction * 14f * Time.deltaTime); }
             yield return null;
         }
         knockBack = false;
 
         while (!controller2D.bottomEdge.touching) { yield return null; }
         inAirFromKnockBack = false;
-    }
-
-    private IEnumerator JustCrouched()
-    {
-        _justCrouched = true;
-        yield return new WaitForSeconds(0.1f);
-        _justCrouched = false;
-    }
-
-    private IEnumerator JustUncrouched()
-    {
-        justUncrouched = true;
-        yield return new WaitForSeconds(0.1f);
-        justUncrouched = false;
-    }
-
-    private IEnumerator JustLanded()
-    {
-        _justLanded = true;
-        yield return new WaitForSeconds(1 / 9f);
-        _justLanded = false;
     }
 
     public IEnumerator ChangeFacing(Direction newFacing)
@@ -2668,553 +1093,14 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
         _changingFacing = false;
     }
 
-    public AimingInfo GetAimingInfo()
-    {
-        var direction = transform.right;
-        var origin = shootPoint.position;
-        bool nearWall = false;
-
-        if (!spiderForm)
-        {
-            if (spinJumping)
-            {
-                origin = shootPointSpin.position;
-                direction = (shootPointSpin.position - transform.position).normalized;
-            }
-            else
-            {
-                switch (aiming)
-                {
-                    case -2:
-                        direction = Vector3.down;
-                        origin = shootPointDown.position;
-                        break;
-                    case -1:
-                        direction = (transform.right + Vector3.down).normalized;
-                        origin = shootPointAngleDown.position;
-                        break;
-                    case 1:
-                        direction = (transform.right + Vector3.up).normalized;
-                        origin = shootPointAngleUp.position;
-                        break;
-                    case 2:
-                        direction = Vector3.up;
-                        origin = shootPointUp.position;
-                        break;
-                    default:
-                        if (crouching)
-                        {
-                            origin.y += gravityFlipped ? 0.3125f : -0.3125f; //down 5 pixels to make it under tiles
-                        }
-                        break;
-                }
-            }
-        }
-
-        if (gravityFlipped)
-        {
-            direction.y *= -1;
-        }
-
-        if (controller2D.rightEdge.near)
-        {
-            var p = origin - direction * 0.5f;
-            RaycastHit2D hit = Physics2D.Raycast(p, direction, 1f, Constants.defaultMask);
-            if (hit.collider)
-            {
-                nearWall = true;
-                origin = (Vector3)hit.point - direction * 0.5f;
-            }
-        }
-
-        if (_crouching)
-        {
-            origin.y += gravityFlipped ? 0.625f : -0.625f;
-        }
-        else if (spiderForm)
-        {
-            origin.y += gravityFlipped ? 1.125f : -1.125f;
-        }
-
-        if (rotaryShot && !canCharge && !_selectedEnergyWeapon)
-        {
-            _rotaryShotCount = (_rotaryShotCount + 1) % 4;
-            var dirMod = 0;
-            if(_rotaryShotCount == 0) { dirMod = 1; }
-            else if(_rotaryShotCount == 2) { dirMod = -1; }
-            var perpDir = (Vector3)Vector2.Perpendicular(direction);
-            origin += perpDir * (0.125f) * dirMod;
-        }
-
-        var info = new AimingInfo(origin, direction) { nearWall = nearWall, };
-        return info;
-    }
-
-    public void BasicAttack()
-    {
-        if (canCharge && (SaveGameManager.activeSlot == null || SaveGameManager.activeSlot.shotCharging))
-        {
-            StartCoroutine(ChargeAttack());
-        }
-        else
-        {
-            PlayOneShot(attackSound);
-            StartCoroutine(Attack(projectileStats, attackDelay));
-        }
-    }
-
-    public IEnumerator DummyAttack(float attackDelay)
-    {
-        attacking = true;
-        _justAttacked = true;
-        yield return null;
-        _justAttacked = false;
-
-        var timer = _timeSinceLastAttack;
-        while (timer < attackDelay)
-        {
-            timer += _controller.GetButton(attackString) ? Time.deltaTime : Time.deltaTime * 2;
-            yield return null;
-        }
-        _timeSinceLastAttack = timer - attackDelay;
-
-        attacking = false;
-    }
-
-
-    public IEnumerator OnBoltCaller(ProjectileStats stats)
-    {
-        boltAttacking = true;
-
-        var aimingInfo = GetAimingInfo();
-        CalculatePreAttack(stats);
-
-        onBolt(stats, aimingInfo, arcShots, fireArc);
-
-        var timer = _timeSinceLastBolt;
-        while (timer < attackDelay)
-        {
-            timer += _controller.GetButton(attackString) ? Time.deltaTime : Time.deltaTime * 2;
-            yield return null;
-        }
-        _timeSinceLastBolt = timer - attackDelay;
-
-        boltAttacking = false;
-    }
-
-    public IEnumerator Attack(ProjectileStats stats, float attackDelay)
-    {
-        attacking = true;
-        _justAttacked = true;
-        yield return null;
-        _justAttacked = false;
-
-        var aimingInfo = GetAimingInfo();
-        CalculatePreAttack(stats);
-
-        if (arcShots > 0)
-        {
-            ProjectileManager.instance.ArcShoot(stats, aimingInfo.origin, aimingInfo.direction, arcShots, fireArc);
-        }
-        else
-        {
-            ProjectileManager.instance.Shoot(stats, aimingInfo);
-        }
-
-        var timer = _timeSinceLastAttack;
-        while (timer < attackDelay)
-        {
-            timer += _controller.GetButton(attackString) ? Time.deltaTime : Time.deltaTime * 2;
-            yield return null;
-        }
-        _timeSinceLastAttack = timer - attackDelay;
-
-        attacking = false;
-    }
-
-    public void CalculatePreAttack(ProjectileStats stats)
-    {
-        if (_healthBooster) { CalculateAttackDelay(false); }
-        CalculateShotSpeed(false);
-        CalculateShotSize(false);
-        CalculateDamage(false);
-
-        if (onSetStats != null) { onSetStats(); }
-
-        //calculate PreShotInvisTime
-        stats.preShotInvisTime = 0.48f / stats.speed;
-        if (_onKillEnemy == null)
-        {
-            stats.onHurt = null;
-        }
-        else
-        {
-            stats.onHurt = OnHurtEnemy;
-        }
-
-        if (stats.size >= 4 && AchievementManager.instance)
-        {
-            AchievementManager.instance.TryEarnAchievement(AchievementID.SwellBolt);
-        }
-    }
-
-    public void OnHurtEnemy(IDamageable damageable)
-    {
-        if (_onKillEnemy != null)
-        {
-            var enemy = damageable.gameObject.GetComponent<Enemy>();
-            if (enemy && enemy.health <= 0) { StartCoroutine(CheckForKill(enemy)); }
-        }
-    }
-
-    public IEnumerator CheckForKill(Enemy enemy)
-    {
-        yield return null; //wait a frame
-        if (enemy.state != DamageableState.Alive) { _onKillEnemy(enemy); }
-    }
-
-    public IEnumerator ChargeAttack()
-    {
-        var timer = 0f;
-        var flashTimer = 0f;
-        bool cFlashing = false;
-        _charging = true;
-
-        while (_controller.GetButton(attackString))
-        {
-            if (timer > 0.05f && !chargingFX.gameObject.activeInHierarchy)
-            {
-                chargingFX.gameObject.SetActive(true);
-                chargingFX.logWarnings = false;
-                chargingSound.Play();
-            }
-
-            if (timer < _chargeTime)
-            {
-                timer += Time.deltaTime;
-            }
-            else
-            {
-                timer = _chargeTime;
-            }
-
-            var progress = timer / _chargeTime;
-            flashTimer += Time.deltaTime;
-            var aimingInfo = GetAimingInfo();
-            chargingFX.transform.position = aimingInfo.origin + aimingInfo.direction * 0.5f;
-            chargingFX.SetFloat("Charge", progress);
-            chargingSound.pitch = Mathf.Lerp(1f, 5, progress);
-            if (flashTimer > Mathf.Lerp(0.25f, 0.05f, progress))
-            {
-                flashTimer = 0f;
-                if (cFlashing)
-                {
-                    cFlashing = false;
-                    foreach (var renderer in _renderers)
-                    {
-                        if (renderer != null)
-                        {
-                            renderer.material.SetFloat("_FlashAmount", 0);
-                        }
-                    }
-                }
-                else
-                {
-                    cFlashing = true;
-                    foreach (var renderer in _renderers)
-                    {
-                        if (renderer != null)
-                        {
-                            renderer.material.SetColor("_FlashColor", _chargeColor);
-                            renderer.material.SetFloat("_FlashAmount", progress * 0.5f);
-                        }
-                    }
-                }
-            }
-            yield return null;
-        }
-
-        foreach (var renderer in _renderers)
-        {
-            if (renderer != null)
-            {
-                renderer.material.SetFloat("_FlashAmount", 0);
-            }
-        }
-
-        if (_spinJumping)
-        {
-            spinJumping = false;
-        }
-
-        _charging = false;
-
-        var chargeRatio = timer / _chargeTime;
-        var damageMod = 1 + Mathf.Clamp(chargeRatio * _maxChargeDamage - 1, 0, _maxChargeDamage - 1);
-        var sizeMod = 1 + Mathf.Clamp(chargeRatio * _maxChargeSize - 1, 0, _maxChargeSize - 1);
-        var chargeStats = new ProjectileStats(projectileStats);
-        chargeStats.damage *= damageMod;
-        chargeStats.size *= sizeMod;
-
-        if (chargeRatio > 0.5f)
-        {
-            chargeStats.penetrative = true;
-        }
-
-        chargingSound.Stop();
-        chargingFX.gameObject.SetActive(false);
-
-        var sound = _attackSounds.OrderBy(k => Mathf.Abs(k.Key - chargeStats.size)).First().Value;
-        PlayOneShot(sound);
-
-        StartCoroutine(Attack(chargeStats, Mathf.Clamp(attackDelay - timer, 0, attackDelay)));        
-    }
-
-    public void CollectMinorItem(MinorItemType itemType)
-    {
-        if (itemType == MinorItemType.GlitchModule)
-        {
-            var list = Constants.allStatModules.ToList();
-
-            var minusOne = list[Random.Range(0, list.Count)];
-            list.Remove(minusOne);
-            ModifyMinorItemCollection(minusOne, -1, false, false);
-            var boost1 = list[Random.Range(0, list.Count)];
-            ModifyMinorItemCollection(boost1, 1, false, false);
-            var boost2 = list[Random.Range(0, list.Count)];
-            ModifyMinorItemCollection(boost2, 1, false, false);
-
-            var colors = new Color32[] { Constants.moduleColors[boost1], Constants.moduleColors[boost2] };
-            StartMultiColorFlash(0.5f, colors, 0.75f,true);
-
-            if (onCollectItem != null)
-            {
-                onCollectItem();
-            }
-        }
-        else
-        {
-            ModifyMinorItemCollection(itemType, 1, true);
-        }
-
-        SaveGameManager.instance.Save();
-    }
-
-    public void ModifyMinorItemCollection(MinorItemType itemType, int amount, bool callOnCollect, bool flash = true)
-    {
-        if (itemType == MinorItemType.GlitchScrap) { itemType = GlitchScrapPickUp.GetRandomScrap(); }
-
-        bool stat = false;
-        PlayerStatType statType = PlayerStatType.Health;
-
-        switch (itemType)
-        {
-            case MinorItemType.HealthTank:
-                stat = true;
-                statType = PlayerStatType.Health;
-                healthUps = healthUps + amount;
-                CalculateMaxHealthAndEnergy();
-                health = maxHealth;
-                if (artificeMode)
-                {
-                    GainScrap(CurrencyType.Gray, amount * 11);
-                }
-                break;
-            case MinorItemType.EnergyModule:
-                stat = true;
-                statType = PlayerStatType.Energy;
-                energyUps = energyUps + amount;
-                CalculateMaxHealthAndEnergy();
-                if (amount > 0)
-                {
-                    energy = maxEnergy;
-                }
-                break;
-            case MinorItemType.DamageModule:
-                stat = true;
-                statType = PlayerStatType.Damage;
-                damageUps = damageUps + amount;
-                CalculateDamage();
-                break;
-            case MinorItemType.AttackModule:
-                stat = true;
-                statType = PlayerStatType.Attack;
-                attackUps = attackUps + amount;
-                CalculateAttackDelay();
-                break;
-            case MinorItemType.SpeedModule:
-                stat = true;
-                statType = PlayerStatType.Speed;
-                speedUps = speedUps + amount;
-                CalculateMaxSpeed();
-                break;
-            case MinorItemType.ShotSpeedModule:
-                stat = true;
-                statType = PlayerStatType.ShotSpeed;
-                shotSpeedUps = shotSpeedUps + amount;
-                CalculateShotSpeed();
-                break;
-            case MinorItemType.RedScrap:
-                GainScrap(CurrencyType.Red, amount);
-                if (artificeMode) CalculateDamage();
-                break;
-            case MinorItemType.BlueScrap:
-                GainScrap(CurrencyType.Blue, amount);
-                if (artificeMode) CalculateAttackDelay();
-                break;
-            case MinorItemType.GreenScrap:
-                GainScrap(CurrencyType.Green, amount);
-                if (artificeMode) CalculateMaxSpeed();
-                break;
-            default:
-                Debug.LogError("Player Gained Unrecognized MinorItemType");
-                break;
-        }
-
-        Color32 color;
-        if (flash && Constants.moduleColors.TryGetValue(itemType, out color))
-        {
-            StartFlash(amount, 0.2f, color, 0.75f, true);
-        }
-
-        if (stat)
-        {
-            var buff = tempStatMods.FirstOrDefault(b => b.statType == statType && b.rank > 0);
-            if (buff != null) { buff.SetToMaxDuration(); }
-        }
-
-        if (callOnCollect && onCollectItem != null) { onCollectItem(); }
-    }
-
-    public void CollectMajorItem(MajorItem itemType, bool matchItems = true)
-    {
-        MajorItemInfo info;
-        if (ItemManager.items.TryGetValue(itemType, out info))
-        {
-            PlayerManager.instance.ItemCollected(itemType);
-            if (!itemsPossessed.Contains(itemType))
-            {
-                if (info.isActivatedItem)
-                {
-                    activatedItem = Instantiate(Resources.Load("ActivatedItems/" + info.type.ToString())) as PlayerActivatedItem;
-                    activatedItem.Initialize(this);
-
-                    if (SaveGameManager.activeGame != null)
-                    {
-                        SaveGameManager.activeGame.currentActivatedItem = info.type;
-                    }
-                }
-                else
-                {
-                    itemsPossessed.Add(itemType);
-                    if (matchItems) MatchItems();
-                }
-
-                var activeGame = SaveGameManager.activeGame;
-                if (activeGame != null)
-                {
-                    activeGame.playerStart = transform.position;
-                    activeGame.itemsPossessed = itemsPossessed.ToList();
-                    activeGame.itemsApplied = new HashSet<MajorItem>(_itemsApplied);
-
-                    //activeGame.layout.itemOrder is null in BossRush
-                    if (ItemManager.items[itemType].isTraversalItem && activeGame.layout != null && activeGame.layout.itemOrder != null)
-                    {
-                        var index = activeGame.layout.itemOrder.IndexOf(itemType);
-                        if (index > 0)
-                        {
-                            while (activeGame.traversalItemCollectTimes.Count <= index)
-                            {
-                                activeGame.traversalItemCollectTimes.Add(0);
-                            }
-                            activeGame.traversalItemCollectTimes[index] = activeGame.playTime;
-                        }
-                    }
-
-                    SaveGameManager.instance.Save();
-                }
-
-                if (onCollectItem != null)
-                {
-                    onCollectItem();
-                }
-            }
-            else
-            {
-                Debug.LogWarning("Trying to collect " + itemType.ToString() + " and player already has the maximum amount!");
-            }
-        }
-        else
-        {
-            Debug.LogWarning("Trying to collect " + itemType.ToString() + " and no item info exists for it!");
-        }
-    }
-
-    public void ReorderFollowers()
-    {
-        int followersChecked = 0;
-        orbitalFollowerCount = 0;
-        trailFollowerCount = 0;
-
-        foreach (var follower in followers)
-        {
-            if (follower.followerIndex != -1)
-            {
-                follower.followerIndex = followersChecked;
-            }
-            followersChecked++;
-
-            if (follower.orbital)
-            {
-                follower.positionNumber = orbitalFollowerCount;
-                orbitalFollowerCount++;
-            }
-            else if (follower is TrailFollower)
-            {
-                follower.positionNumber = trailFollowerCount;
-                trailFollowerCount++;
-            }
-        }
-    }
-
     public void AddVulnerability(DamageType damageType)
     {
-        if(!vulnerabilities.HasFlag(damageType)) { vulnerabilities |= damageType; }
+        vulnerabilities |= damageType;
     }
 
     public void RemoveVulnerability(DamageType damageType)
     {
-        if (vulnerabilities.HasFlag(damageType)) { vulnerabilities &= ~damageType; }
-    }
-
-    public bool RerollNontraversalArtifact()
-    {
-        //implement artifact reroll
-        var nonTraversal = itemsPossessed.Where((i) => !ItemManager.items[i].isTraversalItem).ToList();
-
-        if(nonTraversal.Count == 0)
-        {
-            return false;
-        }
-
-        var itemToReroll = nonTraversal[Random.Range(0, nonTraversal.Count)];
-        var possibleItems = ItemManager.items.Values.Where((i) => !nonTraversal.Contains(i.type) && i.nontraversalPool).ToList();
-
-        if (LayoutManager.instance && LayoutManager.instance.layout != null)
-        {
-            var layout = LayoutManager.instance.layout;
-            possibleItems.RemoveAll((i) => layout.allNonTraversalItemsAdded.Contains(i.type));
-        }
-
-        if (possibleItems.Count > 0)
-        {
-            var newItem = possibleItems[Random.Range(0, possibleItems.Count)];
-            RemoveItem(itemToReroll, false);
-            CollectMajorItem(newItem.type);
-            Debug.Log("Rerolled " + itemToReroll + " into " + newItem);
-        }
-
-        return true;
+        vulnerabilities &= ~damageType;
     }
 
     public void ResetLight()
@@ -3225,11 +1111,11 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
             renderer.enabled = true;
         }
 
-        if(itemsPossessed.Contains(MajorItem.BrightShell))
+        if(_items.itemsPossessed.Contains(MajorItem.BrightShell))
         {
             light.sprite = light400;
         }
-        else if(_selectedEnergyWeapon is NecroluminantSpray)
+        else if(_weaponWheel.selected is NecroluminantSpray)
         {
             light.sprite = light200;
         }
@@ -3241,173 +1127,13 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
         light.color = new Color32(214, 255, 231, 255);
     }
 
-    public void SpawnNanobot(Vector3 position, bool ignoreBonus = false)
-    {
-        var count = nanobotsPerSpawn < 1 || ignoreBonus ? 1 : nanobotsPerSpawn;
-
-        for (int i = 0; i < count; i++)
-        {
-            if (_nanobots.Count <= 48)
-            {
-                var nanobotPrefab = Resources.Load<Nanobot>("Followers/Nanobot");
-                var bot = Instantiate(nanobotPrefab, position, Quaternion.identity);
-                bot.player = this;
-                bot.team = team;
-            }
-            else
-            {
-                var n = _nanobots.First();
-                n.transform.position = position;
-                _nanobotReserve++;
-            }
-        }
-
-        if(_nanobots.Count >= 18)
-        {
-            AchievementManager.instance.TryEarnAchievement(AchievementID.PhantasmalOrbs);
-        }
-    }
-
-    public void OnNanobotDie()
-    {
-        if(_nanobotReserve > 0)
-        {
-            _nanobotReserve--;
-            SpawnNanobot(position, true);
-        }
-    }
-
-    public void AddNanobot(Nanobot nanobot)
-    {
-        _nanobots.Add(nanobot);
-        RefreshNanobots();
-
-        if(_nanobots.Count + _nanobotReserve >= 81)
-        {
-            AchievementManager.instance.TryEarnAchievement(AchievementID.OrphielsAltar);
-        }
-    }
-
-    public void RemoveNanobot(Nanobot nanobot)
-    {
-        _nanobots.Remove(nanobot);
-        RefreshNanobots();
-    }
-
-    private void RefreshNanobots()
-    {
-        for (int i = 0; i < _nanobots.Count; i++)
-        {
-            _nanobots[i].offsetRatio = (float)i / (float)_nanobots.Count;
-        }
-    }
-
-    public void RevealBosses()
-    {
-        if (SaveGameManager.activeGame != null)
-        {
-            var activeGame = SaveGameManager.activeGame;
-            var layout = activeGame.layout;
-            var automapSegmentStates = SaveGameManager.activeGame.automapSegmentStates;
-            foreach (var roomAbstract in layout.roomAbstracts)
-            {
-                if (roomAbstract.assignedRoomInfo.roomType == RoomType.BossRoom || roomAbstract.assignedRoomInfo.roomType == RoomType.MegaBeast)
-                {
-                    if(roomAbstract.assignedRoomInfo.environmentType == EnvironmentType.Glitch || (roomAbstract.assignedRoomInfo.boss == BossName.MegaBeastCore && !SaveGameManager.beastGutsUnlocked))
-                    {
-                        continue;
-                    }
-
-                    activeGame.roomsDiscovered.Add(roomAbstract.roomID);
-
-                    for (int x = 0; x < roomAbstract.width; x++)
-                    {
-                        for (int y = 0; y < roomAbstract.height; y++)
-                        {
-                            var position = new Vector2(roomAbstract.gridPosition.x + x, roomAbstract.gridPosition.y - y);
-                            var name = position.ToString();
-                            if (!automapSegmentStates.ContainsKey(name)) // Hidden spaces won't be shown by this
-                            {
-                                automapSegmentStates[name] = AutomapSegmentState.Discovered;
-                            }
-                        }
-                    }
-                }
-            }
-
-            onGridPositionChanged();
-        }
-    }
-
-    public void RevealArtifacts()
-    {
-        if (SaveGameManager.activeGame != null)
-        {
-            var layout = SaveGameManager.activeGame.layout;
-            var automapSegmentStates = SaveGameManager.activeGame.automapSegmentStates;
-            foreach (var roomAbstract in layout.roomAbstracts)
-            {
-                if (roomAbstract.majorItem != MajorItem.None && roomAbstract.assignedRoomInfo.environmentType != EnvironmentType.Glitch)
-                {
-                    SaveGameManager.activeGame.roomsDiscovered.Add(roomAbstract.roomID);
-
-                    for (int x = 0; x < roomAbstract.width; x++)
-                    {
-                        for (int y = 0; y < roomAbstract.height; y++)
-                        {
-                            var position = new Vector2(roomAbstract.gridPosition.x + x, roomAbstract.gridPosition.y - y);
-                            var name = position.ToString();
-                            if (!automapSegmentStates.ContainsKey(name)) // Hidden spaces won't be shown by this
-                            {
-                                automapSegmentStates[name] = AutomapSegmentState.Discovered;
-                            }
-                        }
-                    }
-                }
-            }
-
-            onGridPositionChanged();
-        }
-    }
-
-    public void RevealEnvironments(ICollection<EnvironmentType> envTypes)
-    {
-        if (SaveGameManager.activeGame != null)
-        {
-            var layout = SaveGameManager.activeGame.layout;
-            var automapSegmentStates = SaveGameManager.activeGame.automapSegmentStates;
-            foreach (var roomAbstract in layout.roomAbstracts)
-            {
-                if (envTypes.Contains(roomAbstract.assignedRoomInfo.environmentType))
-                {
-                    SaveGameManager.activeGame.roomsDiscovered.Add(roomAbstract.roomID);
-
-                    for (int x = 0; x < roomAbstract.width; x++)
-                    {
-                        for (int y = 0; y < roomAbstract.height; y++)
-                        {
-                            var position = new Vector2(roomAbstract.gridPosition.x + x, roomAbstract.gridPosition.y - y);
-                            var name = position.ToString();
-                            if (!automapSegmentStates.ContainsKey(name)) // Hidden spaces won't be shown by this
-                            {
-                                automapSegmentStates[name] = AutomapSegmentState.Discovered;
-                            }
-                        }
-                    }
-                }
-            }
-
-            onGridPositionChanged();
-        }
-    }
-
     public void Pause()
     {
         paused = true;
         enabled = false;
         animator.speed = 0;
 
-        foreach (var f in followers)
+        foreach (var f in _followerGroup.followers)
         {
             var pausibles = f.gameObject.GetInterfaces<IPausable>();
             foreach (var p in pausibles)
@@ -3415,10 +1141,7 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
                 p.Pause();
             }
 
-            if(_activeSpecialMove != null)
-            {
-                _activeSpecialMove.OnPause();
-            }
+            _specialMoves.Pause();
         }
     }
 
@@ -3428,7 +1151,7 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
         enabled = true;
         animator.speed = 1;
 
-        foreach (var f in followers)
+        foreach (var f in _followerGroup.followers)
         {
             var pausibles = f.gameObject.GetInterfaces<IPausable>();
             foreach (var p in pausibles)
@@ -3436,10 +1159,7 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
                 p.Unpause();
             }
 
-            if (_activeSpecialMove != null)
-            {
-                _activeSpecialMove.OnUnpause();
-            }
+            _specialMoves.Unpause();
         }
     }
 
@@ -3460,27 +1180,38 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
     {
         if (!spiderForm)
         {
-            hoverParticles.transform.localPosition = _hoverBootsHoverParticlePosition;
-            _localHoverX = _hoverBootsHoverParticlePosition.x;
+            SetHoverParticlePosition(false);
             StartCoroutine(SpiderMorphIn());
         }
-        else if(CanStand(-_originalCenter))
+        else if(CanStand(-_authoredShape.offset))
         {
-            if(itemsPossessed.Contains(MajorItem.JetPack))
+            if(_items.itemsPossessed.Contains(MajorItem.JetPack))
             {
-                hoverParticles.transform.localPosition = _jetPackHoverParticlePosition;
-                _localHoverX = _jetPackHoverParticlePosition.x;
+                SetHoverParticlePosition(true);
             }
             StartCoroutine(SpiderMorphOut());
         }
     }
 
-    public void SetSpiderCollisionBounds()
+    /// <summary>
+    /// The jet pack and the hover boots vent from different places. Spider form always uses the
+    /// boots' position, whichever of the two the player is wearing.
+    /// </summary>
+    public void SetHoverParticlePosition(bool jetPack)
     {
-        SetCollisionBounds(new Vector3(0, -1f, 0), new Vector3(0.75f, 0.9f, 1));
+        var particlePosition = jetPack ? _jetPackHoverParticlePosition : _hoverBootsHoverParticlePosition;
+        hoverParticles.transform.localPosition = particlePosition;
+        _localHoverX = particlePosition.x;
     }
 
-    public IEnumerator SpiderMorphIn()
+    /// <summary>Null restores the palette the player was authored with.</summary>
+    public void SetPalette(Texture2D palette)
+    {
+        _palette = palette ? palette : _originalPalette;
+        mainRenderer.material.SetTexture(Palette, _palette);
+    }
+
+    private IEnumerator SpiderMorphIn()
     {
         spiderForm = true;
         morphing = true;
@@ -3488,34 +1219,41 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
         animator.SetLayerWeight(2, 1);
         animator.SetLayerWeight(1, 0);
 
-        animator.SetBool("MorphingIn", true);
+        animator.SetBool(MorphingIn, true);
         yield return new WaitForSeconds(6f/16f);
-        animator.SetBool("MorphingIn", false);        
+        animator.SetBool(MorphingIn, false);        
 
-        controller2D.resistConveyorsAndIce = itemsPossessed.Contains(MajorItem.DeadlockBoots);
-        _crouching = false;
-        SetSpiderCollisionBounds();
+        controller2D.resistConveyorsAndIce = _items.itemsPossessed.Contains(MajorItem.DeadlockBoots);
+        ResetShape();
         morphing = false;
         CalculateJump();
-        CalculateMaxSpeed();
+        _stats.CalculateMaxSpeed();
     }
 
-    public IEnumerator SpiderMorphOut()
+    private IEnumerator SpiderMorphOut()
     {   
         morphing = true;
         controller2D.resistConveyorsAndIce = true;
-        animator.SetBool("MorphingOut", true);
+        animator.SetBool(MorphingOut, true);
         yield return new WaitForSeconds(6f/16f);
-        animator.SetBool("MorphingOut", false);
+        animator.SetBool(MorphingOut, false);
 
-        controller2D.resistConveyorsAndIce = itemsPossessed.Contains(MajorItem.DeadlockBoots);
+        controller2D.resistConveyorsAndIce = _items.itemsPossessed.Contains(MajorItem.DeadlockBoots);
         animator.SetLayerWeight(1, facing == Direction.Left ? 1 : 0);
         animator.SetLayerWeight(2, 0);
-        ResetCollisionBounds(true);
-        morphing = false;
         spiderForm = false;
+        SetShape(bodyShape);
+        var position = transform.position;
+        position.y += gravityFlipped ? -2 : 2;
+        transform.position = position;
+        controller2D.Move(-transform.up * 2);
+        if (!_state.incapacitated)
+        {
+            SetState(_state.input.crouch ? new CrouchPState(true) : grounded ? new StandPState() : new AirPState());
+        }
+        morphing = false;
         CalculateJump();
-        CalculateMaxSpeed();
+        _stats.CalculateMaxSpeed();
     }
 
     public void FlipGravity()
@@ -3525,91 +1263,51 @@ public partial class Player : Damageable, IPausable, IHasTeam, IHasVelocity, IRe
         CalculateJump();
     }
     
-    public ActivatedItemPickUp DropEquippedActiveItem(Vector3 position, Room parentRoom, bool setJustSpawned = true)
-    {        
-        if (activatedItem)
-        {
-            var roomID = parentRoom && parentRoom.roomAbstract != null ? parentRoom.roomAbstract.roomID : string.Empty;
-            var activeGame = SaveGameManager.activeGame;
-
-            if (activeGame != null)
-            {
-                var looseItemData = new LooseItemData()
-                {
-                    roomID = parentRoom.roomAbstract != null ? parentRoom.roomAbstract.roomID : string.Empty,
-                    position = position,
-                    item = activatedItem.item,
-                };
-
-                List<LooseItemData> looseItems;
-                if (activeGame.looseItems.TryGetValue(roomID, out looseItems))
-                {
-                    looseItems.Add(looseItemData);
-                }
-                else
-                {
-                    looseItems = new List<LooseItemData>() { looseItemData };
-                }
-                activeGame.looseItems[roomID] = looseItems;
-                SaveGameManager.instance.Save();
-            }
-
-            return activatedItem.Unequip(position, parentRoom ? parentRoom.transform : transform.parent, setJustSpawned);
-        }
-        else
-        {
-            return null;
-        }
-    }
-
-    public int GetPlayerCapabilitiesIndex()
-    {
-        var layout = LayoutManager.instance ? LayoutManager.instance.layout : null;
-        int index = 0;
-        if(layout != null)
-        {
-            for (int i = 0; i < layout.itemOrder.Count; i++)
-            {
-                if(itemsPossessed.Contains(layout.itemOrder[i]))
-                {
-                    index++;
-                }
-                else
-                {
-                    break;
-                }
-            }
-        }
-        return index;
-    }
-
     public void OnAddEffect(StatusEffect effect)
     {
-        if (effect.type == StatusEffectsType.Fatigue)
-        {
-            fatigued = true;
-            _fatigueAmount = 1;
-        }
+        if (effect.type != StatusEffectsType.Fatigue) return;
+        SetFatigued();
+        if (_state is FatiguePState fatigue) { fatigue.Refresh(); }
     }
 
+    public void SetFatigued()
+    {
+        if (!fatigued) { SetState(new FatiguePState()); }
+    }
+
+    protected void EndFatigue()
+    {
+        if (fatigued) { SetState(grounded ? new StandPState() : new AirPState()); }
+    }
+    
     public void OnRemoveEffect(StatusEffect effect) { }
 
     public void OnStackEffect(StatusEffect effect)
     {
-        if (effect.type == StatusEffectsType.Fatigue) { _fatigueAmount = 1; }
+        if (effect.type == StatusEffectsType.Fatigue && _state is FatiguePState fatigue) { fatigue.Refresh(); }
     }
 
     public override bool OnEnterLiquid(Water water) { inLiquid = true; return inLiquid; }
     public override void OnExitLiquid() { inLiquid = false; }
 
-    private void RefreshMapCompletion()
+}
+
+/// <summary>A collider box, in the player's local space.</summary>
+public readonly struct BodyShape : IEquatable<BodyShape>
+{
+    public readonly Vector2 offset;
+    public readonly Vector2 size;
+
+    public BodyShape(Vector2 offset, Vector2 size)
     {
-        if (Automap.instance && SaveGameManager.activeGame != null)
-        {
-            var count = (float)SaveGameManager.activeGame.automapSegmentStates.Values.Count(a => a != AutomapSegmentState.Hidden);
-            _mapCompletion =  count / Automap.instance.segmentCount;
-        }
+        this.offset = offset;
+        this.size = size;
     }
+
+    public float bottom => offset.y - size.y * 0.5f;
+    public float top => offset.y + size.y * 0.5f;
+
+    public bool Equals(BodyShape other) => offset == other.offset && size == other.size;
 }
 
 public struct AimingInfo

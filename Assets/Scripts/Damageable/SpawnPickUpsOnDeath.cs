@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 
 [RequireComponent(typeof(Damageable))]
 public class SpawnPickUpsOnDeath : MonoBehaviour
@@ -23,7 +22,7 @@ public class SpawnPickUpsOnDeath : MonoBehaviour
             spawnPosition = transform;
         }
 
-        var currentRoom = LayoutManager.CurrentRoom;
+        var currentRoom = LayoutManager.RoomAt(transform.position);
         if(hotRoomsOnly && (!currentRoom || currentRoom.roomAbstract.environmentalEffect != EnvironmentalEffect.Heat))
         {
             Destroy(this);
@@ -35,17 +34,18 @@ public class SpawnPickUpsOnDeath : MonoBehaviour
         var enemy = GetComponent<Enemy>();
         if (enemy && enemy.selfDestruct) return;
 
-        var player = PlayerManager.instance.player1;
+        if (!PlayerManager.instance) return;
+        var player = PlayerManager.instance.GetClosestPlayer(transform.position, false);
         if (!player) return;
 
-        float roll = Random.value;
+        var roll = Random.value;
         if (PlayerManager.instance) { roll *= PlayerManager.instance.coOpMod; }
 
         var game = SaveGameManager.activeGame;
-        var exterminator = game != null && game.gameMode == GameMode.Exterminator;
-        var bossRosh = game != null && game.gameMode == GameMode.BossRush;
+        var exterminator = game is { gameMode: GameMode.Exterminator };
+        var bossRosh = game is { gameMode: GameMode.BossRush };
 
-        var champ = buffs != null && buffs.Length > 0;
+        var champ = buffs is { Length: > 0 };
         if (exterminator && !enemy.isBoss && !champ) { spawnChance *= 0.66f; }
 
         if (Random.value < spawnChance)
@@ -55,7 +55,7 @@ public class SpawnPickUpsOnDeath : MonoBehaviour
             var energyPercent = player.energy / player.maxEnergy;
             var totalDiff = healthDiff + energyDiff;
 
-            int amount = Random.Range(minDrops, maxDrops);
+            var amount = Random.Range(minDrops, maxDrops);
             if(exterminator && !enemy.isBoss && !champ)
             {
                 amount = Mathf.CeilToInt(amount * 0.66f);
@@ -68,16 +68,16 @@ public class SpawnPickUpsOnDeath : MonoBehaviour
                 actualScrapChance = 0.66f;
                 amount = (int)(maxDrops * 2f);
             }
-            else if(LayoutManager.instance && LayoutManager.instance.currentEnvironment == EnvironmentType.BeastGuts)
+            else if(LayoutManager.RoomAt(transform.position) is { } room && room.roomInfo.environmentType == EnvironmentType.BeastGuts)
             {
                 actualScrapChance = 0;
             }
 
-            bool needBuffDrop = buffs != null && buffs.Length > 0;
+            var needBuffDrop = buffs is { Length: > 0 };
 
-            for (int i = 0; i < amount; i++)
+            for (var i = 0; i < amount; i++)
             {
-                DropType dropType = DropType.None;
+                var dropType = DropType.None;
 
                 if (needBuffDrop)
                 {

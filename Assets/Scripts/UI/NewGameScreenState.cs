@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections;
-using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -12,6 +11,8 @@ public class NewGameScreenState : ScreenState
     public InputSeedScreen inputSeedState;
     public DeathmatchStartScreenState deathmatchStartState;
     public ChallengeScreenState challengesState;
+    public CustomMapScreenState customMapState;
+    public CoOpJoinScreenState coOpJoinState;
     public GameObject newGameAreYouSure;
     public Button continueButton;
 
@@ -51,12 +52,29 @@ public class NewGameScreenState : ScreenState
 
         if (SaveGameManager.activeGame != null)
         {
-            StartCoroutine(WaitForNewGameConfirm());
+            StartCoroutine(WaitForNewGameConfirm(StartNewGame));
         }
         else
         {
             StartNewGame();
         }
+    }
+
+    public void CoOp()
+    {
+        if (SaveGameManager.activeGame != null)
+        {
+            StartCoroutine(WaitForNewGameConfirm(OpenCoOpJoin));
+        }
+        else
+        {
+            OpenCoOpJoin();
+        }
+    }
+
+    private void OpenCoOpJoin()
+    {
+        coOpJoinState.Open(this, false);
     }
 
     public void ConNewGame()
@@ -87,7 +105,7 @@ public class NewGameScreenState : ScreenState
         activeSlot.deathmatchSettings.mode = DeathmatchMode.TimeLimit;
 
         Debug.Log("New Game on Slot: " + SaveGameManager.instance.selectedSaveSlot);
-        InputHelper.instance.AssignPlayer1LastActiveController();
+        GameInput.AssignPlayer1LastActiveController();
         SaveGameManager.instance.NewGame(GameMode.Normal);
         SaveGameManager.instance.Save();
         SceneManager.LoadScene("NewGame");
@@ -95,8 +113,14 @@ public class NewGameScreenState : ScreenState
 
     public void Continue()
     {
+        if (SaveGameManager.activeGame.gameMode == GameMode.TrueCoOp)
+        {
+            coOpJoinState.Open(this, true);
+            return;
+        }
+
         Debug.Log("Continue Game on Slot: " + SaveGameManager.instance.selectedSaveSlot);
-        InputHelper.instance.AssignPlayer1LastActiveController();
+        GameInput.AssignPlayer1LastActiveController();
         SceneManager.LoadScene("MainScene");
     }
 
@@ -132,27 +156,27 @@ public class NewGameScreenState : ScreenState
     public void StartNewGame()
     {
         Debug.Log("New Game on Slot: " + SaveGameManager.instance.selectedSaveSlot);
-        InputHelper.instance.AssignPlayer1LastActiveController();
+        GameInput.AssignPlayer1LastActiveController();
         SaveGameManager.instance.NewGame(GameMode.Normal);
         SaveGameManager.instance.Save(false, true);
         SceneManager.LoadScene("NewGame");
     }
 
-    public IEnumerator WaitForNewGameConfirm()
+    public IEnumerator WaitForNewGameConfirm(Action startGame)
     {
         _skipUpdate = true;
         newGameAreYouSure.gameObject.SetActive(true);
 
         yield return null;
 
-        bool _finished = false;
+        var _finished = false;
         while (!_finished)
         {
             if (_controller.GetButtonDown("UISubmit"))
             {
                 _finished = true;
                 UISounds.instance.Confirm();
-                StartNewGame();
+                startGame();
             }
             else if (_controller.GetButtonDown("UICancel"))
             {
@@ -174,7 +198,7 @@ public class NewGameScreenState : ScreenState
     public void Deathmatch()
     {
 #if ARCADE
-        InputHelper.instance.RestoreDefaultAssignments();
+        GameInput.RestoreDefaultAssignments();
 
         if(SaveGameManager.instance.saveFileData.conventionMode)
         {
@@ -195,5 +219,10 @@ public class NewGameScreenState : ScreenState
     public void Challenges()
     {
         GoToState(challengesState);
+    }
+
+    public void CustomMap()
+    {
+        GoToState(customMapState);
     }
 }

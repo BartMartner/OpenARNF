@@ -7,7 +7,7 @@ public class NecroluminantSpray : PlayerEnergyWeapon
     public float baseDamage;
     public float energyCost;
     public float attackDelay = 0.1f;
-    public float scatterArc = 0;
+    public float scatterArc;
 
     public override void OnSelect()
     {
@@ -30,39 +30,39 @@ public class NecroluminantSpray : PlayerEnergyWeapon
 
         if (_player.energy >= energyCost)
         {
-            if (_player.healthBooster) { _player.CalculateAttackDelay(false); }
-            _player.CalculateShotSpeed(false);
-            _player.CalculateShotSize(false);
-            _player.CalculateDamage(false);
+            if (_items.healthBooster) { _stats.CalculateAttackDelay(); }
+            _stats.CalculateShotSpeed();
+            _stats.CalculateShotSize();
+            _stats.CalculateDamage();
 
             _player.energy -= energyCost;
 
             var stats = new ProjectileStats(projectileStats);
 
-            stats.team = _player.projectileStats.team;
+            stats.team = _attack.projectileStats.team;
             stats.damage = baseDamage;
-            stats.speed += _player.shotSpeedModifier;
-            stats.damage *= _player.damageMultiplier;
-            stats.size = Mathf.Clamp(_player.projectileStats.size, 0, 2);
-            stats.homing = _player.projectileStats.homing;
-            stats.homingRadius = _player.projectileStats.homingRadius;
+            stats.speed += _stats.shotSpeedModifier;
+            stats.damage *= _stats.damageMultiplier;
+            stats.size = Mathf.Clamp(_attack.projectileStats.size, 0, 2);
+            stats.homing = _attack.projectileStats.homing;
+            stats.homingRadius = _attack.projectileStats.homingRadius;
             stats.creepStats = new CreepStats(projectileStats.creepStats);
-            stats.creepStats.damage = stats.creepStats.damage * _player.damageMultiplier;
+            stats.creepStats.damage = stats.creepStats.damage * _stats.damageMultiplier;
 
-            var modifiedAttackDelay = attackDelay * (_player.attackDelay / Constants.startingAttackDelay);
-            _player.StartCoroutine(_player.DummyAttack(modifiedAttackDelay));
+            var modifiedAttackDelay = attackDelay * (_attack.attackDelay / Constants.startingAttackDelay);
+            _attack.DummyAttack(modifiedAttackDelay);
 
-            var aimingInfo = _player.GetAimingInfo();
+            var aimingInfo = _aiming.GetAimingInfo();
             var directionMod = (Quaternion.AngleAxis(Random.Range(scatterArc * -0.5f, scatterArc * 0.5f), Vector3.forward) * aimingInfo.direction).normalized;
 
-            //if (_player.onAttack != null) { _player.onAttack(stats, aimingInfo, _player.arcShots, _player.fireArc); }
+            //if (_player.onAttack != null) { _player.onAttack(stats, aimingInfo, _attack.arcShots, _attack.fireArc); }
 
-            if (_player.arcShots > 0)
+            if (_attack.arcShots > 0)
             {
-                for (int i = 0; i < _player.arcShots; i++)
+                for (var i = 0; i < _attack.arcShots; i++)
                 {
-                    float angleMod = (((float)i / (_player.arcShots - 1f)) * 2f) - 1f;
-                    Vector3 shotDirection = (Quaternion.AngleAxis(angleMod * _player.fireArc / 2, Vector3.forward) * directionMod).normalized;
+                    var angleMod = (((float)i / (_attack.arcShots - 1f)) * 2f) - 1f;
+                    var shotDirection = (Quaternion.AngleAxis(angleMod * _attack.fireArc / 2, Vector3.forward) * directionMod).normalized;
                     ProjectileManager.instance.Shoot(stats, aimingInfo.origin, shotDirection);
                 }
             }

@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class TemporaryCelestialCharge : TemporaryPlayerEffect
 {
@@ -11,12 +9,19 @@ public class TemporaryCelestialCharge : TemporaryPlayerEffect
     private DamageCreatureTrigger _damage;
     private BoxCollider2D _trigger;
     private SpriteTrail _playerTrail;
+    private PlayerAttack _attack;
 
-    public override void Equip(Player player, float duration)
+    protected override void Awake()
     {
-        base.Equip(player, duration);
+        base.Awake();
+        _attack = GetComponent<PlayerAttack>();
+    }
 
-        var existingCharge = player.GetComponent<TemporaryCelestialCharge>();
+    public override void Equip(float duration)
+    {
+        base.Equip(duration);
+
+        var existingCharge = GetComponent<TemporaryCelestialCharge>();
         if(existingCharge != this)
         {
             Destroy(this);
@@ -66,12 +71,12 @@ public class TemporaryCelestialCharge : TemporaryPlayerEffect
         _player.light.sprite = _player.light400;
         _paletteCyclingInstance.enabled = true;
         _damageBounds.SetActive(true);
-        _damage.damage = _player.projectileStats.damage * 2;
+        _damage.damage = _attack.projectileStats.damage * 2;
         _playerTrail.Start();
 
         if (_activateSound)
         {
-            _player.PlayOneShot(_activateSound);
+            _animatorAudio.PlayOneShot(_activateSound);
         }
 
         MusicController.instance.SetPitch(1.5f);
@@ -81,7 +86,7 @@ public class TemporaryCelestialCharge : TemporaryPlayerEffect
     {
         if (_activateSound)
         {
-            _player.PlayOneShot(_deactivateSound);
+            _animatorAudio.PlayOneShot(_deactivateSound);
         }
 
         _player.invincible = false;

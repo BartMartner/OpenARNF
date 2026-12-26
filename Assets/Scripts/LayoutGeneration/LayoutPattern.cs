@@ -1,6 +1,4 @@
-﻿using Newtonsoft.Json;
-using System;
-using System.Collections;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -17,7 +15,7 @@ public class LayoutPattern : ScriptableObject
     [EnumFlags]
     public GameMode allowedGameModes;
     public float chanceToConnectNeighborRooms = 0;
-    public List<EnvironmentBounds> environmentLimits = new List<EnvironmentBounds>();
+    public List<EnvironmentBounds> environmentLimits = new();
     public List<LayoutGenerationSegment> segments;
     public List<SegmentConnection> segmentsToConnect;
     public Rect finalBossZone;
@@ -69,7 +67,7 @@ public class LayoutPattern : ScriptableObject
             _layout.environmentLimits.Add(limit.type, limit.bounds);
         }
 
-        List<EnvironmentType> saveRoomEnvironments = new List<EnvironmentType>();
+        var saveRoomEnvironments = new List<EnvironmentType>();
 
         if (hasSaves)
         {
@@ -101,7 +99,7 @@ public class LayoutPattern : ScriptableObject
             if (segment.environmentType == env1) { segment.environmentType = env2; }
             else if (segment.environmentType == env2) { segment.environmentType = env1; }
 
-            for (int i = 0; i < segment.neededConnectorBranches.Count; i++)
+            for (var i = 0; i < segment.neededConnectorBranches.Count; i++)
             {
                 if (segment.neededConnectorBranches[i] == env1)
                 {

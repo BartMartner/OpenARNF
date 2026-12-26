@@ -1,6 +1,4 @@
-﻿using CreativeSpore.SuperTilemapEditor;
-using System;
-using System.Collections;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -19,9 +17,9 @@ public class PathFinder
         AStarNode currentNode = null;
         AStarNode endNode = null;
         
-        for (int y = 0; y < layout.height; y++)
+        for (var y = 0; y < layout.height; y++)
         {
-            for (int x = 0; x < layout.width; x++)
+            for (var x = 0; x < layout.width; x++)
             {
                 var gridPos = new Int2D(x, y);
                 var room = layout.GetRoomAtPositon(gridPos);
@@ -41,13 +39,12 @@ public class PathFinder
         //Calculate H Values
         foreach (var node in nodeMap)
         {            
-            node.heuristicMovementCost = (int)(Mathf.Abs(endNode.position.x - node.position.x) + Mathf.Abs(endNode.position.y - node.position.y));
+            node.heuristicMovementCost = Mathf.Abs(endNode.position.x - node.position.x) + Mathf.Abs(endNode.position.y - node.position.y);
         }
 
-        bool endNodeReached = false;
+        var endNodeReached = false;
 
-        var openList = new HashSet<AStarNode>();
-        openList.Add(currentNode);
+        var openList = new HashSet<AStarNode> { currentNode };
 
         while (openList.Count > 0)
         {
@@ -99,7 +96,7 @@ public class PathFinder
                         }
                         else
                         {
-                            Debug.LogError("Path Finder could not find corner between " + pos.ToString() + " and " + previousPos.ToString());
+                            Debug.LogError("Path Finder could not find corner between " + pos + " and " + previousPos);
                         }
                     }
                 }
@@ -117,95 +114,86 @@ public class PathFinder
 
     public void ProcessAdjacentNodes(AStarNode[,] nodeMap, AStarNode parent, HashSet<AStarNode> openList)
     {        
-        var width = nodeMap.GetUpperBound(0);
-        var height = nodeMap.GetUpperBound(1);
+        var width = nodeMap.GetLength(0);
+        var height = nodeMap.GetLength(1);
 
-        for (int y = -1; y <= 1; y++)
+        for (var y = -1; y <= 1; y++)
         {
             var gridY = parent.position.y + y;
-            if (gridY > 0 && gridY <= height)
+            if (gridY < 0 || gridY >= height) continue;
+            for (var x = -1; x <= 1; x++)
             {
-                for (int x = -1; x <= 1; x++)
-                {
-                    var gridX = parent.position.x + x;
-                    if (gridX > 0 && gridX < width)
-                    {                        
-                        var node = nodeMap[gridX, gridY];
-                        var inOpenList = openList.Contains(node);
-                        if (CompareNode(nodeMap, parent, node, inOpenList) && !inOpenList) { openList.Add(node); }
-                    }
-                }
+                var gridX = parent.position.x + x;
+                if (gridX < 0 || gridX >= width) continue;
+                var node = nodeMap[gridX, gridY];
+                var inOpenList = openList.Contains(node);
+                if (CompareNode(nodeMap, parent, node, inOpenList) && !inOpenList) { openList.Add(node); }
             }
         }
     }
 
     public virtual bool CompareNode(AStarNode[,] nodeMap, AStarNode parent, AStarNode node, bool inOpenList)
     {
-        if (node.traversable && !node.closed)
+        if (!node.traversable || node.closed) return false;
+        
+        //check corners
+        var diagonal = false;
+        if (node.position.x != parent.position.x && node.position.y != parent.position.y) //corner
         {
-            //check corners
-            bool diagonol = false;
-            if (node.position.x != parent.position.x && node.position.y != parent.position.y) //corner
+            diagonal = true;
+
+            var corner = new Int2D(node.position.x, parent.position.y);
+            if (nodeMap[corner.x,corner.y].traversable)
             {
-                diagonol = true;
-
-                var corner = new Int2D(node.position.x, parent.position.y);
-                if (nodeMap[corner.x,corner.y].traversable)
-                {
-                    if (_layout.GetRoomAtPositon(corner) != null) return false;
-                }
-                else
-                {
-                    return false;
-                }
-
-                corner = new Int2D(parent.position.x, node.position.y);
-                if (nodeMap[corner.x, corner.y].traversable)
-                {
-                    if (_layout.GetRoomAtPositon(corner) != null) return false;
-                }
-                else
-                {
-                    return false;
-                }
+                if (_layout.GetRoomAtPositon(corner) != null) return false;
+            }
+            else
+            {
+                return false;
             }
 
-            //can there's a room at parent can it connect to node?
-            var roomAtParent = _layout.GetRoomAtPositon(parent.position);
-            var roomAtNode = _layout.GetRoomAtPositon(node.position);
-            var inOrOutOfRoom = roomAtParent != roomAtNode;
-
-            if (inOrOutOfRoom) //if not moving within same room, check for exits between rooms
+            corner = new Int2D(parent.position.x, node.position.y);
+            if (nodeMap[corner.x, corner.y].traversable)
             {
-                if (roomAtParent != null && !roomAtParent.HasAnyPathExitToGridPosition(node.position)) return false;
-                if (roomAtNode != null && !roomAtNode.HasAnyPathExitToGridPosition(parent.position)) return false;
+                if (_layout.GetRoomAtPositon(corner) != null) return false;
             }
-
-            var moveCost = Int2D.Distance(parent.position, node.position);
-
-            //if moving into room apply throughRoomMod
-            if(roomAtNode != null && inOrOutOfRoom)
+            else
             {
-                moveCost *= _inOrOutMod;
+                return false;
             }
-            //if we're moving from a space in a room to another space in the same room it should cost less
-            else if (roomAtParent != null && !inOrOutOfRoom)
-            {
-                moveCost *= (diagonol ? 0.5f : 0.8f);
-            }
-
-            var newGCost = parent.generatedMovementCost + moveCost;
-            if (newGCost < node.generatedMovementCost || !inOpenList)
-            {
-                node.parent = parent;
-                node.generatedMovementCost = newGCost;
-                node.fullCost = node.heuristicMovementCost + node.generatedMovementCost;
-            }
-
-            return true;
         }
 
-        return false;
+        //can there's a room at parent can it connect to node?
+        var roomAtParent = _layout.GetRoomAtPositon(parent.position);
+        var roomAtNode = _layout.GetRoomAtPositon(node.position);
+        var inOrOutOfRoom = roomAtParent != roomAtNode;
+
+        if (inOrOutOfRoom) //if not moving within same room, check for exits between rooms
+        {
+            if (roomAtParent != null && !roomAtParent.HasAnyPathExitToGridPosition(node.position)) return false;
+            if (roomAtNode != null && !roomAtNode.HasAnyPathExitToGridPosition(parent.position)) return false;
+        }
+
+        var moveCost = Int2D.Distance(parent.position, node.position);
+
+        //if moving into room apply throughRoomMod
+        if(roomAtNode != null && inOrOutOfRoom)
+        {
+            moveCost *= _inOrOutMod;
+        }
+        //if we're moving from a space in a room to another space in the same room it should cost less
+        else if (roomAtParent != null && !inOrOutOfRoom)
+        {
+            moveCost *= (diagonal ? 0.5f : 0.8f);
+        }
+
+        var newGCost = parent.generatedMovementCost + moveCost;
+        if (!(newGCost < node.generatedMovementCost) && inOpenList) return true;
+        node.parent = parent;
+        node.generatedMovementCost = newGCost;
+        node.fullCost = node.heuristicMovementCost + node.generatedMovementCost;
+
+        return true;
     }
 }
 

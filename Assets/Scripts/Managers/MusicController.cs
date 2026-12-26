@@ -1,6 +1,5 @@
 ﻿using UnityEngine;
 using System.Collections;
-using System;
 using UnityEngine.Audio;
 
 [DisallowMultipleComponent]
@@ -47,13 +46,12 @@ public class MusicController : MonoBehaviour
     }
 
     private bool _inIntro;
-    public EnvironmentType currentEnvironment;
     public bool isTitleScreen;
 
     private float _lastActiveTrackTime;
     private bool _mirrorMode;
 
-    public float pitch { get { return audioSource1.pitch; } }
+    public float pitch => audioSource1.pitch;
 
     public void Awake()
     {
@@ -148,7 +146,6 @@ public class MusicController : MonoBehaviour
 
     public void ForestSlumsStart()
     {
-        currentEnvironment = EnvironmentType.ForestSlums;
         _activeAudioSource.clip = surfaceIntroMusic;
         _activeAudioSource.time = 0;
         _activeAudioSource.volume = maxMusicVolume;
@@ -159,7 +156,6 @@ public class MusicController : MonoBehaviour
 
     public void SurfaceStart()
     {
-        currentEnvironment = EnvironmentType.Surface;
         _activeAudioSource.clip = surfaceIntroMusic;
         _activeAudioSource.time = 0;
         _activeAudioSource.volume = maxMusicVolume;
@@ -170,17 +166,12 @@ public class MusicController : MonoBehaviour
 
     public void SetMusicFromRoom(RoomAbstract roomAbstract)
     {
-        currentEnvironment = roomAbstract.assignedRoomInfo.environmentType;
+        var environment = MusicEnvironment(roomAbstract);
 
-        if(roomAbstract.assignedRoomInfo.roomType == RoomType.TransitionRoom)
-        {
-            currentEnvironment = roomAbstract.assignedRoomInfo.transitionsTo;
-        }
-
-        if (_inIntro && (currentEnvironment == EnvironmentType.Surface || currentEnvironment == EnvironmentType.ForestSlums))
+        if (_inIntro && (environment == EnvironmentType.Surface || environment == EnvironmentType.ForestSlums))
         {
             _inIntro = false;
-            if(currentEnvironment == EnvironmentType.Surface)
+            if(environment == EnvironmentType.Surface)
             {
                 StartCoroutine(CrossFadeToClip(surfaceMusic, 0.2f));
             }
@@ -216,7 +207,7 @@ public class MusicController : MonoBehaviour
             }
             else
             {
-                chosenClip = GetEnvironmentMusic(currentEnvironment);
+                chosenClip = GetEnvironmentMusic(environment);
             }
 
             if (_activeAudioSource.clip != chosenClip)
@@ -226,13 +217,10 @@ public class MusicController : MonoBehaviour
         }
     }
 
-    public void SetEnvironment(EnvironmentType environment)
+    private static EnvironmentType MusicEnvironment(RoomAbstract roomAbstract)
     {
-        if (currentEnvironment != environment || _activeAudioSource.clip == null)
-        {
-            currentEnvironment = environment;
-            PlayEnvironmentMusic();
-        }
+        var info = roomAbstract.assignedRoomInfo;
+        return info.roomType == RoomType.TransitionRoom ? info.transitionsTo : info.environmentType;
     }
 
     public IEnumerator CrossFadeToClip(AudioClip newClip, float time)
@@ -264,12 +252,13 @@ public class MusicController : MonoBehaviour
 
     public void PlayEnvironmentMusic()
     {
-        StartCoroutine(PlayTrack(GetEnvironmentMusic(currentEnvironment)));
+        var room = LayoutManager.instance.RoomFor(PlayerManager.instance.player1);
+        StartCoroutine(PlayTrack(GetEnvironmentMusic(MusicEnvironment(room.roomAbstract))));
     }
 
     public AudioClip GetEnvironmentMusic(EnvironmentType environment)
     {
-        switch (currentEnvironment)
+        switch (environment)
         {
             case EnvironmentType.Cave:
                 return caveMusic;

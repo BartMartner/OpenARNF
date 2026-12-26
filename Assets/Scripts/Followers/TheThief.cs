@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections;
-using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -67,7 +66,7 @@ public class TheThief : ObjectNabber
         var badChance = Mathf.Clamp((_itemsSpawned - 3) * 0.2f, 0, 0.5f);
         if (UnityEngine.Random.value < badChance)
         {
-            var room = LayoutManager.CurrentRoom ?? FindObjectOfType<Room>();
+            var room = LayoutManager.RoomAt(transform.position) ?? FindObjectOfType<Room>();
             if (room)
             {
                 Instantiate(projectorPrefab, transform.position, Quaternion.identity, room.transform);
@@ -83,7 +82,7 @@ public class TheThief : ObjectNabber
 
             var type = types[UnityEngine.Random.Range(0, types.Count)];
 
-            var prefab = ResourcePrefabManager.instance.LoadGameObject("PickUps/" + type.ToString()).GetComponent<MinorItemPickUp>(); ;
+            var prefab = ResourcePrefabManager.instance.LoadGameObject("PickUps/" + type).GetComponent<MinorItemPickUp>();
             var minorItem = Instantiate(prefab, transform.position, Quaternion.identity, transform.parent) as MinorItemPickUp;
             minorItem.data.globalID = -99;
         }

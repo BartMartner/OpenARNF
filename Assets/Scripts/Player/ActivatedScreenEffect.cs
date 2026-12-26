@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -12,7 +11,7 @@ public class ActivatedScreenEffect : MonoBehaviour
     public UnityEvent onActivate;
 
     private bool _active;
-    public bool active { get { return _active; } }
+    public bool active => _active;
 
     public void Activate()
     {

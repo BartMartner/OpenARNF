@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
-using System.Collections;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEngine.SceneManagement;
 
 [CustomEditor(typeof(NeedLocalPositionToggle))]
 public class NeedLocalPositionToggleToggleEditor : Editor
@@ -12,7 +12,7 @@ public class NeedLocalPositionToggleToggleEditor : Editor
 
         base.OnInspectorGUI();
 
-        bool dirty = false;
+        var dirty = false;
 
         if(!needLocalPositionToggle.needed)
         {
@@ -55,7 +55,7 @@ public class NeedLocalPositionToggleToggleEditor : Editor
 
         if(dirty)
         {
-            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
         }
     }
 }

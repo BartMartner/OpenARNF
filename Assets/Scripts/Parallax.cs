@@ -1,30 +1,23 @@
 ﻿using UnityEngine;
-using System.Collections;
 
-public class Parallax : MonoBehaviour
+public class Parallax : ParallaxLayer
 {
     [Range(0,1)]
     public float amount;
-    private Vector3 _originalLocalPostion;
 
-    private void Start()
-    {
-        _originalLocalPostion = transform.localPosition;
-    }
-
-    private void LateUpdate()
+    protected override void Place(Vector3 cameraPosition)
     {
         if (amount == 1)
         {
-            var newPostion = PlayerManager.instance.cameraPosition;
-            newPostion.z = _originalLocalPostion.z;
-            transform.position = newPostion;
+            var position = cameraPosition;
+            position.z = originalLocalPosition.z;
+            transform.position = position;
         }
         else if (amount != 0)
         {
-            var newPostion = Vector3.Lerp(transform.parent.TransformPoint(_originalLocalPostion), PlayerManager.instance.cameraPosition, amount);
-            newPostion.z = _originalLocalPostion.z;
-            transform.position = newPostion;
+            var position = Vector3.Lerp(transform.parent.TransformPoint(originalLocalPosition), cameraPosition, amount);
+            position.z = originalLocalPosition.z;
+            transform.position = position;
         }
     }
 }

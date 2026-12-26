@@ -29,8 +29,9 @@ public class NewGameLoadingScreen : MonoBehaviour
             }
         }
 
+        /* Generation always yields between steps; the loop below spends that to keep the loading screen
+         * drawing. It used to need layoutGeneration.stepByStep = true to get those yields at all. */
         var layoutGeneration = new LayoutGenerator();
-        layoutGeneration.stepByStep = true;
         activeGame.layout = new RoomLayout();
         activeGame.layout.gameMode = activeGame.gameMode;
 
@@ -92,7 +93,21 @@ public class NewGameLoadingScreen : MonoBehaviour
             }
         }
 
-        if (activeGame.gameMode == GameMode.ClassicBossRush)
+        if (!string.IsNullOrEmpty(activeGame.customMap))
+        {
+            var customMap = CustomMaps.Load(activeGame.customMap);
+            if (customMap == null)
+            {
+                SaveGameManager.instance.ClearActiveGame();
+                MapMakerPlaytest.LeaveRun();
+                yield break;
+            }
+
+            Debug.Log($"Playing custom map {CustomMaps.DisplayName(activeGame.customMap)} ({customMap.roomAbstracts.Count} rooms)");
+            activeGame.layout = customMap;
+            activeGame.gameMode = customMap.gameMode;
+        }
+        else if (activeGame.gameMode == GameMode.ClassicBossRush)
         {
             foreach (var step in layoutGeneration.ClassicBossRush(seed, activeGame.layout, achievements))
             {

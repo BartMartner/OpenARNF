@@ -1,16 +1,12 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
-using UnityEngine;
+﻿using System.Collections.Generic;
 
 public class ShopTriggerBounds : ButtonTriggerBounds, IAbstractDependantObject
 {
     public int priority;
     public int m_priority
     {
-        get { return priority; }
-        set { priority = value; }
+        get => priority;
+        set => priority = value;
     }
 
     public ShopInfo shopInfo;
@@ -47,7 +43,7 @@ public class ShopTriggerBounds : ButtonTriggerBounds, IAbstractDependantObject
     public override void OnSubmit()
     {
         UISounds.instance.Confirm();
-        NPCDialogueManager.instance.ShowShopScreen(shopInfo, PlayerManager.instance.player1);
+        NPCDialogueManager.instance.ShowShopScreen(shopInfo, player);
         base.OnSubmit();
     }
 }

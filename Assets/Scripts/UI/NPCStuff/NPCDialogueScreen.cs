@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -18,15 +17,14 @@ public class NPCDialogueScreen : MonoBehaviour
     public GameObject loadedPrefab;
     public Action OnShow;
     public Action OnHide;
-    public Queue<string> dialogueQueue = new Queue<string>();
+    public DialogueInfo activeInfo { get; private set; }
+    public Queue<string> dialogueQueue = new();
 
-    public bool busy
-    {
-        get { return shopWindow.purchasingItem || shrineWindow.donatingScrap; }
-    }
+    public bool busy => shopWindow.purchasingItem || shrineWindow.donatingScrap;
 
     public void ShowShop(ShopInfo info, Player player)
     {
+        activeInfo = info;
         gameObject.SetActive(true);
         SetDialogue(info.dialogue);
         NPCName.text = info.NPCName;
@@ -47,8 +45,9 @@ public class NPCDialogueScreen : MonoBehaviour
         shopWindow.Initialize(info, player);
     }
 
-    public void ShowShrine(ShrineInfo info)
+    public void ShowShrine(ShrineInfo info, Player player)
     {
+        activeInfo = info;
         gameObject.SetActive(true);
         SetDialogue(info.dialogue);
         NPCName.text = info.NPCName;
@@ -66,11 +65,12 @@ public class NPCDialogueScreen : MonoBehaviour
             NPCPortrait.sprite = info.portrait;
         }
 
-        shrineWindow.Initialize(info);
+        shrineWindow.Initialize(info, player);
     }
 
     public void ShowDialogue(DialogueInfo info)
     {
+        activeInfo = info;
         gameObject.SetActive(true);
         if (info.dialoguePrefab)
         {
@@ -140,7 +140,7 @@ public class NPCDialogueScreen : MonoBehaviour
             var currentText = words[0];
             if (words.Length > 1)
             {
-                for (int i = 1; i < words.Length; i++)
+                for (var i = 1; i < words.Length; i++)
                 {
                     var word = words[i];
                     if(word == "[break]")
@@ -194,5 +194,7 @@ public class NPCDialogueScreen : MonoBehaviour
         {
             OnHide();
         }
+
+        activeInfo = null;
     }
 }

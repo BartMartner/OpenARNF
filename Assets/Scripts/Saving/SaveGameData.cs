@@ -1,6 +1,5 @@
 ﻿using Newtonsoft.Json;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -20,13 +19,13 @@ public class SaveGameData
     [JsonProperty(PropertyName = "lstRm")]
     public Int2D lastRoom;
     [JsonProperty(PropertyName = "itCol")]
-    public List<MajorItem> itemsCollected = new List<MajorItem>();
+    public List<MajorItem> itemsCollected = new();
     [JsonProperty(PropertyName = "itPos")]
-    public List<MajorItem> itemsPossessed = new List<MajorItem>();
+    public List<MajorItem> itemsPossessed = new();
     [JsonProperty(PropertyName = "itApl")]
-    public HashSet<MajorItem> itemsApplied = new HashSet<MajorItem>();
+    public HashSet<MajorItem> itemsApplied = new();
     [JsonProperty(PropertyName = "minTCol")]
-    public List<MinorItemType> minorItemTypesCollected = new List<MinorItemType>();
+    public List<MinorItemType> minorItemTypesCollected = new();
     [JsonProperty(PropertyName = "curItem")]
     public MajorItem currentActivatedItem;
     [JsonProperty(PropertyName = "hCol")]
@@ -47,30 +46,32 @@ public class SaveGameData
     public float playerHealth = Constants.startingHealth;
     [JsonProperty(PropertyName = "nrg")]
     public float playerEnergy = Constants.startingEnergy;
+    [JsonProperty(PropertyName = "coop")]
+    public List<PlayerSaveData> partners;
     [JsonProperty(PropertyName = "minCol")]
-    public List<int> minorItemIdsCollected = new List<int>();
+    public List<int> minorItemIdsCollected = new();
     [JsonProperty(PropertyName = "doors")]
-    public List<int> doorsOpened = new List<int>();
+    public List<int> doorsOpened = new();
     [JsonProperty(PropertyName = "visit")]
-    public HashSet<string> roomsVisited = new HashSet<string>();
+    public HashSet<string> roomsVisited = new();
     [JsonProperty(PropertyName = "disc")]
-    public HashSet<string> roomsDiscovered = new HashSet<string>();
+    public HashSet<string> roomsDiscovered = new();
     [JsonProperty(PropertyName = "rChmp")]
-    public HashSet<string> roomsChampionsSpawned = new HashSet<string>();
+    public HashSet<string> roomsChampionsSpawned = new();
     [JsonProperty(PropertyName = "shpEmpt")]
-    public List<string> shopsEmptied = new List<string>();
+    public List<string> shopsEmptied = new();
     [JsonProperty(PropertyName = "bossD")]
-    public List<BossName> bossesDefeated = new List<BossName>();
+    public List<BossName> bossesDefeated = new();
     [JsonProperty(PropertyName = "ldrooms")]
-    public List<string> lockDownRoomsCleared = new List<string>();
+    public List<string> lockDownRoomsCleared = new();
     [JsonProperty(PropertyName = "actSvPos")]
-    public List<Int2D> activeSaveRoomPositions = new List<Int2D>();
+    public List<Int2D> activeSaveRoomPositions = new();
     [JsonProperty(PropertyName = "desSvPos")]
-    public List<Int2D> destroyedSaveRoomPositions = new List<Int2D>();
+    public List<Int2D> destroyedSaveRoomPositions = new();
     [JsonProperty(PropertyName = "loose")]
-    public Dictionary<string, List<LooseItemData>> looseItems = new Dictionary<string, List<LooseItemData>>();
+    public Dictionary<string, List<LooseItemData>> looseItems = new();
     [JsonProperty(PropertyName = "mapSegs")]
-    public Dictionary<string, AutomapSegmentState> automapSegmentStates = new Dictionary<string, AutomapSegmentState>();
+    public Dictionary<string, AutomapSegmentState> automapSegmentStates = new();
     [JsonProperty(PropertyName = "scrp")]
     public int grayScrap;
     [JsonProperty(PropertyName = "rScrp")]
@@ -97,25 +98,25 @@ public class SaveGameData
 
     //1.1.1.14
     [JsonProperty(PropertyName = "shrnUsd")]
-    public Dictionary<ShrineType, int> shrinesUsed = new Dictionary<ShrineType, int>();
+    public Dictionary<ShrineType, int> shrinesUsed = new();
 
     //1.1.2.18
     [JsonProperty(PropertyName = "ints")]
-    public Dictionary<string, int> otherInts = new Dictionary<string, int>();
+    public Dictionary<string, int> otherInts = new();
 
     //1.1.2.20
     [JsonProperty(PropertyName = "prmsts")]
-    public Dictionary<int, int> permanentStateObjects = new Dictionary<int, int>();
+    public Dictionary<int, int> permanentStateObjects = new();
 
     [JsonProperty(PropertyName = "gmd")]
     public GameMode gameMode;
 
     //1.2.0.23
     [JsonProperty(PropertyName = "dscTel")]
-    public List<Int2D> discoveredTeleporters = new List<Int2D>();
+    public List<Int2D> discoveredTeleporters = new();
 
     [JsonProperty(PropertyName = "trvgt")]
-    public List<float> traversalItemCollectTimes = new List<float>();
+    public List<float> traversalItemCollectTimes = new();
 
     //1.6.0.32
     [JsonProperty(PropertyName = "rc")]
@@ -127,14 +128,101 @@ public class SaveGameData
     [JsonProperty(PropertyName = "p4e")]
     public bool player4Entered;
 
-    [JsonIgnore]
-    public bool allowAchievements
+    /// <summary>The custom map this run plays - a file path, or a built-in map's id - or null for a generated run.</summary>
+    [JsonProperty(PropertyName = "cstmMap")]
+    public string customMap;
+
+    /// <summary>
+    /// One player's state. Player one's lives in the top-level fields, which is all a save from before co-op has, so
+    /// theirs is a copy to hand back to <see cref="SetPlayerData"/>. A partner with no slot yet starts with no
+    /// stats but the items and position the run started with.
+    /// </summary>
+    public PlayerSaveData PlayerData(int playerId)
     {
-        get
+        if (playerId == 0)
         {
-            return string.IsNullOrEmpty(password) && _permitAchievements.HasFlag(gameMode);
+            return new PlayerSaveData
+            {
+                energy = playerEnergy,
+                energyUps = energyUpsCollected,
+                damageUps = damageUpsCollected,
+                attackUps = attackUpsCollected,
+                speedUps = speedUpsCollected,
+                shotSpeedUps = shotSpeedUpsCollected,
+                nanobots = nanobots,
+                grayScrap = grayScrap,
+                redScrap = redScrap,
+                greenScrap = greenScrap,
+                blueScrap = blueScrap,
+                activatedItem = currentActivatedItem,
+                itemsPossessed = itemsPossessed,
+                itemsApplied = itemsApplied,
+                lastRoom = lastRoom,
+                playerStart = playerStart,
+            };
         }
+
+        partners ??= new List<PlayerSaveData>();
+        while (partners.Count < playerId)
+        {
+            partners.Add(new PlayerSaveData
+            {
+                activatedItem = currentActivatedItem,
+                itemsPossessed = itemsPossessed.ToList(),
+                itemsApplied = new HashSet<MajorItem>(itemsApplied),
+                lastRoom = lastRoom,
+                playerStart = playerStart,
+            });
+        }
+
+        return partners[playerId - 1];
     }
+
+    public void SetPlayerData(int playerId, PlayerSaveData data)
+    {
+        if (playerId > 0)
+        {
+            PlayerData(playerId);
+            partners[playerId - 1] = data;
+            return;
+        }
+
+        playerEnergy = data.energy;
+        energyUpsCollected = data.energyUps;
+        damageUpsCollected = data.damageUps;
+        attackUpsCollected = data.attackUps;
+        speedUpsCollected = data.speedUps;
+        shotSpeedUpsCollected = data.shotSpeedUps;
+        nanobots = data.nanobots;
+        grayScrap = data.grayScrap;
+        redScrap = data.redScrap;
+        greenScrap = data.greenScrap;
+        blueScrap = data.blueScrap;
+        currentActivatedItem = data.activatedItem;
+        itemsPossessed = data.itemsPossessed;
+        itemsApplied = data.itemsApplied;
+        lastRoom = data.lastRoom;
+        playerStart = data.playerStart;
+    }
+
+    public void SetPosition(int playerId, Int2D room, Vector3 position)
+    {
+        var data = PlayerData(playerId);
+        data.lastRoom = room;
+        data.playerStart = position;
+        SetPlayerData(playerId, data);
+    }
+
+    /// <summary>Puts every player in one place, for what moves them all together.</summary>
+    public void SetAllPositions(Int2D room, Vector3 position)
+    {
+        SetPosition(0, room, position);
+        for (var i = 0; i < partners?.Count; i++) { SetPosition(i + 1, room, position); }
+    }
+
+    [JsonIgnore]
+    public bool allowAchievements => string.IsNullOrEmpty(password) && string.IsNullOrEmpty(customMap) &&
+                                     _permitAchievements.HasFlag(gameMode);
 
     [JsonIgnore]
     private const GameMode _permitAchievements = GameMode.Normal | GameMode.MegaMap | GameMode.Exterminator | GameMode.BossRush;
@@ -178,22 +266,21 @@ public class SaveGameData
         {
             try //there are strange instance where this code can get called not on the main thread
             {
-                if (layout != null)
+                if (layout == null) return 0f;
+                
+                if (gameMode is GameMode.BossRush or GameMode.ClassicBossRush)
                 {
-                    if (gameMode == GameMode.BossRush || gameMode == GameMode.ClassicBossRush)
-                    {
-                        return 0;
-                    }
+                    return 0;
+                }
 
-                    float totalItems = layout.traversalItemCount + layout.minorItemCount + layout.bonusItemsAdded.Count;
-                    var majorItemsCollected = itemsCollected.FindAll((i) => layout.itemOrder.Contains(i) || layout.bonusItemsAdded.Contains(i)).Count;
-                    float totalItemsCollected = minorItemIdsCollected.Count + majorItemsCollected;
-                    return totalItemsCollected / totalItems;
-                }
-                else
-                {
-                    return 0f;
-                }
+                float totalItems = layout.traversalItemCount + layout.minorItemCount + layout.bonusItemsAdded.Count;
+                    
+                if(totalItems == 0)
+                    return 0;
+                    
+                var majorItemsCollected = itemsCollected.FindAll((i) => layout.itemOrder.Contains(i) || layout.bonusItemsAdded.Contains(i)).Count;
+                float totalItemsCollected = minorItemIdsCollected.Count + majorItemsCollected;
+                return totalItemsCollected / totalItems;
             }
             catch
             {

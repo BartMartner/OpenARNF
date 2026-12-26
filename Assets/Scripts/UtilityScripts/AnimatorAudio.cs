@@ -1,72 +1,49 @@
 ﻿using UnityEngine;
-using System.Collections;
 
+/// <summary>
+/// Plays one-shot clips for whatever this object is, through its own AudioSource when it has one and
+/// at a point in the world when it does not. Animation events name these methods directly, which is
+/// why the fixed-volume variants exist - an animation event can only pass one argument.
+/// </summary>
 public class AnimatorAudio : MonoBehaviour
 {
     public AudioSource audioSource;
 
-	void Awake ()
+    /// <summary>
+    /// Where a sourceless clip is played from, for anything whose transform is not where it looks
+    /// like it is.
+    /// </summary>
+    public Transform altPosition;
+
+    public Vector3 position => altPosition ? altPosition.position : transform.position;
+
+    private void Awake()
     {
-        if (!audioSource) { audioSource = GetComponent<AudioSource>(); }
-	}
+        //searches children, because several bosses keep their AudioSource on a child of the root
+        if (!audioSource) { audioSource = GetComponentInChildren<AudioSource>(); }
+    }
+
+    public void PlayOneShot(AudioClip audioClip) => PlayOneShotAtVolume(audioClip, 1);
+
+    public void PlayOneShotHalfVolume(AudioClip audioClip) => PlayOneShotAtVolume(audioClip, 0.5f);
+
+    public void PlayOneShotQuarterVolume(AudioClip audioClip) => PlayOneShotAtVolume(audioClip, 0.25f);
 
     public void PlayOneShotAtVolume(AudioClip audioClip, float volume)
     {
-#if DEBUG
-        if (!audioClip) { Debug.LogError(gameObject.name + "'s animator tried to play a null audioClip.");  return; }
-#endif
+        if (!audioClip)
+        {
+            Debug.LogError(gameObject.name + " tried to play a null audioClip.");
+            return;
+        }
+
         if (audioSource)
         {
             audioSource.PlayOneShot(audioClip, volume);
         }
         else
         {
-            AudioManager.instance.PlayClipAtPoint(audioClip, transform.position, volume);
-        }
-    }
-
-    public void PlayOneShot(AudioClip audioClip)
-    {
-#if DEBUG        
-        if (!audioClip) { Debug.LogError(gameObject.name + "'s animator tried to play a null audioClip."); return; }
-#endif
-        if (audioSource)
-        {
-            audioSource.PlayOneShot(audioClip, 1);
-        }
-        else
-        {
-            AudioManager.instance.PlayClipAtPoint(audioClip, transform.position);
-        }        
-    }
-
-    public void PlayOneShotHalfVolume(AudioClip audioClip)
-    {
-#if DEBUG
-        if (!audioClip) { Debug.LogError(gameObject.name + "'s animator tried to play a null audioClip."); return; }
-#endif
-        if (audioSource)
-        {
-            audioSource.PlayOneShot(audioClip, 0.5f);
-        }
-        else
-        {
-            AudioManager.instance.PlayClipAtPoint(audioClip, transform.position, 0.5f);
-        }
-    }
-
-    public void PlayOneShotQuarterVolume(AudioClip audioClip)
-    {
-#if DEBUG
-        if (!audioClip) { Debug.LogError(gameObject.name + "'s animator tried to play a null audioClip."); return; }
-#endif
-        if (audioSource)
-        {
-            audioSource.PlayOneShot(audioClip, 0.25f);
-        }
-        else
-        {
-            AudioManager.instance.PlayClipAtPoint(audioClip, transform.position, 0.25f);
+            AudioManager.instance.PlayClipAtPoint(audioClip, position, volume);
         }
     }
 }

@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "DiveKick", menuName = "Player Special Moves/DiveKick", order = 1)]
@@ -92,10 +91,8 @@ public class PlayerDiveKick : PlayerSpecialMovement
             _player.StartCoroutine(_activeKick);
             return true;
         }
-        else
-        {
-            return false;
-        }
+
+        return false;
     }
 
     public IEnumerator DiveKick()
@@ -103,28 +100,27 @@ public class PlayerDiveKick : PlayerSpecialMovement
         _complete = false;
         _allowMovement = false;
         _allowDeceleration = false;
-        _diveDamagerTrigger.damage = diveDamage * (1 + (_player.damageMultiplier - 1) * 0.5f);
+        _diveDamagerTrigger.damage = diveDamage * (1 + (_stats.damageMultiplier - 1) * 0.5f);
         _diveKickFXInstance.Start();
         _diveKickFXInstance.parentRenderer.enabled = true;
         _playerTrail.Start();
         _player.animator.SetTrigger("DiveKick");
         _player.animator.SetBool("SpecialMovement", true);
-        _player.PlayOneShot(diveKickSound);
+        _animatorAudio.PlayOneShot(diveKickSound);
         _player.DamageLatchers(_diveDamagerTrigger.damage, _diveDamagerTrigger.damageType);
         _player.invincible = true;
 
-        if (_player.spinJumping) { _player.spinJumping = false; }
-        if (_player.crouching) { _player.crouching = false; }
+        if (_player.spinJumping) { _player.SetState(new AirPState()); }
 
         var speed = _baseSpeed;// + _player.speedUps * 0.5f;
 
         var velocityOverride = Mathf.Sign(-_player.transform.up.y) * speed;
-        bool stop = false;
-        int stopFrames = 0;
+        var stop = false;
+        var stopFrames = 0;
         while (!stop)
         {
             _player.invincible = true;
-            if (!LayoutManager.instance || !LayoutManager.instance.transitioning)
+            if (!LayoutManager.Transitioning(_player))
             {
                 var v = _player.velocity;
                 velocityOverride += _player.gravity * Time.deltaTime;
@@ -148,7 +144,7 @@ public class PlayerDiveKick : PlayerSpecialMovement
         _activeKick = null;
 
         _player.StartCoroutine(SpawnShockWave());
-        _player.PlayOneShot(diveKickLandSound);
+        _animatorAudio.PlayOneShot(diveKickLandSound);
         _player.mainCamera.Shake(0.2f);
 
         Complete();
@@ -167,7 +163,7 @@ public class PlayerDiveKick : PlayerSpecialMovement
     {
         _landFXInstance.transform.parent = null;
         _landFXInstance.transform.position = _player.controller2D.bottomMiddle;
-        _landDamagerTrigger.damage = landDamage * (1 + (_player.damageMultiplier - 1) * 0.5f);
+        _landDamagerTrigger.damage = landDamage * (1 + (_stats.damageMultiplier - 1) * 0.5f);
         _landFXInstance.SetTrigger("Burst");
 
         yield return new WaitForSeconds(0.1f);
@@ -192,7 +188,8 @@ public class PlayerDiveKick : PlayerSpecialMovement
     {
         yield return new WaitForEndOfFrame();
         if (damageable.state != DamageableState.Alive) yield break;
-        if (_player.jumpInputOverride || _player.grounded) yield break;
+        var rising = _player.gravityFlipped ? _player.velocity.y < 0 : _player.velocity.y > 0;
+        if (rising || _player.grounded) yield break;
         
         var door = damageable as Door;
         if (door) yield break;
@@ -204,15 +201,11 @@ public class PlayerDiveKick : PlayerSpecialMovement
             Complete();
         }
 
-        _player.jumping = true;
-        _player.jumpInputOverride = true;
-        var velocity = _player.velocity;
-        velocity.y = _player.transform.up.y * _player.maxJumpVeloctiy;
-        _player.velocity = velocity;
+        var time = _player.timeToJumpApex;
+        _player.Launch(_player.transform.up.y * _player.maxJumpVeloctiy, time, false);
 
         var timer = 0f;
-        var time = _player.timeToJumpApex;
-        bool _setInvincibility = false;
+        var _setInvincibility = false;
 
         while (timer < time)
         {
@@ -224,7 +217,6 @@ public class PlayerDiveKick : PlayerSpecialMovement
 
             if (_player.controller2D.topEdge.touching)
             {
-                _player.jumpInputOverride = false;
                 yield return new WaitForSeconds(0.5f); //Waiting 1/2 second prevents player from repeatedly jumping off updog in 3 unity high hall
                 break;
             }
@@ -234,7 +226,6 @@ public class PlayerDiveKick : PlayerSpecialMovement
         }
 
         _player.invincible = false;
-        _player.jumpInputOverride = false;
     }
 
     public override void DeathStop()

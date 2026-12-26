@@ -1,13 +1,12 @@
 ﻿using UnityEngine;
-using System.Collections;
 
 public class MajorItemSpawnPoint : MonoBehaviour, IAbstractDependantObject
 {
     public int priority;
     public int m_priority
     {
-        get { return priority; }
-        set { priority = value; }
+        get => priority;
+        set => priority = value;
     }
 
     public void CompareWithAbstract(RoomAbstract roomAbstract)
@@ -19,7 +18,7 @@ public class MajorItemSpawnPoint : MonoBehaviour, IAbstractDependantObject
             return;
         }
 
-        Instantiate(Resources.Load<GameObject>("MajorItemPickUps/" + roomAbstract.majorItem.ToString()), transform.position, Quaternion.identity, transform.parent);
+        Instantiate(Resources.Load<GameObject>("MajorItemPickUps/" + roomAbstract.majorItem), transform.position, Quaternion.identity, transform.parent);
         Destroy(gameObject);
     }
 }

@@ -40,7 +40,7 @@ public class ChainedSprites : MonoBehaviour
                 mag = -maxSineMag + Mathf.PingPong(Time.time * (maxSineMag / pingPongInterval), maxSineMag * 2);
             }
 
-            for (int i = 0; i < sprites.Length; i++)
+            for (var i = 0; i < sprites.Length; i++)
             {
                 var sprite = sprites[i];
                 position = Vector3.Lerp(startPosition, endPosition, tValues[i]);
@@ -63,7 +63,7 @@ public class ChainedSprites : MonoBehaviour
     private void GetTotalWidth()
     {
         _totalWidth = 0;
-        for (int i = 0; i < sprites.Length; i++)
+        for (var i = 0; i < sprites.Length; i++)
         {
             if (sprites[i]) _totalWidth += sprites[i].bounds.size.x;
         }
@@ -71,7 +71,7 @@ public class ChainedSprites : MonoBehaviour
         var t = 0f;
         tValues = new float[sprites.Length];
         tangents = new float[sprites.Length];
-        for (int i = 0; i < sprites.Length; i++)
+        for (var i = 0; i < sprites.Length; i++)
         {
             tValues[i] = t;
             tangents[i] = Mathf.Sin(t * Mathf.PI * 2);
@@ -83,7 +83,7 @@ public class ChainedSprites : MonoBehaviour
 
     public void DeactivateChain()
     {
-        for (int i = 0; i < sprites.Length; i++)
+        for (var i = 0; i < sprites.Length; i++)
         {
             if (sprites[i])
             {
@@ -94,7 +94,7 @@ public class ChainedSprites : MonoBehaviour
 
     public void ActivateChain()
     {
-        for (int i = 0; i < sprites.Length; i++)
+        for (var i = 0; i < sprites.Length; i++)
         {
             if (sprites[i])
             {
@@ -154,7 +154,7 @@ public class ChainedSprites : MonoBehaviour
         dying = true;
         var interval = deathTime / sprites.Length;
         var wait = new WaitForSeconds(interval);
-        for (int i = 0; i < sprites.Length; i++)
+        for (var i = 0; i < sprites.Length; i++)
         {
             var sprite = sprites[i];
             Destroy(sprite.gameObject);
@@ -179,7 +179,7 @@ public class ChainedSprites : MonoBehaviour
         if (end) { Destroy(end.gameObject); }
 
         var wait = new WaitForSeconds(interval);
-        for (int i = sprites.Length-1; i >= 0; i--)
+        for (var i = sprites.Length-1; i >= 0; i--)
         {
             var sprite = sprites[i];
             if (sprite)

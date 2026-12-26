@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(JumpWithPlayer))]
@@ -21,7 +20,9 @@ public class GhostPlayer : MonoBehaviour
     private int _aiming;
     private bool _moving;
     private bool _onGround;
-    private Player _player1;
+    private Room _room;
+    private Player _player;
+    private PlayerAttack _playerAttack;
 
     private void Awake()
     {
@@ -33,13 +34,19 @@ public class GhostPlayer : MonoBehaviour
 
     private void Start()
     {
-        _player1 = PlayerManager.instance.player1;
+        _room = GetComponentInParent<Room>() ?? LayoutManager.RoomAt(transform.position);
     }
 
     private void Update()
     {
         _moving = _pacer.enabled;
-        if (!_player1) return;
+        var player = LayoutManager.Entrant(_room);
+        if (player != _player)
+        {
+            _player = player;
+            _playerAttack = player ? player.GetComponent<PlayerAttack>() : null;
+        }
+        if (!_player) return;
 
         _onGround = _controller2D.bottomEdge.touching;
 
@@ -48,11 +55,11 @@ public class GhostPlayer : MonoBehaviour
             SetAiming();
         }
 
-        if (_player1.state == DamageableState.Alive && !_attacking)
+        if (_player.state == DamageableState.Alive && !_attacking)
         {
-            if(_player1.controller.GetButton(_player1.attackString))
+            if(_player.controller.GetButton(_player.attackString))
             {
-                StartCoroutine(Attack(projectileStats, _player1.attackDelay));
+                StartCoroutine(Attack(projectileStats, _playerAttack.attackDelay));
             }
             else
             {
@@ -64,7 +71,7 @@ public class GhostPlayer : MonoBehaviour
     public void SetAiming()
     {
         var p1 = transform.position;
-        var p2 = _player1.transform.position;
+        var p2 = _player.transform.position;
         var angle = Vector2.Angle(transform.up, (p2 - p1).normalized);
 
         if (angle < 36 && !_moving)
@@ -116,7 +123,7 @@ public class GhostPlayer : MonoBehaviour
 
         if (_controller2D.rightEdge.near)
         {
-            RaycastHit2D hit = Physics2D.Raycast(transform.position, direction, 1f, LayerMask.GetMask("Default"));
+            var hit = Physics2D.Raycast(transform.position, direction, 1f, LayerMask.GetMask("Default"));
             if (hit.collider)
             {
                 if (_aiming == 0)
@@ -141,9 +148,9 @@ public class GhostPlayer : MonoBehaviour
         _pacer.enabled = false;
         _moving = false;
 
-        SetAiming();
+        if (_player) { SetAiming(); }
 
-        transform.rotation = _player1.transform.position.x < transform.transform.position.x ? Constants.flippedFacing : Quaternion.identity;
+        transform.rotation = _player && _player.transform.position.x < transform.transform.position.x ? Constants.flippedFacing : Quaternion.identity;
 
         var aimingInfo = GetAimingInfo();
 

@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
-using UnityEngine;
+﻿using UnityEngine;
 
 public class RandomDestructibleDamageType : RoomBasedRandom
 {
@@ -12,14 +8,14 @@ public class RandomDestructibleDamageType : RoomBasedRandom
     {
         base.Randomize();
 
-        DamageType damageType = DamageType.Generic;
+        var damageType = DamageType.Generic;
         if(_room.roomAbstract != null && LayoutManager.instance && LayoutManager.instance.layout != null)
         {            
             var traveresalCaps = LayoutManager.instance.layout.traversalCapabilities;
             var index = Mathf.Clamp(_room.roomAbstract.expectedCapabilitiesIndex + moreVariance, 0, traveresalCaps.Count-1);
             Debug.Log("Rolled capabilites " + index);
 
-            for (int i = index; i >= 0; i--)
+            for (var i = index; i >= 0; i--)
             {
                 var last = traveresalCaps[i].lastGainedAffordance;
                 if(last.requiredDamageType != 0 && last.requiredDamageType != DamageType.Generic)

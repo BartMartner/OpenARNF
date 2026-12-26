@@ -1,6 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
-using System;
 
 public class AnchoredPingPongMoveTorwardsPlayer : MonoBehaviour, IPausable 
 {
@@ -17,7 +15,7 @@ public class AnchoredPingPongMoveTorwardsPlayer : MonoBehaviour, IPausable
     void Update()
     {
         if(BossFightUI.instance && BossFightUI.instance.getReadyVisible) { return; }
-        if(LayoutManager.instance && LayoutManager.instance.transitioning) { return; }
+        if(LayoutManager.RoomPaused(transform.position)) { return; }
 
         if (anchor)
         {

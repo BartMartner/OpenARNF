@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using System.Collections;
 using System.Collections.Generic;
 using System;
 
@@ -106,7 +105,7 @@ public class LayoutGenerationSegment
     /// <summary>
     /// describes which paths should have bosses at the end of them. 0 is the hub path and 1 to N are the spokes
     /// </summary>
-    public List<int> bossPaths = new List<int>();
+    public List<int> bossPaths = new();
 
     [Tooltip("if this is true calls to CreatePathBetweenRooms will use size bonus")]
     public bool sizeBonus;

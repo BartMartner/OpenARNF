@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -13,7 +12,7 @@ public class LaserStats
     public float width = 1;
     public DamageType damageType = DamageType.Generic;
     public bool ignoreDoors = true;
-    public List<StatusEffect> statusEffects = new List<StatusEffect>();
+    public List<StatusEffect> statusEffects = new();
     public LayerMask layerMask;
     public string sortingLayerName = "AboveTiles";
     public int sortingOrder;

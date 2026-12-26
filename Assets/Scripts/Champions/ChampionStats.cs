@@ -1,6 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 [CreateAssetMenu(fileName = "ChampionStats", menuName = "Champion Stats/Create Champion Stats", order = 1)]
 public class ChampionStats : ScriptableObject

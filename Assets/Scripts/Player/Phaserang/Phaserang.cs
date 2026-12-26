@@ -10,8 +10,8 @@ public class Phaserang : PlayerEnergyWeapon
     public AudioClip shootSound;
     public AudioClip returnSound;
     public float baseDamagePerSecond = 30;
-    private List<PhaserangBoomerang> _boomerangs = new List<PhaserangBoomerang>();
-    private float _velocityFactor = 0;
+    private List<PhaserangBoomerang> _boomerangs = new();
+    private float _velocityFactor;
 
     public override void Initialize(Player player)
     {
@@ -28,7 +28,7 @@ public class Phaserang : PlayerEnergyWeapon
         {
             if (_player)
             {
-                _player.PlayOneShot(returnSound);
+                _animatorAudio.PlayOneShot(returnSound);
                 _player.GainEnergy(minEnergy);
             }
         };
@@ -38,9 +38,9 @@ public class Phaserang : PlayerEnergyWeapon
 
     private IEnumerator Attack()
     {
-        _player.attacking = true;
+        _attack.attacking = true;
         yield return new WaitForSeconds(0.1f);
-        _player.attacking = false;
+        _attack.attacking = false;
     }
 
     public override void OnAttackDown()
@@ -49,32 +49,33 @@ public class Phaserang : PlayerEnergyWeapon
         {
             if (_player.state != DamageableState.Alive) return;
             if (_velocityFactor < 1) { _velocityFactor += Time.deltaTime * 0.75f; }
-            if (!_player.flashing)
+            if (!_player.flasher.flashing)
             {
-                _player.StartFlash(1, 0.2f, Constants.blasterGreen, Mathf.Lerp(0, 1, Mathf.Clamp01(_velocityFactor - 0.5f)), false);
+                _player.flasher.StartFlash(1, 0.2f, Constants.blasterGreen, Mathf.Lerp(0, 1, Mathf.Clamp01(_velocityFactor - 0.5f)), false);
             }
         }
         else
         {
-            if (!_player.flashing)
+            if (!_player.flasher.flashing)
             {
-                _player.StartFlash(1, 0.2f, Constants.damageFlashColor, 0.25f, false);
+                _player.flasher.StartFlash(1, 0.2f, Constants.damageFlashColor, 0.25f, false);
             }
         }
     }
+
+    public override bool uncurlsOnAttackUp => _player.energy > minEnergy;
 
     public override void OnAttackUp()
     {
         if (_player.energy > minEnergy)
         {
             var boomerang = GetBoomerang();
-            if (_player.spinJumping) _player.spinJumping = false;
             _velocityFactor = Mathf.Clamp(_velocityFactor, 0.75f, 1);
-            boomerang.damagePerSecond = baseDamagePerSecond * _player.damageMultiplier;
-            boomerang.Shoot(_player.team, _player.transform, _player.GetAimingInfo(), _velocityFactor);
+            boomerang.damagePerSecond = baseDamagePerSecond * _stats.damageMultiplier;
+            boomerang.Shoot(_player.team, _player.transform, _aiming.GetAimingInfo(), _velocityFactor);
             _player.energy -= minEnergy;
             _player.StartCoroutine(Attack());
-            _player.PlayOneShot(shootSound);
+            _animatorAudio.PlayOneShot(shootSound);
             _velocityFactor = 0.55f;
         }
     }

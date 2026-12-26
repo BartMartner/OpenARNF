@@ -77,10 +77,19 @@ namespace CreativeSpore.SuperTilemapEditor
             return AutotileWith(tilemap.Tileset, selfBrushId, otherTileData);
         }
 
+        // Linking two different groups in the tileset's group matrix overrides SkipOtherBrushes.
+        private bool IsLinkedToOtherGroup(Tileset tileset, int otherBrushId)
+        {
+            if ((AutotilingMode & eAutotilingMode.Group) == 0) return false;
+            TilesetBrush other = tileset.FindBrush(otherBrushId);
+            return other && other.Group != Group && tileset.GetGroupAutotiling(Group, other.Group);
+        }
+
         public bool AutotileWith(Tileset tileset, int selfBrushId, uint otherTileData)
         {
             int otherBrushId = (int)((uint)(otherTileData & Tileset.k_TileDataMask_BrushId) >> 16);
-            if (otherBrushId != Tileset.k_BrushId_Default && otherBrushId != selfBrushId && (AutotilingMode & eAutotilingMode.SkipOtherBrushes) != 0)
+            if (otherBrushId != Tileset.k_BrushId_Default && otherBrushId != selfBrushId && (AutotilingMode & eAutotilingMode.SkipOtherBrushes) != 0
+                && !IsLinkedToOtherGroup(tileset, otherBrushId))
                 return false;
             if ((AutotilingMode & eAutotilingMode.EmptyCells) != 0 && otherTileData == Tileset.k_TileData_Empty) return true;
             if ((AutotilingMode & eAutotilingMode.Group) != 0)
@@ -110,7 +119,7 @@ namespace CreativeSpore.SuperTilemapEditor
             if (brush)
             {
                 s_refreshingLinkedBrush = true;
-                tileData = ApplyAndMergeTileFlags(brush.Refresh(tilemap, gridX, gridY, tileData), tileData);
+                tileData = ApplyAndMergeTileFlags(brush.Refresh(tilemap, gridX, gridY, tileData & ~Tileset.k_TileDataMask_Flags), tileData);
                 s_refreshingLinkedBrush = false;
             }
             return tileData;
@@ -178,15 +187,19 @@ namespace CreativeSpore.SuperTilemapEditor
         }
 
         Vector2[] m_uvWithFlags = new Vector2[4];
-        int m_lastFrameToken;
-        public virtual Vector2[] GetAnimUVWithFlags(float innerPadding = 0f)
+        int m_lastFrameToken = -1;
+        uint m_lastFlagsToken;
+        float m_lastInnerPaddingToken;
+        public virtual Vector2[] GetAnimUVWithFlags(float innerPadding = 0f, int index = 0, uint flags = 0)
         {
-            if (GetAnimFrameIdx() == m_lastFrameToken)
+            int frameToken = GetAnimFrameIdx();
+            if (frameToken == m_lastFrameToken && flags == m_lastFlagsToken && innerPadding == m_lastInnerPaddingToken)
                 return m_uvWithFlags;
-            else
-                m_lastFrameToken = GetAnimFrameIdx();
+            m_lastFrameToken = frameToken;
+            m_lastFlagsToken = flags;
+            m_lastInnerPaddingToken = innerPadding;
 
-            uint tileData = GetAnimTileData();
+            uint tileData = ApplyAndMergeTileFlags(GetAnimTileData(), flags);
             Rect tileUV = GetAnimUV();
 
             bool flipH = (tileData & Tileset.k_TileFlag_FlipH) != 0;
@@ -241,7 +254,116 @@ namespace CreativeSpore.SuperTilemapEditor
 
         public virtual Vector2[] GetMergedSubtileColliderVertices(STETilemap tilemap, int gridX, int gridY, uint tileData)
         {
-            return null;
+            uint[] subtiles = GetSubtiles(tilemap, gridX, gridY, tileData);
+            return subtiles != null && subtiles.Length == 4 ? MergeSubtileColliders(tilemap.Tileset, subtiles) : null;
+        }
+
+        private static readonly List<Vector2> s_polygon = new List<Vector2>();
+        private static readonly List<Vector2> s_clipped = new List<Vector2>();
+        private static readonly List<Vector2> s_merged = new List<Vector2>();
+        // Edges lying on the lines that split the cell in half, as (from, to) along the line: vertical, horizontal
+        private static readonly List<Vector2>[] s_onSplit = { new List<Vector2>(), new List<Vector2>() };
+        private static readonly List<float> s_breaks = new List<float>();
+
+        /// <summary>
+        /// The outline, as clockwise segment pairs, of a cell whose quadrants each show that quadrant of a different tile
+        /// </summary>
+        private static Vector2[] MergeSubtileColliders(Tileset tileset, uint[] subtiles)
+        {
+            s_merged.Clear();
+            s_onSplit[0].Clear();
+            s_onSplit[1].Clear();
+            for (int q = 0; q < 4; ++q)
+            {
+                Tile tile = subtiles[q] == Tileset.k_TileData_Empty ? null : tileset.GetTile(Tileset.GetTileIdFromTileData(subtiles[q]));
+                if (tile == null || tile.collData.type == eTileCollider.None) continue;
+                TileColliderData collData = tile.collData.Clone();
+                if (collData.type == eTileCollider.Polygon) collData.ApplyFlippingFlags(subtiles[q]);
+                Vector2[] vertices = collData.GetVertices();
+                if (vertices == null || vertices.Length < 2) continue;
+
+                bool isLine = vertices.Length == 2;
+                float area = 0f;
+                for (int i = 0, j = vertices.Length - 1; i < vertices.Length; j = i++)
+                    area += vertices[j].x * vertices[i].y - vertices[i].x * vertices[j].y;
+                s_polygon.Clear();
+                s_polygon.AddRange(vertices);
+                if (area > 0f) s_polygon.Reverse();
+                ClipToHalf(s_polygon, s_clipped, 0, (q & 1) != 0, isLine);
+                ClipToHalf(s_clipped, s_polygon, 1, (q & 2) != 0, isLine);
+
+                for (int i = 0; i < (isLine ? s_polygon.Count - 1 : s_polygon.Count); ++i)
+                {
+                    Vector2 a = s_polygon[i], b = s_polygon[(i + 1) % s_polygon.Count];
+                    if (a == b) continue;
+                    if (!isLine && a.x == .5f && b.x == .5f) s_onSplit[0].Add(new Vector2(a.y, b.y));
+                    else if (!isLine && a.y == .5f && b.y == .5f) s_onSplit[1].Add(new Vector2(a.x, b.x));
+                    else
+                    {
+                        s_merged.Add(a);
+                        s_merged.Add(b);
+                    }
+                }
+            }
+            AddSplitLineEdges(0);
+            AddSplitLineEdges(1);
+            return s_merged.ToArray();
+        }
+
+        private static void ClipToHalf(List<Vector2> input, List<Vector2> output, int axis, bool keepHigh, bool isLine)
+        {
+            output.Clear();
+            for (int i = 0; i < input.Count; ++i)
+            {
+                Vector2 current = input[i], next = input[(i + 1) % input.Count];
+                bool currentInside = keepHigh ? current[axis] >= .5f : current[axis] <= .5f;
+                bool nextInside = keepHigh ? next[axis] >= .5f : next[axis] <= .5f;
+                if (currentInside) output.Add(current);
+                if (currentInside == nextInside || isLine && i == input.Count - 1) continue;
+                Vector2 cut = current + (next - current) * ((.5f - current[axis]) / (next[axis] - current[axis]));
+                cut[axis] = .5f;
+                output.Add(cut);
+            }
+        }
+
+        // Edges two quadrants share run opposite ways and cancel out, which leaves the parts with solid on one side only
+        private static void AddSplitLineEdges(int axis)
+        {
+            List<Vector2> pieces = s_onSplit[axis];
+            s_breaks.Clear();
+            foreach (Vector2 piece in pieces)
+            {
+                s_breaks.Add(piece.x);
+                s_breaks.Add(piece.y);
+            }
+            s_breaks.Sort();
+
+            int runSign = 0;
+            float runStart = 0f;
+            for (int i = 0; i < s_breaks.Count; ++i)
+            {
+                bool isLast = i == s_breaks.Count - 1;
+                if (!isLast && s_breaks[i + 1] - s_breaks[i] <= 1e-5f) continue; // the same point, computed twice
+                float middle = isLast ? 0f : (s_breaks[i] + s_breaks[i + 1]) * .5f;
+                int sum = 0;
+                if (!isLast)
+                {
+                    foreach (Vector2 piece in pieces)
+                        if (middle > Mathf.Min(piece.x, piece.y) && middle < Mathf.Max(piece.x, piece.y))
+                            sum += piece.y > piece.x ? 1 : -1;
+                }
+                int sign = System.Math.Sign(sum);
+                if (sign == runSign) continue;
+                if (runSign != 0)
+                {
+                    Vector2 low = axis == 0 ? new Vector2(.5f, runStart) : new Vector2(runStart, .5f);
+                    Vector2 high = axis == 0 ? new Vector2(.5f, s_breaks[i]) : new Vector2(s_breaks[i], .5f);
+                    s_merged.Add(runSign > 0 ? low : high);
+                    s_merged.Add(runSign > 0 ? high : low);
+                }
+                runStart = s_breaks[i];
+                runSign = sign;
+            }
         }
 
         #endregion        

@@ -1,10 +1,10 @@
 ﻿using UnityEngine;
 using System.Collections;
-using System;
+using System.Collections.Generic;
 using UnityEngine.Events;
 
 [RequireComponent(typeof(Controller2D))]
-public class Dropper : BaseMovementBehaviour
+public class Dropper : BaseMovementBehaviour, IPlacementGizmos, IEntryThreat
 {
     public LayerMask dropLayerMask;
     public float dropWait;
@@ -13,6 +13,8 @@ public class Dropper : BaseMovementBehaviour
     public bool flipOnDropStart;
     public bool rotateOnDropStart;
     public float speed = 5f;
+
+    private const float k_DropRayLength = 100;
 
     [Header("Events")]
     public UnityEvent onDropStart;
@@ -39,7 +41,7 @@ public class Dropper : BaseMovementBehaviour
 
         if (_dropping)
         {
-            _controller2D.Move(Vector2.down * Time.deltaTime * speed);
+            _controller2D.Move(Vector2.down * (Time.deltaTime * speed));
 
             if (_controller2D.collisions.below)
             {
@@ -53,7 +55,7 @@ public class Dropper : BaseMovementBehaviour
         }
         else if (!_waitingToDrop)
         {
-            var raycast = Physics2D.Raycast((Vector2)transform.position + raycastOffset, Vector2.down, 100, dropLayerMask);
+            var raycast = Physics2D.Raycast((Vector2)transform.position + raycastOffset, Vector2.down, k_DropRayLength, dropLayerMask);
             if (raycast.transform)
             {
                 var player = raycast.transform.GetComponent<Player>();
@@ -108,6 +110,17 @@ public class Dropper : BaseMovementBehaviour
 
     public void OnDrawGizmosSelected()
     {
-        Gizmos.DrawIcon(transform.position + (Vector3)raycastOffset, "DownArrow", true);
+        DrawPlacementGizmos(transform.position, transform.rotation);
+    }
+
+    public void DrawPlacementGizmos(Vector3 origin, Quaternion rotation)
+    {
+        Gizmos.DrawIcon(origin + (Vector3)raycastOffset, "DownArrow", true);
+    }
+
+    public void DescribeEntryThreats(in EntryThreatContext context, List<EntryThreat> threats)
+    {
+        var blockers = dropLayerMask.value & ~LayerMask.GetMask("Player");
+        threats.Add(EntryThreat.Line(EntryThreatKind.Trigger, context.origin + raycastOffset, Vector2.down, k_DropRayLength, blockers));
     }
 }

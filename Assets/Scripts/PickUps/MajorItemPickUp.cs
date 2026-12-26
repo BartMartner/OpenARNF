@@ -1,7 +1,4 @@
-﻿using UnityEngine;
-using System.Collections;
-
-public class MajorItemPickUp : PickUp
+﻿public class MajorItemPickUp : PickUp
 {
     public MajorItem itemType;
 
@@ -9,18 +6,17 @@ public class MajorItemPickUp : PickUp
     {
         if (onPickUp != null) { onPickUp.Invoke(player); }
 
-        MajorItemInfo itemInfo = new MajorItemInfo() { fullName = "Error", description = "Error" };
-        ItemManager.items.TryGetValue(itemType, out itemInfo);
+        ItemManager.items.TryGetValue(itemType, out var itemInfo);
         if (ItemCollectScreen.instance)
         {
-            ItemCollectScreen.instance.Show(itemInfo);
+            ItemCollectScreen.instance.Show(itemInfo, player);
         }
         else if (pickUpSound)
         {
             AudioManager.instance.PlayOneShot(pickUpSound);
         }
         
-        player.CollectMajorItem(itemType);
+        player.GetComponent<PlayerItems>().CollectMajorItem(itemType);
         Destroy(gameObject);
     }
 }
